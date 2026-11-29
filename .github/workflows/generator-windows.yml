@@ -4168,12 +4168,18 @@ jobs:
               sys.exit(1)
           tools = open('flutter/lib/ai/ai_tools.dart', encoding='utf-8').read()
           risk_seg = tools.split('_riskyRules = <_RiskRule>[', 1)[-1].split('];', 1)[0]
-          if risk_seg.count('RegExp(') != 8:
-              print('[FAIL] v352: risk list must stay at eight rules')
+          # [v426] Ten: the v352 eight plus reboot (moved up from the hard block
+          # list) and uninstall. patch_ai_buddy_core.py asserts the same number;
+          # this copy exists because the step must fail before a long build.
+          if risk_seg.count('RegExp(') != 10:
+              print('[FAIL] v426: risk list must stay at ten rules')
               sys.exit(1)
+          # [v426] Reboot left the hard list for the confirm tier; the
+          # disk-wiping cmdlets joined it.
           for hard in (r'format\s+[a-z]:', r'\bdiskpart\b', r'\bbcdedit\b',
-                       r'vssadmin\s+delete', r'cipher\s+/w', r'\bshutdown\b',
-                       r'stop-computer', r'net\s+user\s+\S+\s+/delete',
+                       r'vssadmin\s+delete', r'cipher\s+/w',
+                       r'format-volume', r'clear-disk', r'initialize-disk',
+                       r'net\s+user\s+\S+\s+/delete',
                        r'reg\s+delete\s+hklm', r'remove-item', r'\brd\s+/s\s+/q'):
               if hard not in tools:
                   print('[FAIL] v352: hard block pattern dropped: %s' % hard)
@@ -4221,8 +4227,15 @@ jobs:
           if 'unlimited || step < cfg.maxSteps' not in agent:
               print('[FAIL] v348: loop is not unbounded when maxSteps is 0')
               sys.exit(1)
-          if 'if (repeat >= 3) {' not in agent:
-              print('[FAIL] v348: repeated-command guard missing')
+          # [v426] The guard changed shape: a repeated call is answered from
+          # the turn cache instead of running again, and the turn only ends
+          # after four unchanged repeats. Assert the new shape, not the old
+          # constant, or every future guard edit has to touch three workflows.
+          if 'repeat >= 4' not in agent or '_ranThisTurn' not in agent:
+              print('[FAIL] v426: repeated-command guard missing (cache + 4-repeat stop)')
+              sys.exit(1)
+          if 'DUPLICATE:' not in agent:
+              print('[FAIL] v426: cached duplicates are not labelled for the model')
               sys.exit(1)
           clip = open('flutter/lib/ai/ai_clipboard.dart', encoding='utf-8').read()
           for token in ('GlobalLock', 'GlobalSize', 'CF_DIB', 'aiDibToPng'):
