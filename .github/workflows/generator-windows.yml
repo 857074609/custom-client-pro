@@ -70,7 +70,10 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}-${{ github.run_id }}
 env:
   SCITER_RUST_VERSION: "1.85.0" # https://github.com/rustdesk/rustdesk/discussions/7503, also 1.78 has ABI change which causes our sciter version not working, https://blog.rust-lang.org/2024/03/30/i128-layout-update.html
-  RUST_VERSION: "1.85.0" # 对齐官方 1.4.9 Windows Flutter 构建（官方 Windows 用 1.75；1.78 的 std/codegen 在 Win7 上更易触发 0xc0000005）
+  RUST_VERSION: "1.88.0" # [v426r] same reason as V425 on Android: the lock now carries crates whose
+  # rust-version is 1.88 (psm 0.1.32, pest 2.9.7, postcard 1.2.0, ar_archive_writer 0.5.5),
+  # so 1.85 refuses to build at all. This workflow already targets 10/11, not Win7
+  # (the win7 workflow is the one that has to stay on the older toolchain).
   # Do NOT set CARGO_BUILD_TARGET: it makes cargo emit to target/<triple>/release/ instead
   # of target/release/, which breaks build.py (librustdesk.dll existence check at line 443)
   # and flutter/windows/CMakeLists.txt (RUSTDESK_LIB). Host triple is already correct here.
@@ -149,11 +152,11 @@ jobs:
           # Routing contract (2026-09-04): with iroh disabled, the dispatcher
           # (custom-client-docker builder/core/actions.py) must send this build
           # to generator-windows-x86_64-win7.yml (RUST 1.75 + win7 target).
-          # This workflow always builds on Rust 1.85 + default target, whose
+          # This workflow always builds on the default target (now Rust 1.88), whose
           # artifacts are NOT Win7-compatible. Reaching here with iroh OFF
           # means the dispatcher is outdated - fail loudly instead of
           # silently producing a wrong-variant binary.
-          echo "::error::enable_iroh_direct=false but this run is on generator-windows.yml (1.85 + default target, NOT Win7-compatible)."
+          echo "::error::enable_iroh_direct=false but this run is on generator-windows.yml (default target, NOT Win7-compatible)."
           echo "::error::The dispatcher (custom-client-docker actions.py) is outdated: redeploy it so 'windows'+iroh=off routes to generator-windows-x86_64-win7.yml, or dispatch that workflow manually."
           exit 1
       - name: Export GitHub Actions cache environment variables
@@ -3538,7 +3541,7 @@ jobs:
           # iroh 0.35 pulls url 2.5.4 (via iroh-relay) -> idna 1.1 -> idna_adapter.
           # idna_adapter is pinned to =1.2.0 in Cargo.toml (via patch_iroh_transport.py),
           # which drags the whole icu subtree to the 1.x line (MSRV 1.67) so the pinned
-          # 1.85.0 toolchain can build the iroh closure. 1.2.0 is the only 1.2.x build
+          # The iroh closure builds on the pinned toolchain. 1.2.0 is the only 1.2.x build
           # that depends on icu 1.x; 1.2.1/1.2.2 pull icu 2.x (rust-version 1.82/1.86)
           # which the toolchain cannot compile. The pin lives in Cargo.toml (not a
           # post-hoc `cargo update`), so the first lock resolution already selects it.
