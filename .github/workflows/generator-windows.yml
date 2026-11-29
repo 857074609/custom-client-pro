@@ -107,7 +107,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras).version }}
-      patches_sha: 32b0ab33d384c84248e52775c4d421be829e2f9c
+      patches_sha: 1a98a9a9713681d83bd77c691251eca3e0dae9d0
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -195,7 +195,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 32b0ab33d384c84248e52775c4d421be829e2f9c
+          ref: 1a98a9a9713681d83bd77c691251eca3e0dae9d0
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -4038,7 +4038,7 @@ jobs:
           # terminal ends up with); a narrow block list stops the handful of
           # irreversible commands.
           python3 patches/ai/patch_ai_buddy_core.py .
-          for f in ai_state ai_models ai_settings ai_terminal ai_tools ai_client ai_agent ai_attach ai_clipboard ai_page; do
+          for f in ai_state ai_models ai_settings ai_terminal ai_tools ai_client ai_agent ai_attach ai_clipboard ai_page ai_recipes ai_api_keys ai_bridge ai_api_server ai_api_page ai_api_selftest; do
             test -f flutter/lib/ai/$f.dart || { echo "[FAIL] v346: flutter/lib/ai/$f.dart missing"; exit 1; }
           done
           test -f flutter/assets/ai_buddy.svg || { echo "[FAIL] v346: ai_buddy.svg missing"; exit 1; }
@@ -4049,6 +4049,10 @@ jobs:
           python3 patches/ai/patch_ai_buddy_terminal.py .
           grep -qF "[v346 ai-buddy-terminal]" src/server/connection.rs || { echo "[FAIL] v346: remote session terminal not authorised"; exit 1; }
           python3 patches/ai/patch_ai_buddy_ui.py .
+          # [v426 ai-buddy-api] Third-party agent layer: keys, the local
+          # HTTP endpoint and the switch that moves analysis off this
+          # process. The checks live in the script, not here (README §7.3).
+          python3 patches/ai/patch_ai_buddy_api.py .
           grep -qF "[v346 ai-buddy-panel]" flutter/lib/desktop/pages/remote_page.dart || { echo "[FAIL] v346: assistant panel not mounted"; exit 1; }
           grep -qF "AiBuddyPanel(ffi: _ffi)" flutter/lib/desktop/pages/remote_page.dart || { echo "[FAIL] v346: assistant panel widget missing"; exit 1; }
           grep -qF "class _AiBuddyButton extends StatelessWidget" flutter/lib/desktop/widgets/remote_toolbar.dart || { echo "[FAIL] v346: assistant toolbar button missing"; exit 1; }
