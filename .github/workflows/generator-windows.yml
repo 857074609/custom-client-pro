@@ -110,7 +110,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras).version }}
-      patches_sha: c2aa1f1b478d4328f476fd31aa55c1591628b0d6
+      patches_sha: d25c3dae74199978e20902439ab0c046bc28cb6f
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -198,7 +198,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: c2aa1f1b478d4328f476fd31aa55c1591628b0d6
+          ref: d25c3dae74199978e20902439ab0c046bc28cb6f
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -4056,6 +4056,9 @@ jobs:
           # HTTP endpoint and the switch that moves analysis off this
           # process. The checks live in the script, not here (README §7.3).
           python3 patches/ai/patch_ai_buddy_api.py .
+          # [v427] White-label: the settings surface must not print the
+          # upstream product name (lang table, four strings, idempotent).
+          python3 patches/ai/patch_brand_cleanup.py .
           grep -qF "[v346 ai-buddy-panel]" flutter/lib/desktop/pages/remote_page.dart || { echo "[FAIL] v346: assistant panel not mounted"; exit 1; }
           grep -qF "AiBuddyPanel(ffi: _ffi)" flutter/lib/desktop/pages/remote_page.dart || { echo "[FAIL] v346: assistant panel widget missing"; exit 1; }
           grep -qF "class _AiBuddyButton extends StatelessWidget" flutter/lib/desktop/widgets/remote_toolbar.dart || { echo "[FAIL] v346: assistant toolbar button missing"; exit 1; }
