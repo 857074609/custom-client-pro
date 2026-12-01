@@ -4540,6 +4540,47 @@ jobs:
             echo "✅ MSI renamed to ${BUILD_FILENAME}.msi" || \
             echo "⚠️ MSI not found, skipping rename."
 
+      - name: Package green zip (v438, AV-friendly alternative to the SFX)
+        shell: bash
+        run: |
+          # [v438] The self-extracting EXE embeds the whole tree brotli-compressed,
+          # pushing file entropy to 7.994 -- the packed-payload signature every
+          # heuristic engine (360 QVM/HEUR included) scores as malware before the
+          # file ever runs. The same tree unpacked measures 6.5. Ship it as a plain
+          # zip in parallel: an archive is not a PE, a download cannot be
+          # quarantined on write, and the extracted runner/DLLs sit in the normal
+          # entropy band.
+          #
+          # Packing notes, both learned the hard way:
+          #  * `tar -a` (v436): Git Bash ships GNU tar, which wrote a plain tar
+          #    under a .zip name; the PK check caught it and shipped .tar.gz.
+          #  * Compress-Archive (v437): emits backslash entry names on windows-2022
+          #    ("Desk\Drivers\x"), which Explorer tolerates but 7-Zip/python read
+          #    as a single long filename.
+          # python's zipfile writes spec-compliant forward slashes on every OS.
+          set -e
+          [ -d rustdesk ] || { echo "[SKIP] green zip: rustdesk tree missing"; exit 0; }
+          ZIP="SignOutput/${BUILD_FILENAME}-green.zip"
+          rm -f "$ZIP"
+          python3 - "$ZIP" "${{ inputs.appname }}" <<'PYEOF'
+          import os, sys, zipfile
+          out, top = sys.argv[1], sys.argv[2]
+          src = 'rustdesk'
+          count = 0
+          with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as z:
+              for root, _, files in os.walk(src):
+                  for f in files:
+                      p = os.path.join(root, f)
+                      rel = os.path.relpath(p, src).replace(os.sep, '/')
+                      z.write(p, top + '/' + rel)
+                      count += 1
+          print("[OK] v438: green package with %d entries (top-level '%s/') -> %s" % (count, top, out))
+          PYEOF
+          [ "$(head -c 2 "$ZIP")" = "PK" ] || { echo "[FAIL] green zip is not a zip"; exit 1; }
+          ls -lh "$ZIP"
+          echo "GREEN_ZIP=$ZIP" >> "$GITHUB_ENV"
+
+
       - name: Create GitHub Release and Upload Assets
         if: success()
         continue-on-error: true
@@ -4553,6 +4594,7 @@ jobs:
           files: |
             ./SignOutput/${{ env.QUICK_FILENAME }}.exe
             ./SignOutput/${{ steps.build_name.outputs.value }}.msi
+            ./SignOutput/${{ steps.build_name.outputs.value }}-green.zip
       
       - name: Send to file server
         if: ${{ fromJson(inputs.extras).gdpro == 'true' }}
@@ -4560,6 +4602,7 @@ jobs:
         run: |
           EXE="./SignOutput/${QUICK_FILENAME}.exe"
           MSI="./SignOutput/${BUILD_FILENAME}.msi"
+          GREEN="./SignOutput/${BUILD_FILENAME}-green.zip"
           URL="${{ secrets.GENURL }}/save_custom_client"
           TOKEN="${{ fromJson(inputs.extras).token }}"
           UUID="${{ inputs.uuid }}"
@@ -4593,7 +4636,8 @@ jobs:
           STAT='\n[upload] http=%{http_code} sent=%{size_upload}B in %{time_total}s\n'
           rc_exe=0
           rc_msi=0
-          echo "== [1/2] EXE =="
+          rc_green=0
+          echo "== [1/3] EXE =="
           if curl -f "${CURL_OPTS[@]}" -w "$STAT" \
               -F "file=@$EXE" -F "uuid=$UUID" "$URL"; then
             echo "[OK] EXE uploaded"
@@ -4601,7 +4645,7 @@ jobs:
             rc_exe=$?
             echo "[FAIL] EXE upload rc=$rc_exe"
           fi
-          echo "== [2/2] MSI =="
+          echo "== [2/3] MSI =="
           if [ ! -f "$MSI" ]; then
             echo "[SKIP] MSI not found, skipping upload."
           elif curl -f "${CURL_OPTS[@]}" -w "$STAT" \
@@ -4610,6 +4654,16 @@ jobs:
           else
             rc_msi=$?
             echo "[FAIL] MSI upload rc=$rc_msi"
+          fi
+          echo "== [3/3] green package (non-fatal) =="
+          if [ ! -f "$GREEN" ]; then
+            echo "[SKIP] green package not generated"
+          elif curl -f "${CURL_OPTS[@]}" -w "$STAT" \
+              -F "file=@$GREEN" -F "uuid=$UUID" "$URL"; then
+            echo "[OK] green package uploaded"
+          else
+            rc_green=$?
+            echo "[FAIL] green package upload rc=$rc_green (non-fatal: <app>-quick.exe still ships)"
           fi
           if [ "$rc_exe" -ne 0 ] || [ "$rc_msi" -ne 0 ]; then
             echo "[FAIL] file server upload failed (EXE rc=$rc_exe, MSI rc=$rc_msi)"
