@@ -1072,6 +1072,17 @@ jobs:
           New-Item -ItemType Directory -Path certificate -Force | Out-Null
           $certBytes = [System.Convert]::FromBase64String($env:PFX_BASE64)
           [System.IO.File]::WriteAllBytes("certificate\certificate.pfx", $certBytes)
+          # [v439] Vetting: refuse the impostor PFX. The configured certificate
+          # is self-signed and claims "Microsoft ECC Product Root Certificate
+          # Authority 2018"; signing with it marks every package as forged,
+          # which scores worse than shipping it unsigned.
+          $cert = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2 -ArgumentList "certificate\certificate.pfx", $env:PFX_PASSWORD
+          Write-Host "PFX subject: $($cert.Subject)"
+          Write-Host "PFX issuer : $($cert.Issuer)"
+          if ($cert.Subject -match 'Microsoft' -or $cert.Issuer -match 'Microsoft' -or $cert.Subject -eq $cert.Issuer) {
+            Write-Host "::warning::Signing skipped: the configured PFX is self-signed or claims Microsoft (impostor certificate)."
+            exit 0
+          }
           $signtool = Get-ChildItem -Path "C:\Program Files (x86)\Windows Kits\10\bin" -Recurse -Include "signtool.exe" -ErrorAction SilentlyContinue |
                       Where-Object { $_.Directory.FullName -like "*x64*" } |
                       Sort-Object { [version]($_.Directory.Parent.Name) } -Descending |

@@ -4478,8 +4478,7 @@ jobs:
             "certificate\certificate.pfx",
             [System.Convert]::FromBase64String($env:PFX_BASE64))
 
-          $cert = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2(
-            "certificate\certificate.pfx", $env:PFX_PASSWORD)
+          $cert = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2 -ArgumentList "certificate\certificate.pfx", $env:PFX_PASSWORD
           Write-Host "PFX subject: $($cert.Subject)"
           Write-Host "PFX issuer : $($cert.Issuer)"
           if ($cert.Subject -match 'Microsoft' -or $cert.Issuer -match 'Microsoft' -or $cert.Subject -eq $cert.Issuer) {
