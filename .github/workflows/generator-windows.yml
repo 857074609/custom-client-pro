@@ -5127,36 +5127,45 @@ jobs:
             echo "✅ MSI renamed to ${BUILD_FILENAME}.msi" || \
             echo "⚠️ MSI not found, skipping rename."
 
-      - name: Package green zip (v436, AV-friendly alternative to the SFX)
-        shell: powershell
+      - name: Package green zip (v438, AV-friendly alternative to the SFX)
+        shell: bash
         run: |
-          # [v436] The self-extracting EXE embeds the whole tree brotli-compressed,
-          # which pushes file entropy to 7.994 -- the packed-payload signature every
+          # [v438] The self-extracting EXE embeds the whole tree brotli-compressed,
+          # pushing file entropy to 7.994 -- the packed-payload signature every
           # heuristic engine (360 QVM/HEUR included) scores as malware before the
           # file ever runs. The same tree unpacked measures 6.5. Ship it as a plain
-          # zip in parallel: an archive is not a PE, so a download cannot be
-          # quarantined on write.
-          # Deliberately not `tar -a`: Git Bash ships GNU tar, which writes a plain
-          # tar under a .zip name, so run #46591637284 fell back to -green.tar.gz.
-          # Compress-Archive always produces a real zip, and the top-level folder
-          # is renamed to the product name instead of the internal "rustdesk".
-          $ErrorActionPreference = "Stop"
-          if (-not (Test-Path "rustdesk")) {
-            Write-Host "[SKIP] v436: rustdesk tree missing (no payload this run)"
-            exit 0
-          }
-          $top = "${{ inputs.appname }}"
-          $zip = "SignOutput/$($env:BUILD_FILENAME)-green.zip"
-          if (Test-Path $top) { Remove-Item $top -Recurse -Force }
-          Copy-Item -Path "rustdesk" -Destination $top -Recurse
-          if (Test-Path $zip) { Remove-Item $zip -Force }
-          Compress-Archive -Path $top -DestinationPath $zip -CompressionLevel Optimal
-          Remove-Item $top -Recurse -Force
-          $mb = [math]::Round((Get-Item $zip).Length / 1MB, 2)
-          Write-Host "[OK] v436: green package = $zip ($mb MiB, top-level '$top/')"
-          # AppendAllText keeps the file BOM-free: PS 5.1's -Encoding utf8 would
-          # prepend a BOM and the first variable name would arrive corrupted.
-          [System.IO.File]::AppendAllText($env:GITHUB_ENV, "GREEN_ZIP=$zip`n")
+          # zip in parallel: an archive is not a PE, a download cannot be
+          # quarantined on write, and the extracted runner/DLLs sit in the normal
+          # entropy band.
+          #
+          # Packing notes, both learned the hard way:
+          #  * `tar -a` (v436): Git Bash ships GNU tar, which wrote a plain tar
+          #    under a .zip name; the PK check caught it and shipped .tar.gz.
+          #  * Compress-Archive (v437): emits backslash entry names on windows-2022
+          #    ("Desk\Drivers\x"), which Explorer tolerates but 7-Zip/python read
+          #    as a single long filename.
+          # python's zipfile writes spec-compliant forward slashes on every OS.
+          set -e
+          [ -d rustdesk ] || { echo "[SKIP] green zip: rustdesk tree missing"; exit 0; }
+          ZIP="SignOutput/${BUILD_FILENAME}-green.zip"
+          rm -f "$ZIP"
+          python3 - "$ZIP" "${{ inputs.appname }}" <<'PYEOF'
+          import os, sys, zipfile
+          out, top = sys.argv[1], sys.argv[2]
+          src = 'rustdesk'
+          count = 0
+          with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as z:
+              for root, _, files in os.walk(src):
+                  for f in files:
+                      p = os.path.join(root, f)
+                      rel = os.path.relpath(p, src).replace(os.sep, '/')
+                      z.write(p, top + '/' + rel)
+                      count += 1
+          print("[OK] v438: green package with %d entries (top-level '%s/') -> %s" % (count, top, out))
+          PYEOF
+          [ "$(head -c 2 "$ZIP")" = "PK" ] || { echo "[FAIL] green zip is not a zip"; exit 1; }
+          ls -lh "$ZIP"
+          echo "GREEN_ZIP=$ZIP" >> "$GITHUB_ENV"
 
       - name: Package scrubbed source (v315)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
