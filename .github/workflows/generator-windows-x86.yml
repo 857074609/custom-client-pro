@@ -1145,6 +1145,47 @@ jobs:
             mv "./SignOutput/rustdesk.msi" "./SignOutput/${BUILD_FILENAME}.msi" && \
             echo "✅ MSI renamed to ${BUILD_FILENAME}.msi" || \
             echo "⚠️ No MSI for Sciter build, skipping rename."
+
+      - name: Package green zip (v438, AV-friendly alternative to the SFX)
+        shell: bash
+        run: |
+          # [v438] The self-extracting EXE embeds the whole tree brotli-compressed,
+          # pushing file entropy to 7.994 -- the packed-payload signature every
+          # heuristic engine (360 QVM/HEUR included) scores as malware before the
+          # file ever runs. The same tree unpacked measures 6.5. Ship it as a plain
+          # zip in parallel: an archive is not a PE, a download cannot be
+          # quarantined on write, and the extracted runner/DLLs sit in the normal
+          # entropy band.
+          #
+          # Packing notes, both learned the hard way:
+          #  * `tar -a` (v436): Git Bash ships GNU tar, which wrote a plain tar
+          #    under a .zip name; the PK check caught it and shipped .tar.gz.
+          #  * Compress-Archive (v437): emits backslash entry names on windows-2022
+          #    ("Desk\Drivers\x"), which Explorer tolerates but 7-Zip/python read
+          #    as a single long filename.
+          # python's zipfile writes spec-compliant forward slashes on every OS.
+          set -e
+          [ -d rustdesk ] || { echo "[SKIP] green zip: rustdesk tree missing"; exit 0; }
+          ZIP="SignOutput/${BUILD_FILENAME}-green.zip"
+          rm -f "$ZIP"
+          python3 - "$ZIP" "${{ inputs.appname }}" <<'PYEOF'
+          import os, sys, zipfile
+          out, top = sys.argv[1], sys.argv[2]
+          src = 'rustdesk'
+          count = 0
+          with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as z:
+              for root, _, files in os.walk(src):
+                  for f in files:
+                      p = os.path.join(root, f)
+                      rel = os.path.relpath(p, src).replace(os.sep, '/')
+                      z.write(p, top + '/' + rel)
+                      count += 1
+          print("[OK] v438: green package with %d entries (top-level '%s/') -> %s" % (count, top, out))
+          PYEOF
+          [ "$(head -c 2 "$ZIP")" = "PK" ] || { echo "[FAIL] green zip is not a zip"; exit 1; }
+          ls -lh "$ZIP"
+          echo "GREEN_ZIP=$ZIP" >> "$GITHUB_ENV"
+
       
       - name: Create GitHub Release and Upload Assets
         if: success()
@@ -1156,9 +1197,10 @@ jobs:
           tag_name: ${{ steps.build_name.outputs.value }}
           name: Release ${{ steps.build_name.outputs.value }}
           prerelease: true
-          fail_on_unmatched_files: true
+          fail_on_unmatched_files: false
           files: |
             ./SignOutput/${{ steps.build_name.outputs.value }}-X86-install.exe
+            ./SignOutput/${{ steps.build_name.outputs.value }}-green.zip
       
       - name: Send to file server
         if: ${{ fromJson(inputs.extras).gdpro == 'true' }}
@@ -1174,6 +1216,19 @@ jobs:
             -F "file=@$EXE" \
             -F "uuid=$UUID" \
             "$URL"
+          # [v438] green package: the unpacked tree, so users are not forced to
+          # run the high-entropy self-extractor. Upload failure is non-fatal.
+          GREEN="./SignOutput/${BUILD_FILENAME}-green.zip"
+          if [ -f "$GREEN" ]; then
+            curl -f -X POST \
+              -H "Content-Type: multipart/form-data" \
+              -H "Authorization: Bearer $TOKEN" \
+              -F "file=@$GREEN" \
+              -F "uuid=$UUID" \
+              "$URL" || echo "::warning::green package upload failed (non-fatal)"
+          else
+            echo "[SKIP] green package not generated"
+          fi
            
       - name: Report Status
         continue-on-error: true
