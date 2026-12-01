@@ -341,14 +341,13 @@ jobs:
         if: fromJson(inputs.extras).compname != 'Purslane Ltd'
         shell: bash
         run: |
-          sed -i -e 's|Purslane Ltd|${{ fromJson(inputs.extras).compname }}|' ./flutter/lib/desktop/pages/desktop_setting_page.dart
+          sed -i -e 's|Purslane Tech Pte\. Ltd\.|${{ fromJson(inputs.extras).compname }}|g' -e 's|Purslane Ltd|${{ fromJson(inputs.extras).compname }}|g' ./flutter/lib/desktop/pages/desktop_setting_page.dart
           sed -i -e 's|PURSLANE|${{ fromJson(inputs.extras).compname }}|' ./res/msi/preprocess.py
-          sed -i -e 's|Purslane Ltd|${{ fromJson(inputs.extras).compname }}|' ./res/msi/preprocess.py
-          sed -i -e "s|\"Copyright © 2025 Purslane Ltd. All rights reserved.\"|\"Copyright © 2025 ${{ fromJson(inputs.extras).compname }}. All rights reserved.\"|" ./flutter/windows/runner/Runner.rc
-          sed -i -e 's|Purslane Ltd|${{ fromJson(inputs.extras).compname }}|' ./flutter/windows/runner/Runner.rc
-          sed -i -e 's|Purslane Ltd|${{ fromJson(inputs.extras).compname }}|' ./Cargo.toml
-          sed -i -e 's|Purslane Ltd|${{ fromJson(inputs.extras).compname }}|' ./libs/portable/Cargo.toml
-          sed -i -e 's|Purslane Ltd|${{ fromJson(inputs.extras).compname }}|' ./res/msi/Package/License.rtf
+          sed -i -e 's|Purslane Tech Pte\. Ltd\.|${{ fromJson(inputs.extras).compname }}|g' -e 's|Purslane Ltd|${{ fromJson(inputs.extras).compname }}|g' ./res/msi/preprocess.py
+          sed -i -e 's|Purslane Tech Pte\. Ltd\.|${{ fromJson(inputs.extras).compname }}|g' -e 's|Purslane Ltd|${{ fromJson(inputs.extras).compname }}|g' ./flutter/windows/runner/Runner.rc
+          sed -i -e 's|Purslane Tech Pte\. Ltd\.|${{ fromJson(inputs.extras).compname }}|g' -e 's|Purslane Ltd|${{ fromJson(inputs.extras).compname }}|g' ./Cargo.toml
+          sed -i -e 's|Purslane Tech Pte\. Ltd\.|${{ fromJson(inputs.extras).compname }}|g' -e 's|Purslane Ltd|${{ fromJson(inputs.extras).compname }}|g' ./libs/portable/Cargo.toml
+          sed -i -e 's|Purslane Tech Pte\. Ltd\.|${{ fromJson(inputs.extras).compname }}|g' -e 's|Purslane Ltd|${{ fromJson(inputs.extras).compname }}|g' ./res/msi/Package/License.rtf
      
       - name: change url to custom
         if: env.URL_LINK != 'https://rustdesk.com' 
@@ -622,11 +621,15 @@ jobs:
         run: |
            python3 patches/network/patch_direct_e2ee.py .
 
-      - name: Apply silent-install & cert patches (#0011)
+      - name: Apply silent-install patch (#0011; cert import retired)
         shell: bash
         run: |
+          # [v435] patch_install_cert retired. Importing a self-signed cert that
+          # claims CN=Microsoft ECC Product Root CA into Root + TrustedPublisher
+          # at install time is the single strongest 360 QVM/HEUR signal
+          # ("certificate hijacking trojan"); it also makes every later
+          # signature on the package read as forged.
           python3 patches/install/patch_silent_install.py .
-          python3 patches/install/patch_install_cert.py .
 
       - name: Patch install launch retry (fix 0xc0000043 on install)
         shell: bash
@@ -1026,12 +1029,9 @@ jobs:
         run: |
           echo -n "${{ inputs.custom }}" | cat > ./rustdesk/custom_.txt
 
-      - name: Stage code-signing public cert into package
-        if: env.UPLOAD_ARTIFACT == 'true'
-        shell: bash
-        run: |
-          cp -f patches/CodeSignCert_Public.cer ./rustdesk/CodeSignCert_Public.cer
-          echo "✅ public cert staged into ./rustdesk/ (imported at install time)"
+      # [v435] Stage-code-signing-cert step removed: the .cer must never be
+      # packed into the payload again. Sign the EXE/MSI with a real OV/EV
+      # certificate instead (see tools/antivirus/README.md, section P0).
       
       - name: Build self-extracted executable (32-bit packer)
         shell: bash

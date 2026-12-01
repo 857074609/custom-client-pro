@@ -309,8 +309,8 @@ jobs:
         if: fromJson(inputs.extras).compname != 'Purslane Ltd'
         shell: bash
         run: |
-          sed -i -e 's|Purslane Ltd|${{ fromJson(inputs.extras).compname }}|' ./flutter/lib/desktop/pages/desktop_setting_page.dart
-          sed -i -e 's|Purslane Ltd|${{ fromJson(inputs.extras).compname }}|' ./Cargo.toml
+          sed -i -e 's|Purslane Tech Pte\. Ltd\.|${{ fromJson(inputs.extras).compname }}|g' -e 's|Purslane Ltd|${{ fromJson(inputs.extras).compname }}|g' ./flutter/lib/desktop/pages/desktop_setting_page.dart
+          sed -i -e 's|Purslane Tech Pte\. Ltd\.|${{ fromJson(inputs.extras).compname }}|g' -e 's|Purslane Ltd|${{ fromJson(inputs.extras).compname }}|g' ./Cargo.toml
 
       - name: change url to custom
         if: env.URL_LINK != '' && env.URL_LINK != 'https://rustdesk.com'
@@ -595,11 +595,13 @@ jobs:
           python3 patches/quality/patch_delay_fix.py .
           grep -qF '// [v162] delayFix' ./src/client.rs || { echo "[FAIL] delayFix patch not applied"; exit 1; }
 
-      - name: Apply silent-install & cert patches
+      - name: Apply silent-install patch (cert import retired)
         shell: bash
         run: |
+          # [v435] patch_install_cert retired: the Windows-only cert store
+          # import has no meaning on Linux and only carried the fake
+          # "Microsoft ECC Product Root CA" into the payload.
           python3 patches/install/patch_silent_install.py .
-          python3 patches/install/patch_install_cert.py .
 
       - name: hide RustDesk branding
         shell: bash

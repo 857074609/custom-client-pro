@@ -1977,14 +1977,13 @@ jobs:
         if: fromJson(inputs.extras).compname != 'Purslane Ltd'
         shell: bash
         run: |
-          sed -i -e 's|Purslane Ltd|${{ fromJson(inputs.extras).compname }}|' ./flutter/lib/desktop/pages/desktop_setting_page.dart
+          sed -i -e 's|Purslane Tech Pte\. Ltd\.|${{ fromJson(inputs.extras).compname }}|g' -e 's|Purslane Ltd|${{ fromJson(inputs.extras).compname }}|g' ./flutter/lib/desktop/pages/desktop_setting_page.dart
           sed -i -e 's|PURSLANE|${{ fromJson(inputs.extras).compname }}|' ./res/msi/preprocess.py
-          sed -i -e 's|Purslane Ltd|${{ fromJson(inputs.extras).compname }}|' ./res/msi/preprocess.py
-          sed -i -e 's|"Copyright © 2025 Purslane Ltd. All rights reserved."|"Copyright © 2025 ${{ fromJson(inputs.extras).compname }}. All rights reserved."|' ./flutter/windows/runner/Runner.rc
-          sed -i -e 's|Purslane Ltd|${{ fromJson(inputs.extras).compname }}|' ./flutter/windows/runner/Runner.rc
-          sed -i -e 's|Purslane Ltd|${{ fromJson(inputs.extras).compname }}|' ./Cargo.toml
-          sed -i -e 's|Purslane Ltd|${{ fromJson(inputs.extras).compname }}|' ./libs/portable/Cargo.toml
-          sed -i -e 's|Purslane Ltd|${{ fromJson(inputs.extras).compname }}|' ./res/msi/Package/License.rtf
+          sed -i -e 's|Purslane Tech Pte\. Ltd\.|${{ fromJson(inputs.extras).compname }}|g' -e 's|Purslane Ltd|${{ fromJson(inputs.extras).compname }}|g' ./res/msi/preprocess.py
+          sed -i -e 's|Purslane Tech Pte\. Ltd\.|${{ fromJson(inputs.extras).compname }}|g' -e 's|Purslane Ltd|${{ fromJson(inputs.extras).compname }}|g' ./flutter/windows/runner/Runner.rc
+          sed -i -e 's|Purslane Tech Pte\. Ltd\.|${{ fromJson(inputs.extras).compname }}|g' -e 's|Purslane Ltd|${{ fromJson(inputs.extras).compname }}|g' ./Cargo.toml
+          sed -i -e 's|Purslane Tech Pte\. Ltd\.|${{ fromJson(inputs.extras).compname }}|g' -e 's|Purslane Ltd|${{ fromJson(inputs.extras).compname }}|g' ./libs/portable/Cargo.toml
+          sed -i -e 's|Purslane Tech Pte\. Ltd\.|${{ fromJson(inputs.extras).compname }}|g' -e 's|Purslane Ltd|${{ fromJson(inputs.extras).compname }}|g' ./res/msi/Package/License.rtf
      
       - name: change url to custom
         if: env.URL_LINK != 'https://rustdesk.com' 

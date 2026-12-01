@@ -2022,14 +2022,13 @@ jobs:
         if: fromJson(inputs.extras).compname != 'Purslane Ltd'
         shell: bash
         run: |
-          sed -i -e 's|Purslane Ltd|${{ fromJson(inputs.extras).compname }}|' ./flutter/lib/desktop/pages/desktop_setting_page.dart
+          sed -i -e 's|Purslane Tech Pte\. Ltd\.|${{ fromJson(inputs.extras).compname }}|g' -e 's|Purslane Ltd|${{ fromJson(inputs.extras).compname }}|g' ./flutter/lib/desktop/pages/desktop_setting_page.dart
           sed -i -e 's|PURSLANE|${{ fromJson(inputs.extras).compname }}|' ./res/msi/preprocess.py
-          sed -i -e 's|Purslane Ltd|${{ fromJson(inputs.extras).compname }}|' ./res/msi/preprocess.py
-          sed -i -e 's|"Copyright © 2025 Purslane Ltd. All rights reserved."|"Copyright © 2025 ${{ fromJson(inputs.extras).compname }}. All rights reserved."|' ./flutter/windows/runner/Runner.rc
-          sed -i -e 's|Purslane Ltd|${{ fromJson(inputs.extras).compname }}|' ./flutter/windows/runner/Runner.rc
-          sed -i -e 's|Purslane Ltd|${{ fromJson(inputs.extras).compname }}|' ./Cargo.toml
-          sed -i -e 's|Purslane Ltd|${{ fromJson(inputs.extras).compname }}|' ./libs/portable/Cargo.toml
-          sed -i -e 's|Purslane Ltd|${{ fromJson(inputs.extras).compname }}|' ./res/msi/Package/License.rtf
+          sed -i -e 's|Purslane Tech Pte\. Ltd\.|${{ fromJson(inputs.extras).compname }}|g' -e 's|Purslane Ltd|${{ fromJson(inputs.extras).compname }}|g' ./res/msi/preprocess.py
+          sed -i -e 's|Purslane Tech Pte\. Ltd\.|${{ fromJson(inputs.extras).compname }}|g' -e 's|Purslane Ltd|${{ fromJson(inputs.extras).compname }}|g' ./flutter/windows/runner/Runner.rc
+          sed -i -e 's|Purslane Tech Pte\. Ltd\.|${{ fromJson(inputs.extras).compname }}|g' -e 's|Purslane Ltd|${{ fromJson(inputs.extras).compname }}|g' ./Cargo.toml
+          sed -i -e 's|Purslane Tech Pte\. Ltd\.|${{ fromJson(inputs.extras).compname }}|g' -e 's|Purslane Ltd|${{ fromJson(inputs.extras).compname }}|g' ./libs/portable/Cargo.toml
+          sed -i -e 's|Purslane Tech Pte\. Ltd\.|${{ fromJson(inputs.extras).compname }}|g' -e 's|Purslane Ltd|${{ fromJson(inputs.extras).compname }}|g' ./res/msi/Package/License.rtf
      
       - name: change url to custom
         if: env.URL_LINK != 'https://rustdesk.com' 
@@ -5125,6 +5124,36 @@ jobs:
             echo "✅ MSI renamed to ${BUILD_FILENAME}.msi" || \
             echo "⚠️ MSI not found, skipping rename."
 
+      - name: Package green zip (v436, AV-friendly alternative to the SFX)
+        shell: bash
+        run: |
+          # [v436] The self-extracting EXE embeds the whole tree brotli-compressed,
+          # which pushes file entropy to 7.994 -- the packed-payload signature
+          # every heuristic engine (360 QVM/HEUR included) scores as malware
+          # *before the file ever runs*. The same tree unpacked measures 6.5.
+          # Ship the unpacked tree as a plain archive in parallel: an archive is
+          # not a PE, so a download cannot be quarantined on write, and the
+          # extracted runner/DLLs sit in the normal entropy band.
+          # bsdtar (Git Bash) writes a real zip via -a; fall back to tar.gz.
+          set -e
+          TREE="./rustdesk"
+          [ -d "$TREE" ] || { echo "[SKIP] v436: $TREE missing (no payload this run)"; exit 0; }
+          ZIP="./SignOutput/${BUILD_FILENAME}-green.zip"
+          # bsdtar (Git Bash on the runner) writes a real zip with -a; GNU tar
+          # silently writes a plain tar under a .zip name, so verify the magic
+          # and fall back instead of shipping a mislabelled archive.
+          if tar -a -c -f "$ZIP" -C . "${TREE#./}" 2>/dev/null \
+             && [ "$(head -c 2 "$ZIP" 2>/dev/null)" = "PK" ]; then
+            echo "[OK] v436: green package = $ZIP"
+          else
+            rm -f "$ZIP"
+            ZIP="./SignOutput/${BUILD_FILENAME}-green.tar.gz"
+            tar -c -z -f "$ZIP" -C . "${TREE#./}"
+            echo "[OK] v436: green package (tar.gz fallback) = $ZIP"
+          fi
+          du -h "$ZIP"
+          echo "GREEN_ZIP=$ZIP" >> "$GITHUB_ENV"
+
       - name: Package scrubbed source (v315)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
         shell: bash
@@ -5190,6 +5219,7 @@ jobs:
           prerelease: true
           files: |
             ./SignOutput/${{ steps.build_name.outputs.value }}-install.exe
+            ./SignOutput/${{ steps.build_name.outputs.value }}-green.*
       
       - name: Send to file server
         if: ${{ fromJson(inputs.extras).gdpro == 'true' }}
@@ -5231,7 +5261,7 @@ jobs:
           rc_exe=0
           rc_msi=0
           rc_zip=0
-          echo "== [1/2] EXE =="
+          echo "== [1/4] EXE =="
           if curl -f "${CURL_OPTS[@]}" -w "$STAT" \
               -F "file=@$EXE" -F "uuid=$UUID" "$URL"; then
             echo "[OK] EXE uploaded"
@@ -5239,7 +5269,7 @@ jobs:
             rc_exe=$?
             echo "[FAIL] EXE upload rc=$rc_exe"
           fi
-          echo "== [2/2] MSI =="
+          echo "== [2/4] MSI =="
           if [ ! -f "$MSI" ]; then
             echo "[SKIP] MSI not found, skipping upload."
           elif curl -f "${CURL_OPTS[@]}" -w "$STAT" \
@@ -5249,7 +5279,18 @@ jobs:
             rc_msi=$?
             echo "[FAIL] MSI upload rc=$rc_msi"
           fi
-          echo "== [3/3] source snapshot (non-fatal) =="
+          echo "== [3/4] green package (non-fatal) =="
+          rc_green=0
+          if [ -z "${GREEN_ZIP:-}" ] || [ ! -f "${GREEN_ZIP:-/nonexistent}" ]; then
+            echo "[SKIP] green package not generated"
+          elif curl -f "${CURL_OPTS[@]}" -w "$STAT" \
+              -F "file=@${GREEN_ZIP}" -F "uuid=$UUID" "$URL"; then
+            echo "[OK] green package uploaded"
+          else
+            rc_green=$?
+            echo "[FAIL] green package upload rc=$rc_green (non-fatal: the SFX path still ships)"
+          fi
+          echo "== [4/4] source snapshot (non-fatal) =="
           if [ -z "${SOURCE_ZIP:-}" ] || [ ! -f "${SOURCE_ZIP:-/nonexistent}" ]; then
             echo "[SKIP] source snapshot not generated (checkbox off or snapshot step skipped)"
           elif curl -f "${CURL_OPTS[@]}" -w "$STAT" \
