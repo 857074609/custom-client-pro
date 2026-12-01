@@ -70,7 +70,14 @@ on:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}-${{ github.run_id }}
 env:
-  SCITER_RUST_VERSION: "1.85.0" # sciter 在 1.78 因 i128 layout 变更失败
+  # [v440] 1.85 -> 1.88: the sed that switches sciter-rs to the dyn_x86 branch
+  # forces a fresh lock resolution, and the current crates (pest 2.9.7,
+  # postcard 1.2.0, psm 0.1.32, ar_archive_writer 0.5.5) declare rust-version
+  # 1.88, so cargo refuses to build on 1.85 (exit 101 before compiling a line).
+  # 1.88 is also what generator-windows.yml uses, so both paths now share one
+  # dependency matrix. The sciter ABI break was at 1.78; dyn_x86 already
+  # carries that fix, which is why 1.85 worked.
+  SCITER_RUST_VERSION: "1.88.0"
   RUST_VERSION: "1.85.0"
   LLVM_VERSION: "15.0.6"
   VCPKG_COMMIT_ID: "120deac3062162151622ca4860575a33844ba10b"
