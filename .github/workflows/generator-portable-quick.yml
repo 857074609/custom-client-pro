@@ -4452,6 +4452,13 @@ jobs:
           sha256sum ../../SignOutput/rustdesk.msi
 
       - name: Sign Windows binaries (EXE and MSI)
+        # [v439] Certificate vetting before signing. The PFX behind
+        # CODE_SIGN_PFX_BASE64 is a self-signed impostor whose subject claims
+        # "CN=Microsoft ECC Product Root Certificate Authority 2018" -- it was
+        # shipped inside every package until now, and a forged signature is
+        # scored far worse than no signature at all (360 QVM/HEUR: "signed but
+        # invalid" == tampered). The subject/issuer check keeps the step a no-op
+        # until a real OV/EV certificate is configured.
         if: env.UPLOAD_ARTIFACT == 'true' && (success() || failure())
         shell: powershell
         env:
@@ -4466,46 +4473,49 @@ jobs:
             Write-Host "Skipping signing: CODE_SIGN_PASS_PASSWORD secret is not set."
             exit 0
           }
-          Write-Host "Creating certificate file from CODE_SIGN_PFX_BASE64"
           New-Item -ItemType Directory -Path certificate -Force | Out-Null
-          $certBytes = [System.Convert]::FromBase64String($env:PFX_BASE64)
-          [System.IO.File]::WriteAllBytes("certificate\certificate.pfx", $certBytes)
+          [System.IO.File]::WriteAllBytes(
+            "certificate\certificate.pfx",
+            [System.Convert]::FromBase64String($env:PFX_BASE64))
+
+          $cert = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2(
+            "certificate\certificate.pfx", $env:PFX_PASSWORD)
+          Write-Host "PFX subject: $($cert.Subject)"
+          Write-Host "PFX issuer : $($cert.Issuer)"
+          if ($cert.Subject -match 'Microsoft' -or $cert.Issuer -match 'Microsoft' -or $cert.Subject -eq $cert.Issuer) {
+            Write-Host "::warning::Signing skipped: the configured PFX is self-signed or claims Microsoft. Shipping an unsigned package is strictly better than one with a forged signature."
+            exit 0
+          }
+
           $signtool = Get-ChildItem -Path "C:\Program Files (x86)\Windows Kits\10\bin" -Recurse -Include "signtool.exe" -ErrorAction SilentlyContinue |
                       Where-Object { $_.Directory.FullName -like "*x64*" } |
                       Sort-Object { [version]($_.Directory.Parent.Name) } -Descending |
                       Select-Object -First 1
-      
           if (-not $signtool) {
             $signtool = Get-ChildItem -Path "C:\Program Files (x86)\Windows Kits\10\bin" -Recurse -Include "signtool.exe" -ErrorAction SilentlyContinue |
                         Sort-Object { [version]($_.Directory.Parent.Name) } -Descending |
                         Select-Object -First 1
           }
-      
           if (-not $signtool) {
             Write-Error "signtool.exe not found in Windows SDK paths."
             exit 1
           }
           Write-Host "Using signtool: $($signtool.FullName)"
-      
-          $exePath = ".\SignOutput\${{ inputs.appname }}-quick.exe"
-          $msiPath = ".\SignOutput\rustdesk.msi"
-      
-          if (Test-Path $exePath) {
-            Write-Host "Signing EXE: $exePath"
-            & $signtool.FullName sign /fd SHA256 /tr http://ts.ssl.com /td SHA256 /f certificate\certificate.pfx /p $env:PFX_PASSWORD $exePath
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          } else {
-            Write-Host "EXE not found at $exePath, skipping."
+
+          $targets = @()
+          $targets += Get-ChildItem "SignOutput" -Filter "*-quick.exe" -ErrorAction SilentlyContinue
+          $targets += Get-ChildItem "SignOutput" -Filter "*.msi" -ErrorAction SilentlyContinue
+          if ($targets.Count -eq 0) {
+            Write-Host "No EXE/MSI found in SignOutput, nothing to sign."
+            exit 0
           }
-      
-          if (Test-Path $msiPath) {
-            Write-Host "Signing MSI: $msiPath"
-            & $signtool.FullName sign /fd SHA256 /tr http://ts.ssl.com /td SHA256 /f certificate\certificate.pfx /p $env:PFX_PASSWORD $msiPath
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          } else {
-            Write-Host "MSI not found at $msiPath, skipping."
+          foreach ($f in $targets) {
+            Write-Host "Signing $($f.Name)"
+            & $signtool.FullName sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /f certificate\certificate.pfx /p $env:PFX_PASSWORD $f.FullName
+            if ($LASTEXITCODE -ne 0) { Write-Error "sign failed for $($f.Name)"; exit $LASTEXITCODE }
+            & $signtool.FullName verify /pa /all /v $f.FullName
+            if ($LASTEXITCODE -ne 0) { Write-Error "verify /pa failed for $($f.Name)"; exit $LASTEXITCODE }
           }
-          Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin" -Recurse -Include "signtool.exe" | ForEach-Object { Write-Host "Found: $($_.FullName)" }
 
       - name: Extract first 4 chars of UUID
         id: tag
