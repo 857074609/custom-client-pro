@@ -1987,7 +1987,10 @@ jobs:
           # ./flutter/windows/runner/Runner.rc
           sed -i -e "s|\"RustDesk Remote Desktop\"|\"${APP_NAME}\"|" ./flutter/windows/runner/Runner.rc
           sed -i -e "s|VALUE \"InternalName\", \"rustdesk\" \"\\\\0\"|VALUE \"InternalName\", \"${APP_NAME}\" \"\\\\0\"|" ./flutter/windows/runner/Runner.rc
-          sed -i -e "s|\"rustdesk.exe\"|\"${FILE_NAME}\"|" ./flutter/windows/runner/Runner.rc
+          # OriginalFilename must keep the .exe suffix: the filename input has
+          # none, so substituting it verbatim produced OriginalFilename="Desk".
+          FILE_EXE="${FILE_NAME%.exe}.exe"
+          sed -i -e "s|\"rustdesk.exe\"|\"${FILE_EXE}\"|" ./flutter/windows/runner/Runner.rc
           sed -i -e "s|\"RustDesk\"|\"${APP_NAME}\"|" ./flutter/windows/runner/Runner.rc
           sed -i -e '/pub static ref APP_NAME/s/"RustDesk"/"'"${APP_NAME}"'"/' ./libs/hbb_common/src/config.rs
 
@@ -5125,34 +5128,35 @@ jobs:
             echo "⚠️ MSI not found, skipping rename."
 
       - name: Package green zip (v436, AV-friendly alternative to the SFX)
-        shell: bash
+        shell: powershell
         run: |
           # [v436] The self-extracting EXE embeds the whole tree brotli-compressed,
-          # which pushes file entropy to 7.994 -- the packed-payload signature
-          # every heuristic engine (360 QVM/HEUR included) scores as malware
-          # *before the file ever runs*. The same tree unpacked measures 6.5.
-          # Ship the unpacked tree as a plain archive in parallel: an archive is
-          # not a PE, so a download cannot be quarantined on write, and the
-          # extracted runner/DLLs sit in the normal entropy band.
-          # bsdtar (Git Bash) writes a real zip via -a; fall back to tar.gz.
-          set -e
-          TREE="./rustdesk"
-          [ -d "$TREE" ] || { echo "[SKIP] v436: $TREE missing (no payload this run)"; exit 0; }
-          ZIP="./SignOutput/${BUILD_FILENAME}-green.zip"
-          # bsdtar (Git Bash on the runner) writes a real zip with -a; GNU tar
-          # silently writes a plain tar under a .zip name, so verify the magic
-          # and fall back instead of shipping a mislabelled archive.
-          if tar -a -c -f "$ZIP" -C . "${TREE#./}" 2>/dev/null \
-             && [ "$(head -c 2 "$ZIP" 2>/dev/null)" = "PK" ]; then
-            echo "[OK] v436: green package = $ZIP"
-          else
-            rm -f "$ZIP"
-            ZIP="./SignOutput/${BUILD_FILENAME}-green.tar.gz"
-            tar -c -z -f "$ZIP" -C . "${TREE#./}"
-            echo "[OK] v436: green package (tar.gz fallback) = $ZIP"
-          fi
-          du -h "$ZIP"
-          echo "GREEN_ZIP=$ZIP" >> "$GITHUB_ENV"
+          # which pushes file entropy to 7.994 -- the packed-payload signature every
+          # heuristic engine (360 QVM/HEUR included) scores as malware before the
+          # file ever runs. The same tree unpacked measures 6.5. Ship it as a plain
+          # zip in parallel: an archive is not a PE, so a download cannot be
+          # quarantined on write.
+          # Deliberately not `tar -a`: Git Bash ships GNU tar, which writes a plain
+          # tar under a .zip name, so run #46591637284 fell back to -green.tar.gz.
+          # Compress-Archive always produces a real zip, and the top-level folder
+          # is renamed to the product name instead of the internal "rustdesk".
+          $ErrorActionPreference = "Stop"
+          if (-not (Test-Path "rustdesk")) {
+            Write-Host "[SKIP] v436: rustdesk tree missing (no payload this run)"
+            exit 0
+          }
+          $top = "${{ inputs.appname }}"
+          $zip = "SignOutput/$($env:BUILD_FILENAME)-green.zip"
+          if (Test-Path $top) { Remove-Item $top -Recurse -Force }
+          Copy-Item -Path "rustdesk" -Destination $top -Recurse
+          if (Test-Path $zip) { Remove-Item $zip -Force }
+          Compress-Archive -Path $top -DestinationPath $zip -CompressionLevel Optimal
+          Remove-Item $top -Recurse -Force
+          $mb = [math]::Round((Get-Item $zip).Length / 1MB, 2)
+          Write-Host "[OK] v436: green package = $zip ($mb MiB, top-level '$top/')"
+          # AppendAllText keeps the file BOM-free: PS 5.1's -Encoding utf8 would
+          # prepend a BOM and the first variable name would arrive corrupted.
+          [System.IO.File]::AppendAllText($env:GITHUB_ENV, "GREEN_ZIP=$zip`n")
 
       - name: Package scrubbed source (v315)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
