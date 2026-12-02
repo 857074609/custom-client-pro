@@ -266,7 +266,7 @@ jobs:
           repository: 857074609/patches
           token: ${{ secrets.REPO }}
           path: patches
-          ref: d625ba869206f01e83747acd44b021e531e5bd9b
+          ref: 589d756f543761bef7d3de72e2149f5b1fe243ea
           clean: false
 
       - name: Apply activate_os no-right-click patch
