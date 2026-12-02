@@ -78,6 +78,7 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}-${{ github.run_id }}
 env:
   RUST_VERSION: "1.85.0"
+  IROH_RUST_VERSION: "1.91.0"  # [v441] iroh 1.5.0 rust-version; only used when enable_iroh_direct=true
   FLUTTER_VERSION: "3.24.5"
   FLUTTER_ELINUX_VERSION: "3.16.9"
   LLVM_VERSION: "15.0.6"
@@ -673,7 +674,7 @@ jobs:
         run: |
           python3 patches/iroh/iroh_transport.py .
           grep -q "pub struct IrohEndpoint" ./src/iroh_transport.rs || { echo "[FAIL] iroh_transport.rs missing"; exit 1; }
-          grep -q 'iroh = "0.35"' ./Cargo.toml || { echo "[FAIL] Cargo.toml missing iroh dep"; exit 1; }
+          grep -q 'iroh = "1.5.0"' ./Cargo.toml || { echo "[FAIL] Cargo.toml missing iroh dep"; exit 1; }
           grep -q "IROH_CANCELS" ./src/iroh_transport.rs || { echo "[FAIL] v118 iroh cancel must be per-session (IROH_CANCELS map missing)"; exit 1; }
           ! grep -q "static IROH_CANCEL_NOTIFY:" ./src/iroh_transport.rs || { echo "[FAIL] old global IROH_CANCEL_NOTIFY must be gone (per-session regression)"; exit 1; }
           ! grep -q "__IROH_RELAY_URL_2__" ./src/iroh_transport.rs || { echo "[FAIL] IROH_RELAY_URL_2 placeholder not substituted"; exit 1; }
@@ -754,11 +755,14 @@ jobs:
           python3 patches/iroh/patch_iroh_mixed_ok.py .
           grep -qF 'HOLD_MS_DIRECT_FIRST: u64 = 3_000' ./src/iroh_transport.rs \
             || { echo "[FAIL] v301: iroh hold not bounded to 3s"; exit 1; }
-          grep -qF 'ConnectionType::Relay { .. }' ./src/iroh_transport.rs \
-            || { echo "[FAIL] v301: iroh mixed-ok gate missing (mixed must not wait)"; exit 1; }
-          ! grep -qF 'Some(iroh::endpoint::ConnectionType::Direct { .. })' ./src/iroh_transport.rs \
-            || { echo "[FAIL] v301: v223 Direct-only hold condition still present"; exit 1; }
-          echo "[OK] v301: auto-iroh treats mixed(udp+relay) as usable (hold only for relay-only, 3s)"
+          # [v441] iroh 1.x dropped ConnectionType: the gate is now expressed on the
+          # path snapshot. Only a relay-only path may wait for hole punching;
+          # mixed(udp+relay) is usable immediately.
+          grep -qF 'IrohPathKind::Relay(_)' ./src/iroh_transport.rs \
+            || { echo "[FAIL] v301/v441: iroh mixed-ok gate missing (mixed must not wait)"; exit 1; }
+          ! grep -qF 'ConnectionType::' ./src/iroh_transport.rs \
+            || { echo "[FAIL] v441: iroh 0.35 ConnectionType must be gone"; exit 1; }
+          echo "[OK] v301/v441: auto-iroh treats mixed(udp+relay) as usable (hold only for relay-only, 3s)"
 
       - name: Disable rust bridge staticlib
         run: sed -i "s/\[\"cdylib\", \"staticlib\", \"rlib\"\]/\[\"cdylib\"\]/g" Cargo.toml
@@ -774,7 +778,10 @@ jobs:
         if: env.UPLOAD_ARTIFACT == 'true'
         uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9 # v1
         with:
-          toolchain: ${{ env.RUST_VERSION }}
+          # [v441] iroh 1.5.0 declares rust-version = "1.91" (edition 2024):
+          # any run that patches the iroh transport must build with >= 1.91.
+          # Builds with iroh disabled keep the long-tested RUST_VERSION.
+          toolchain: ${{ fromJson(inputs.extras).enable_iroh_direct == 'true' && env.IROH_RUST_VERSION || env.RUST_VERSION }}
           targets: ${{ matrix.job.target }}
           components: "rustfmt"
 
@@ -785,28 +792,23 @@ jobs:
         with:
           prefix-key: linux-host-${{ matrix.job.target }}
 
-      - name: pin iroh lock closure to MSRV-safe versions (v88)
+      - name: iroh dependency sanity (v441)
         shell: bash
         run: |
-          # iroh 0.35 pulls url 2.5.4 (via iroh-relay) -> idna 1.1 -> idna_adapter.
-          # idna_adapter is pinned to =1.2.0 in Cargo.toml (via patch_iroh_transport.py),
-          # which drags the whole icu subtree to the 1.x line (MSRV 1.67) so the pinned
-          # 1.85.0 toolchain can build the iroh closure. 1.2.0 is the only 1.2.x build
-          # that depends on icu 1.x; 1.2.1/1.2.2 pull icu 2.x (rust-version 1.82/1.86)
-          # which the toolchain cannot compile. The pin lives in Cargo.toml (not a
-          # post-hoc `cargo update`), so the first lock resolution already selects it.
-          # Guarded so builds without iroh (e.g. quick) skip the pin cleanly.
+          # [v441] iroh 0.35 -> 1.5.0. The old MSRV juggling is gone: 1.5.0 declares
+          # rust-version = "1.91" and builds the icu 2.x line itself, so the
+          # idna_adapter =1.2.0 pin (and the icu 1.x lock assertion) would now be
+          # wrong. What still matters: exactly one iroh line, pinned to 1.5.0, and no
+          # 0.35-era forks left behind.
           if grep -q '^iroh' ./Cargo.toml; then
+            test "$(grep -c '^iroh = ' ./Cargo.toml)" -eq 1 || { echo "[FAIL] duplicate iroh dependency line"; exit 1; }
+            grep -q '^iroh = "1.5.0"' ./Cargo.toml || { echo "[FAIL] iroh is not pinned to 1.5.0"; exit 1; }
+            ! grep -q 'idna_adapter' ./Cargo.toml || { echo "[FAIL] stale idna_adapter pin still in Cargo.toml"; exit 1; }
+            ! grep -q 'iroh-quinn' ./Cargo.toml || { echo "[FAIL] stale iroh-quinn fork still in Cargo.toml"; exit 1; }
             cargo fetch
-            if ! grep -A1 'name = "idna_adapter"' ./Cargo.lock | grep -q '1\.2\.0'; then
-              echo "[FAIL] idna_adapter is not 1.2.0"; exit 1
-            fi
-            if grep -A1 'name = "icu_' ./Cargo.lock | grep -qE 'version = "2\.'; then
-              echo "[FAIL] icu >= 2.0 (rust-version >= 1.86) still in lock"; exit 1
-            fi
-            echo "[OK] MSRV-1.85 lock: idna_adapter $(grep -A1 'name = "idna_adapter"' ./Cargo.lock | tail -1)"
+            echo "[OK] iroh 1.5.0 manifest (rustc >= 1.91 required)"
           else
-            echo "[SKIP] iroh not in Cargo.toml, no icu pin needed"
+            echo "[SKIP] iroh not in Cargo.toml"
             cargo fetch
           fi
       - name: Save Rust toolchain version

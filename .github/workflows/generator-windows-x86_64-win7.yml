@@ -142,6 +142,18 @@ jobs:
             core.exportVariable('ACTIONS_CACHE_URL', process.env.ACTIONS_CACHE_URL || '');
             core.exportVariable('ACTIONS_RUNTIME_TOKEN', process.env.ACTIONS_RUNTIME_TOKEN || '');
 
+      # [v441] iroh routing contract: iroh 1.5.0 (noq, rustc >= 1.91) is built only by
+      # generator-windows.yml (x64), generator-linux.yml and generator-android.yml.
+      # This target keeps its pre-V441 state on purpose -- it must not silently ship a
+      # client without the iroh transport when someone enables iroh in the dispatch form.
+      - name: Guard - iroh is not supported on this target (v441)
+        if: ${{ fromJson(inputs.extras).enable_iroh_direct == 'true' }}
+        shell: bash
+        run: |
+          echo "::error::enable_iroh_direct=true is not supported on Windows 7 compatible (V441 routing contract)."
+          echo "::error::iroh 1.5.0 is built only by generator-windows.yml (x64), generator-linux.yml, generator-android.yml."
+          echo "::error::Dispatch one of those targets, or set enable_iroh_direct=false for this one."
+          exit 1
       - name: Set gdpro value
         if: ${{ fromJson(inputs.extras).gdpro == 'true' }}
         run: |
