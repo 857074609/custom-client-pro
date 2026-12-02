@@ -3086,7 +3086,14 @@ jobs:
           python3 patches/iroh/iroh_transport.py .
           grep -q "pub struct IrohEndpoint" ./src/iroh_transport.rs || { echo "[FAIL] iroh_transport.rs missing"; exit 1; }
           grep -q "iroh_public_key_for_ui" ./src/flutter_ffi.rs || { echo "[FAIL] flutter_ffi.rs missing iroh node id bridge (IP Direct panel would show no iroh row)"; exit 1; }
-          grep -q 'iroh = "1.5.0"' ./Cargo.toml || { echo "[FAIL] Cargo.toml missing iroh dep"; exit 1; }
+          if ! grep -qE '^iroh[[:space:]]*=[[:space:]]*"1\.5\.0"' ./Cargo.toml; then
+            echo "[FAIL] Cargo.toml missing iroh dep"
+            echo "--- iroh-ish lines (first 8):"; grep -n 'iroh' ./Cargo.toml | head -8 || echo "(none)"
+            echo "--- kcp-sys anchor area:"; grep -n -A3 'kcp-sys' ./Cargo.toml | head -8 || echo "(no kcp-sys line)"
+            echo "--- file stats:"; ls -la Cargo.toml; wc -c < Cargo.toml
+            echo "--- tail:"; tail -c 400 Cargo.toml
+            exit 1
+          fi
           grep -q "relay map: self-hosted only" ./src/iroh_transport.rs || { echo "[FAIL] iroh relay map not self-hosted-only"; exit 1; }
           ! grep -q "default_relay_map" ./src/iroh_transport.rs || { echo "[FAIL] n0 relay merge still present"; exit 1; }
           grep -q "self-hosted pkarr publish+resolve" ./src/iroh_transport.rs || { echo "[FAIL] iroh self-hosted pkarr discovery missing"; exit 1; }
