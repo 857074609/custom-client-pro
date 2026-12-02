@@ -3084,9 +3084,25 @@ jobs:
           #   // [prod-line v100 family-match-ui] default-on IPv6 DNS probe toggle
           # 锚点缺失时 apply_one 直接失败，故它必须排在那一步之后。
           python3 patches/iroh/iroh_transport.py .
+          python3 patches/iroh/iroh_path_selector.py .
+          python3 patches/media/media.py .
+          python3 patches/iroh/iroh_media.py .
+          grep -q "pub mod rc_media_bridge;" ./src/lib.rs || { echo "[FAIL] v444: rc_media_bridge not declared"; exit 1; }
+          grep -q "media_tx_for(id" ./src/server/connection.rs || { echo "[FAIL] v444: media_tx not wired into the session"; exit 1; }
+          grep -q "media_target_bps" ./src/server/video_service.rs || { echo "[FAIL] v445: encoder does not follow the media bitrate"; exit 1; }
+          grep -q "recv_media(&mut media_rx)" ./src/client/io_loop.rs || { echo "[FAIL] v444: client media channel not subscribed"; exit 1; }
+          grep -q 'rc_media = { path = "libs/rc_media" }' ./Cargo.toml || { echo "[FAIL] v444: rc_media dependency missing"; exit 1; }
+          echo "[OK] v444: media datagram channel wired (off via IROH_MEDIA=0)"
+          grep -q "pub struct Prefer" ./src/iroh_select.rs || { echo "[FAIL] v443: iroh path selector source missing"; exit 1; }
+          grep -q "pub mod iroh_select;" ./src/lib.rs || { echo "[FAIL] v443: iroh_select not declared in lib.rs"; exit 1; }
+          grep -q "unstable-custom-transports" ./Cargo.toml || { echo "[FAIL] v443: iroh feature unstable-custom-transports missing"; exit 1; }
+          grep -q "Prefer::new(" ./src/iroh_transport.rs || { echo "[FAIL] v443: selector not installed in the transport"; exit 1; }
+          echo "[OK] v443: iroh path selector installed (off via IROH_PATH_SELECTOR=0)"
           grep -q "pub struct IrohEndpoint" ./src/iroh_transport.rs || { echo "[FAIL] iroh_transport.rs missing"; exit 1; }
           grep -q "iroh_public_key_for_ui" ./src/flutter_ffi.rs || { echo "[FAIL] flutter_ffi.rs missing iroh node id bridge (IP Direct panel would show no iroh row)"; exit 1; }
-          if ! grep -qE '^iroh[[:space:]]*=[[:space:]]*"1\.5\.0"' ./Cargo.toml; then
+          # [v443] the dep now carries the unstable-custom-transports feature, so
+          # accept both the bare string form and the table form.
+          if ! grep -qE '^iroh[[:space:]]*=[[:space:]]*(\{.*version[[:space:]]*=[[:space:]]*"1\.5\.0"|"1\.5\.0")' ./Cargo.toml; then
             echo "[FAIL] Cargo.toml missing iroh dep"
             echo "--- iroh-ish lines (first 8):"; grep -n 'iroh' ./Cargo.toml | head -8 || echo "(none)"
             echo "--- kcp-sys anchor area:"; grep -n -A3 'kcp-sys' ./Cargo.toml | head -8 || echo "(no kcp-sys line)"
@@ -3568,7 +3584,8 @@ jobs:
           # 0.35-era forks left behind.
           if grep -q '^iroh' ./Cargo.toml; then
             test "$(grep -c '^iroh = ' ./Cargo.toml)" -eq 1 || { echo "[FAIL] duplicate iroh dependency line"; exit 1; }
-            grep -q '^iroh = "1.5.0"' ./Cargo.toml || { echo "[FAIL] iroh is not pinned to 1.5.0"; exit 1; }
+            # [v443] the dep is a table now (unstable-custom-transports); accept both forms.
+            grep -qE '^iroh = (\{.*"1\.5\.0"|"1\.5\.0")' ./Cargo.toml || { echo "[FAIL] iroh is not pinned to 1.5.0"; exit 1; }
             ! grep -q 'idna_adapter' ./Cargo.toml || { echo "[FAIL] stale idna_adapter pin still in Cargo.toml"; exit 1; }
             ! grep -q 'iroh-quinn' ./Cargo.toml || { echo "[FAIL] stale iroh-quinn fork still in Cargo.toml"; exit 1; }
             cargo fetch
