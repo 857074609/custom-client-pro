@@ -3090,7 +3090,8 @@ jobs:
           grep -q "relay map: self-hosted only" ./src/iroh_transport.rs || { echo "[FAIL] iroh relay map not self-hosted-only"; exit 1; }
           ! grep -q "default_relay_map" ./src/iroh_transport.rs || { echo "[FAIL] n0 relay merge still present"; exit 1; }
           grep -q "self-hosted pkarr publish+resolve" ./src/iroh_transport.rs || { echo "[FAIL] iroh self-hosted pkarr discovery missing"; exit 1; }
-          grep -q "PkarrResolver::new" ./src/iroh_transport.rs || { echo "[FAIL] iroh pkarr resolver missing"; exit 1; }
+          # [v441] 1.x builds the resolver from a builder: PkarrResolver::builder(url).
+          grep -q "PkarrResolver::builder" ./src/iroh_transport.rs || { echo "[FAIL] iroh pkarr resolver missing"; exit 1; }
           grep -q "CLOSE_REASON_SEND_TIMEOUT_MS" ./src/client/io_loop.rs || { echo "[FAIL] v117 bounded close-reason send missing in io_loop.rs"; exit 1; }
           grep -q "close reason send timed out" ./src/client/io_loop.rs || { echo "[FAIL] v117 close-reason send is not bounded"; exit 1; }
           # [v117 bug1] An ESTABLISHED iroh session must break out of its read loop
@@ -3102,9 +3103,15 @@ jobs:
           grep -q "IROH_CANCELS" ./src/iroh_transport.rs || { echo "[FAIL] v118 iroh cancel must be per-session (IROH_CANCELS map missing)"; exit 1; }
           ! grep -q "static IROH_CANCEL_NOTIFY:" ./src/iroh_transport.rs || { echo "[FAIL] old global IROH_CANCEL_NOTIFY must be gone (per-session regression)"; exit 1; }
           ! grep -q "DnsDiscovery::new" ./src/iroh_transport.rs || { echo "[FAIL] stale DnsDiscovery still present"; exit 1; }
-          grep -qF 'iroh-quinn = { git = "https://github.com/857074609/iroh-quinn"' ./Cargo.toml || { echo "[FAIL] iroh-quinn [patch] source missing"; exit 1; }
+          # [v441] iroh 0.97 replaced quinn/iroh-quinn with noq, so the Windows
+          # async-UDP tolerance fork has no successor to point at; what must hold is
+          # that the stale fork is gone from the manifest.
+          ! grep -q 'iroh-quinn' ./Cargo.toml || { echo "[FAIL] stale iroh-quinn fork still in Cargo.toml"; exit 1; }
           ! grep -q "__IROH_N0_FALLBACK__" ./src/iroh_transport.rs || { echo "[FAIL] IROH_N0_FALLBACK placeholder not substituted"; exit 1; }
-          test $(grep -c "discovery_n0" ./src/iroh_transport.rs) -eq 2 || { echo "[FAIL] discovery_n0 count != 2 (compat+default; n0 fallback now uses PkarrDirectPreservingPublisher)"; exit 1; }
+          # [v441] `Builder::discovery_n0()` no longer exists: the n0 default is an
+          # explicit triple (pkarr publish + pkarr resolve + DNS TXT lookup).
+          grep -q "PkarrPublisher::n0_dns()" ./src/iroh_transport.rs || { echo "[FAIL] v441 n0 publish leg missing"; exit 1; }
+          grep -q "DnsAddressLookup::n0_dns()" ./src/iroh_transport.rs || { echo "[FAIL] v441 n0 DNS-TXT resolve leg missing"; exit 1; }
           grep -q "use_n0_fallback" ./src/iroh_transport.rs || { echo "[FAIL] v115 n0 fallback logic missing"; exit 1; }
           grep -q "PkarrResolver::n0_dns()" ./src/iroh_transport.rs || { echo "[FAIL] v115 n0 HTTPS resolve leg missing"; exit 1; }
           ! grep -q "__IROH_DNS_URL__" ./src/iroh_transport.rs || { echo "[FAIL] IROH_DNS_URL placeholder not substituted"; exit 1; }
