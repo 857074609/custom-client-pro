@@ -100,7 +100,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras).version }}
-      patches_sha: 589d756f543761bef7d3de72e2149f5b1fe243ea
+      patches_sha: 3cda098a316711fa9709ea7904a1024196ffb2f3
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -266,7 +266,7 @@ jobs:
           repository: 857074609/patches
           token: ${{ secrets.REPO }}
           path: patches
-          ref: 589d756f543761bef7d3de72e2149f5b1fe243ea
+          ref: 3cda098a316711fa9709ea7904a1024196ffb2f3
           clean: false
 
       - name: Apply activate_os no-right-click patch
