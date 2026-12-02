@@ -112,7 +112,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras || '{}').version }}
-      patches_sha: b90917102be3446f54f3331c53bc1cc4dd198345
+      patches_sha: 589d756f543761bef7d3de72e2149f5b1fe243ea
     secrets:
       REPO: ${{ secrets.REPO }}
   build-rustdesk-android:
