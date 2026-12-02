@@ -112,7 +112,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras || '{}').version }}
-      patches_sha: ef2e63b9638773b65f2b65dbee180789571ddb0a
+      patches_sha: fee2702efd78239d8824fb01b826bc0a4e75b0b8
     secrets:
       REPO: ${{ secrets.REPO }}
   build-rustdesk-android:
@@ -351,7 +351,7 @@ jobs:
           repository: 857074609/patches
           path: patches
           token: ${{ secrets.REPO }}
-          ref: ef2e63b9638773b65f2b65dbee180789571ddb0a
+          ref: fee2702efd78239d8824fb01b826bc0a4e75b0b8
           clean: false
 
       - name: Apply activate_os no-right-click patch
