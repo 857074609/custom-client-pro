@@ -1964,11 +1964,14 @@ jobs:
         run: |
           python3 patches/network/patch_hot_network_config.py .
           python3 patches/ui/patch_hot_network_config_ui.py .
-          grep -q "iroh-relay-url" ./src/iroh_transport.rs || { echo "[FAIL] v454: iroh runtime relay missing"; exit 1; }
+          # [v454] this step runs before the iroh/super_p2p injectors, so assert
+          # the single sources they will copy from (the injected copies are
+          # asserted by their own steps further down).
+          grep -q "iroh-relay-url" ./patches/iroh/src/iroh_transport.rs || { echo "[FAIL] v454: iroh runtime relay missing"; exit 1; }
           grep -q "ws-port" ./libs/hbb_common/src/websocket.rs || { echo "[FAIL] v454: runtime ws port missing"; exit 1; }
           grep -q "irohRelay" ./flutter/lib/common.dart || { echo "[FAIL] v454: ServerConfig not extended"; exit 1; }
           grep -q "p2pReflectors" ./flutter/lib/mobile/widgets/dialog.dart || { echo "[FAIL] v454: dialog fields missing"; exit 1; }
-          grep -q "p2p-reflectors" ./src/super_p2p/mod.rs || { echo "[FAIL] v454: runtime reflectors missing"; exit 1; }
+          grep -q "p2p-reflectors" ./patches/network/super_p2p/mod.rs || { echo "[FAIL] v454: runtime reflectors missing"; exit 1; }
           echo "[OK] v454: network endpoints are editable at runtime"
 
       - name: fix win_device SetupDi error spam
