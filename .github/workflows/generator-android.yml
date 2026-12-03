@@ -112,7 +112,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras || '{}').version }}
-      patches_sha: 5b2e2693dcd65d60ad7cdf857b4b1ddc252b2472
+      patches_sha: f85019f22ed6302a358233ce403ef155f4b9bb5a
     secrets:
       REPO: ${{ secrets.REPO }}
   build-rustdesk-android:
@@ -351,7 +351,7 @@ jobs:
           repository: 857074609/patches
           path: patches
           token: ${{ secrets.REPO }}
-          ref: 5b2e2693dcd65d60ad7cdf857b4b1ddc252b2472
+          ref: f85019f22ed6302a358233ce403ef155f4b9bb5a
           clean: false
 
       - name: Apply activate_os no-right-click patch
@@ -850,11 +850,26 @@ jobs:
         run: |
           sed -i 's/bind.mainGetLocalOption(key:\s*"show-scam-warning")/"N"/g' ./flutter/lib/mobile/pages/server_page.dart
       
+      # [v454] unconditional: the port is read from the `ws-port` option at
+      # runtime, so the build must always carry the plumbing.
       - name: enable websocket
-        if: ${{ fromJson(inputs.extras || '{}').ws_port != '' }}
         shell: bash
         run: |
           python3 patches/network/patch_websocket_custom_port.py
+
+      # [v454] The five endpoint settings the client dialog exposes are read at
+      # runtime now; the baked values stay as defaults.
+      - name: hot network config (v454)
+        shell: bash
+        run: |
+          python3 patches/network/patch_hot_network_config.py .
+          python3 patches/ui/patch_hot_network_config_ui.py .
+          grep -q "iroh-relay-url" ./src/iroh_transport.rs || { echo "[FAIL] v454: iroh runtime relay missing"; exit 1; }
+          grep -q "ws-port" ./libs/hbb_common/src/websocket.rs || { echo "[FAIL] v454: runtime ws port missing"; exit 1; }
+          grep -q "irohRelay" ./flutter/lib/common.dart || { echo "[FAIL] v454: ServerConfig not extended"; exit 1; }
+          grep -q "p2pReflectors" ./flutter/lib/mobile/widgets/dialog.dart || { echo "[FAIL] v454: dialog fields missing"; exit 1; }
+          grep -q "p2p-reflectors" ./src/super_p2p/mod.rs || { echo "[FAIL] v454: runtime reflectors missing"; exit 1; }
+          echo "[OK] v454: network endpoints are editable at runtime"
 
       - name: input hover fix (v177)
         shell: bash
