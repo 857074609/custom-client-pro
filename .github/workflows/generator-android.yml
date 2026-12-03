@@ -112,7 +112,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras || '{}').version }}
-      patches_sha: 9127b6d0cb92aff84e85c92ee312325bbc4fde3a
+      patches_sha: e07d3c6bbfc67d11b6d71a743b70e753a61cfac4
     secrets:
       REPO: ${{ secrets.REPO }}
   build-rustdesk-android:
@@ -351,7 +351,7 @@ jobs:
           repository: 857074609/patches
           path: patches
           token: ${{ secrets.REPO }}
-          ref: 9127b6d0cb92aff84e85c92ee312325bbc4fde3a
+          ref: e07d3c6bbfc67d11b6d71a743b70e753a61cfac4
           clean: false
 
       - name: Apply activate_os no-right-click patch
@@ -1228,6 +1228,7 @@ jobs:
           grep -q "v407" flutter/lib/models/ab_model.dart || { echo "[FAIL] v407: pull-all-abs not wired"; exit 1; }
           python3 patches/quality/patch_quality_monitor_c.py .
           python3 patches/quality/patch_quality_monitor_sysload.py .
+          python3 patches/quality/patch_quality_status_merge.py .
           # V338: the 5 system-load rows (CPU/mem/disk/net/GPU) are now sampled on the
           # CONTROLLED end (server) and carried to the controlling end over the V277
           # TestDelay telemetry channel; all overlay rows are re-ordered by label
