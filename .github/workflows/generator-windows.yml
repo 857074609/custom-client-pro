@@ -3129,7 +3129,9 @@ jobs:
             echo "--- tail:"; tail -c 400 Cargo.toml
             exit 1
           fi
-          grep -q "relay map: self-hosted only" ./src/iroh_transport.rs || { echo "[FAIL] iroh relay map not self-hosted-only"; exit 1; }
+          # [v455] the relay map line now prints the real URLs + where each came from,
+          # instead of the old hardcoded "self-hosted only (N relays)".
+          grep -q "relay map: {} relay(s)" ./src/iroh_transport.rs || { echo "[FAIL] iroh relay map log line missing"; exit 1; }
           ! grep -q "default_relay_map" ./src/iroh_transport.rs || { echo "[FAIL] n0 relay merge still present"; exit 1; }
           grep -q "self-hosted pkarr publish+resolve" ./src/iroh_transport.rs || { echo "[FAIL] iroh self-hosted pkarr discovery missing"; exit 1; }
           # [v441] 1.x builds the resolver from a builder: PkarrResolver::builder(url).
@@ -3217,7 +3219,9 @@ jobs:
           # unmeasurable and every future tuning decision is guesswork.
           grep -q "connected to {} via {}" ./src/iroh_transport.rs || { echo "[FAIL] v221 connect-time conn_type log missing"; exit 1; }
           grep -q "v221] idle-gap" ./src/iroh_transport.rs || { echo "[FAIL] v221 idle-gap diagnosis missing"; exit 1; }
-          grep -q "relay map: self-hosted only" ./src/iroh_transport.rs || { echo "[FAIL] iroh relay map not self-hosted-only"; exit 1; }
+          # [v455] the relay map line now prints the real URLs + where each came from,
+          # instead of the old hardcoded "self-hosted only (N relays)".
+          grep -q "relay map: {} relay(s)" ./src/iroh_transport.rs || { echo "[FAIL] iroh relay map log line missing"; exit 1; }
           ! grep -q "default_relay_map" ./src/iroh_transport.rs || { echo "[FAIL] n0 relay merge still present"; exit 1; }
           # ----------------------------------------------------------------------
           # v88 heartbeat
