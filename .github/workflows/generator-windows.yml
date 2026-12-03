@@ -111,7 +111,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras).version }}
-      patches_sha: 2d8efa1251b53f0526e1a8ef48ae9ec1152d084a
+      patches_sha: 477d2b33ccf79feb902b2329ec0a437679f95f83
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -199,7 +199,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 2d8efa1251b53f0526e1a8ef48ae9ec1152d084a
+          ref: 477d2b33ccf79feb902b2329ec0a437679f95f83
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -4524,6 +4524,7 @@ jobs:
           python3 patches/quality/patch_quality_monitor_sysload.py .
           python3 patches/quality/patch_quality_status_merge.py .
           python3 patches/quality/patch_low_latency_queue.py .
+          python3 patches/quality/patch_frame_cost_probe.py .
           # V338: the 5 system-load rows (CPU/mem/disk/net/GPU) are now sampled on the
           # CONTROLLED end (server) and carried to the controlling end over the V277
           # TestDelay telemetry channel; all overlay rows are re-ordered by label
