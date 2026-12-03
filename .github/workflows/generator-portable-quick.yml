@@ -2652,6 +2652,7 @@ jobs:
         shell: bash
         run: |
           python3 patches/quality/patch_wall_skip_lan_quality.py .
+          python3 patches/quality/patch_lan_quality_off.py .
           C=src/client.rs
           grep -qF 'fn is_lan_quality_optimization_enabled(&self) -> bool {' "$C" \
             || { echo "[FAIL] v382: the LAN quality switch is gone"; exit 1; }

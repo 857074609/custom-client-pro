@@ -111,7 +111,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras).version }}
-      patches_sha: 477d2b33ccf79feb902b2329ec0a437679f95f83
+      patches_sha: 5b2e2693dcd65d60ad7cdf857b4b1ddc252b2472
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -199,7 +199,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 477d2b33ccf79feb902b2329ec0a437679f95f83
+          ref: 5b2e2693dcd65d60ad7cdf857b4b1ddc252b2472
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -3385,6 +3385,7 @@ jobs:
         shell: bash
         run: |
           python3 patches/quality/patch_wall_skip_lan_quality.py .
+          python3 patches/quality/patch_lan_quality_off.py .
           C=src/client.rs
           grep -qF 'fn is_lan_quality_optimization_enabled(&self) -> bool {' "$C" \
             || { echo "[FAIL] v382: the LAN quality switch is gone"; exit 1; }
