@@ -688,7 +688,8 @@ jobs:
           grep -q "Prefer::new(" ./src/iroh_transport.rs || { echo "[FAIL] v443: selector not installed in the transport"; exit 1; }
           echo "[OK] v443: iroh path selector installed (off via IROH_PATH_SELECTOR=0)"
           grep -q "pub struct IrohEndpoint" ./src/iroh_transport.rs || { echo "[FAIL] iroh_transport.rs missing"; exit 1; }
-          grep -q 'iroh = "1.5.0"' ./Cargo.toml || { echo "[FAIL] Cargo.toml missing iroh dep"; exit 1; }
+          # [v454] iroh may carry the path-selector feature set by then.
+          (grep -q '^iroh = "1.5.0"' ./Cargo.toml || grep -q '^iroh = { version = "1.5.0"' ./Cargo.toml) || { echo "[FAIL] Cargo.toml missing iroh 1.5.0 dep"; exit 1; }
           grep -q "IROH_CANCELS" ./src/iroh_transport.rs || { echo "[FAIL] v118 iroh cancel must be per-session (IROH_CANCELS map missing)"; exit 1; }
           ! grep -q "static IROH_CANCEL_NOTIFY:" ./src/iroh_transport.rs || { echo "[FAIL] old global IROH_CANCEL_NOTIFY must be gone (per-session regression)"; exit 1; }
           ! grep -q "__IROH_RELAY_URL_2__" ./src/iroh_transport.rs || { echo "[FAIL] IROH_RELAY_URL_2 placeholder not substituted"; exit 1; }
@@ -816,7 +817,7 @@ jobs:
           # 0.35-era forks left behind.
           if grep -q '^iroh' ./Cargo.toml; then
             test "$(grep -c '^iroh = ' ./Cargo.toml)" -eq 1 || { echo "[FAIL] duplicate iroh dependency line"; exit 1; }
-            grep -q '^iroh = "1.5.0"' ./Cargo.toml || { echo "[FAIL] iroh is not pinned to 1.5.0"; exit 1; }
+            (grep -q '^iroh = "1.5.0"' ./Cargo.toml || grep -q '^iroh = { version = "1.5.0"' ./Cargo.toml) || { echo "[FAIL] iroh is not pinned to 1.5.0"; exit 1; }
             ! grep -q 'idna_adapter' ./Cargo.toml || { echo "[FAIL] stale idna_adapter pin still in Cargo.toml"; exit 1; }
             ! grep -q 'iroh-quinn' ./Cargo.toml || { echo "[FAIL] stale iroh-quinn fork still in Cargo.toml"; exit 1; }
             cargo fetch
