@@ -112,7 +112,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras || '{}').version }}
-      patches_sha: e07d3c6bbfc67d11b6d71a743b70e753a61cfac4
+      patches_sha: d00dd7d15c14710cfcec5512cfaed6a640ac62d1
     secrets:
       REPO: ${{ secrets.REPO }}
   build-rustdesk-android:
@@ -351,7 +351,7 @@ jobs:
           repository: 857074609/patches
           path: patches
           token: ${{ secrets.REPO }}
-          ref: e07d3c6bbfc67d11b6d71a743b70e753a61cfac4
+          ref: d00dd7d15c14710cfcec5512cfaed6a640ac62d1
           clean: false
 
       - name: Apply activate_os no-right-click patch
@@ -1229,6 +1229,7 @@ jobs:
           python3 patches/quality/patch_quality_monitor_c.py .
           python3 patches/quality/patch_quality_monitor_sysload.py .
           python3 patches/quality/patch_quality_status_merge.py .
+          python3 patches/quality/patch_low_latency_queue.py .
           # V338: the 5 system-load rows (CPU/mem/disk/net/GPU) are now sampled on the
           # CONTROLLED end (server) and carried to the controlling end over the V277
           # TestDelay telemetry channel; all overlay rows are re-ordered by label
