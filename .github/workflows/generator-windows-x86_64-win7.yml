@@ -99,7 +99,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras).version }}
-      patches_sha: 60f10b49d62f7b175ef8334a3191613659f8c35d
+      patches_sha: 5cc27348440bc2d57942125a11fa038e47d48eea
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -186,7 +186,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 60f10b49d62f7b175ef8334a3191613659f8c35d
+          ref: 5cc27348440bc2d57942125a11fa038e47d48eea
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -584,7 +584,11 @@ jobs:
           # Set enable-dual-stack-lookup=N to disable.
           # 锚定上游 1.4.9 原始 socket_client.rs，须在 v98/V102 之后运行。
           python3 patches/network/patch_rendezvous_family_match.py .
-          grep -qF "prod-line v100 family-match" libs/hbb_common/src/socket_client.rs || { echo "[FAIL] socket_client.rs missing v100 family-match probe"; exit 1; }
+          grep -qF "prod-line v465 family-match" libs/hbb_common/src/socket_client.rs || { echo "[FAIL] socket_client.rs missing v465 family-match probe"; exit 1; }
+          grep -qF "demote_ipv6_for" libs/hbb_common/src/socket_client.rs || { echo "[FAIL] socket_client.rs missing the v465 IPv6 demotion API"; exit 1; }
+          grep -qF "local_has_global_ipv6" libs/hbb_common/src/socket_client.rs || { echo "[FAIL] socket_client.rs: v465 still gates on bind-only local_has_ipv6"; exit 1; }
+          grep -qF "demote_ipv6_for" src/rendezvous_mediator.rs || { echo "[FAIL] rendezvous_mediator.rs: v465 never demotes a dead v6 path"; exit 1; }
+          if grep -qF "local_has_ipv6()" libs/hbb_common/src/socket_client.rs; then echo "[FAIL] socket_client.rs: the bind-only local_has_ipv6() probe survived v465"; exit 1; fi
           echo "[OK] V100 rendezvous family-match (IPv6 preferred, default-on DNS probe)"
 
       - name: Rendezvous family-match settings toggle (v100 UI)
@@ -606,7 +610,7 @@ jobs:
           # stock upstream file and must not be forced to use ours.
           if grep -qF '[v175]' src/lang/cn.rs; then
             grep -qF '("DNS resolve by address family (IPv6 preferred)"' src/lang/cn.rs || { echo "[FAIL] v175: cn.rs lacks the family-match toggle title"; exit 1; }
-            grep -qF '("Enable IPv6-first DNS resolution for P2P connections.' src/lang/cn.rs || { echo "[FAIL] v175: cn.rs lacks the family-match tooltip"; exit 1; }
+            grep -qF '("Prefer AAAA when resolving the ID/relay server' src/lang/cn.rs || { echo "[FAIL] v175: cn.rs lacks the family-match tooltip"; exit 1; }
           fi
           echo "[OK] V100 rendezvous family-match settings toggle"
 
