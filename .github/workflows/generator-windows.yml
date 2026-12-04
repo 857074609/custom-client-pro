@@ -111,7 +111,8 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras).version }}
-      patches_sha: 96cfc960733ca39b6c2cd849c9f33de3d0eb38c8
+      # [v463] multi-node client: node table + picker (patches fd22074)
+      patches_sha: fd2207434a46e45fae4d6ec87f7020077639cacd
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -199,7 +200,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 96cfc960733ca39b6c2cd849c9f33de3d0eb38c8
+          ref: fd2207434a46e45fae4d6ec87f7020077639cacd
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -299,6 +300,13 @@ jobs:
               e.write(f\"CUSTOM_SERVER={data.get('server','')}\n\")
               e.write(f\"CUSTOM_KEY={data.get('RS_PUB_KEY','')}\n\")
               e.write(f\"CUSTOM_APISERVER={data.get('apiServer','')}\n\")
+              # [v463] Multi-node: node 1 (server) plus node 2 -> compiled node
+              # table (RENDEZVOUS_SERVERS) and the locked deploy-nodes option the
+              # node picker reads. Empty/one node keeps the single-node build.
+              _nodes = [x.strip() for x in (data.get('rendezvousNodes','') or '').split(',') if x.strip()]
+              for _n in _nodes:
+                  print('::add-mask::' + _n)
+              e.write(f\"CUSTOM_RENDEZVOUS_NODES={','.join(_nodes)}\n\")
               _relay = data.get('irohRelayUrl','') or ''
               _host = ''
               if _relay:
@@ -359,6 +367,7 @@ jobs:
           echo "CUSTOM_SERVER suffix:  ${CUSTOM_SERVER: -5}"
           echo "CUSTOM_KEY suffix:  ${CUSTOM_KEY: -5}"
           echo "CUSTOM_APISERVER suffix:  ${CUSTOM_APISERVER: -5}"
+          echo "CUSTOM_RENDEZVOUS_NODES count: $(printf '%s' "${CUSTOM_RENDEZVOUS_NODES}" | awk -F, '{print NF}')"
           echo "UNLOCK_PIN suffix:  ${UNLOCK_PIN: -1}"
           echo "PERMANENT_PASSWORD suffix:  ${PERMANENT_PASSWORD: -2}"
           echo "IROH_RELAY_URL present:  ${IROH_RELAY_URL:+yes}"
@@ -2221,6 +2230,33 @@ jobs:
         shell: bash
         run: |
           python3 patches/security/patch_server_lock_compiletime.py
+
+      - name: Apply v463 multi-node node table
+        # [v463] Two hbbs nodes (CUSTOM_RENDEZVOUS_NODES) compiled in: node 1 is
+        # the default, the pick from the client's node picker goes first and the
+        # other node stays a standby candidate. The same step also stops a dead
+        # standby from tearing down the healthy node's registration. With no
+        # multi-node payload this step is a no-op and the build equals V462.
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          python3 patches/network/patch_deploy_nodes.py .
+          if [ -n "${CUSTOM_RENDEZVOUS_NODES:-}" ]; then
+            grep -qF 'deploy_nodes_order' libs/hbb_common/src/config.rs \
+              || { echo "[FAIL] v463: config.rs multi-node ordering missing"; exit 1; }
+            grep -q 'RENDEZVOUS_SERVERS: &\[&str\] = &\["[^"]*",' libs/hbb_common/src/config.rs \
+              || { echo "[FAIL] v463: node table is not multi-element"; exit 1; }
+            grep -qF 'manual-node-pin' src/flutter_ffi.rs \
+              || { echo "[FAIL] v463: manual-node-pin branch missing in flutter_ffi.rs"; exit 1; }
+            grep -qF 'a failed node retries by itself' src/rendezvous_mediator.rs \
+              || { echo "[FAIL] v463: standby retry loop missing in rendezvous_mediator.rs"; exit 1; }
+            grep -qF 'if (deployNodes.length > 1)' flutter/lib/mobile/widgets/dialog.dart \
+              || { echo "[FAIL] v463: node picker missing in dialog.dart"; exit 1; }
+            echo "[OK] v463 multi-node: table + ordering + picker + standby retry"
+          else
+            echo "[SKIP] v463 multi-node: no CUSTOM_RENDEZVOUS_NODES payload (single node build)"
+          fi
 
       - name: Apply keyframe interval patch (v259)
         # [v259] 1s IDR for live sessions: caps H264/H265 mouse-move smear.
