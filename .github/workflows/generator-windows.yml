@@ -4828,14 +4828,30 @@ jobs:
           # res/icon.png (windows.generate: true) and would otherwise overwrite
           # the artwork staged here.
           $tmp = "./icon_upload.png"
-          Invoke-WebRequest -Uri "${env:GENURL}/png/${env:UUID}/icon.png" -OutFile $tmp -TimeoutSec 30
           $target = "./flutter/windows/runner/resources/app_icon.ico"
-          magick $tmp -define icon:auto-resize=256,128,64,48,32,16 $target
+          # [v460] The icon endpoint is not allowed to block a build. Field
+          # 2026-12-04: GET ${GENURL}/png/<uuid>/icon.png answered 307 to
+          # http://192.168.12.253:8000 -- a LAN address the runner cannot reach
+          # and an https->http redirect PowerShell refuses by default -- so the
+          # whole run died here. Try the artwork, fall back to the bundled icon
+          # with a loud warning, and only fail if no icon exists at all.
+          $got = $false
+          try {
+            Invoke-WebRequest -Uri "${env:GENURL}/png/${env:UUID}/icon.png" -OutFile $tmp -TimeoutSec 30 -ErrorAction Stop
+            $got = (Test-Path $tmp) -and ((Get-Item $tmp).Length -gt 0)
+          } catch {
+            Write-Warning "[v393] icon fetch failed: $($_.Exception.Message)"
+          }
+          if ($got) {
+            magick $tmp -define icon:auto-resize=256,128,64,48,32,16 $target
+            Write-Host "app_icon.ico replaced ($((Get-Item $target).Length) bytes)"
+          } else {
+            Write-Warning "[v393] keeping the bundled app_icon.ico; the custom artwork was not fetched"
+          }
           if (!(Test-Path $target)) {
-            Write-Error "app_icon.ico was not generated"
+            Write-Error "app_icon.ico is missing and no artwork was fetched"
             exit 1
           }
-          Write-Host "app_icon.ico replaced ($((Get-Item $target).Length) bytes)"
 
       - name: Build rustdesk
         run: |
