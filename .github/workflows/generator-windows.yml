@@ -4912,7 +4912,13 @@ jobs:
             New-Item -ItemType Directory -Force -Path $outDir | Out-Null
           }
           $uri = "${env:GENURL}/png/${env:UUID}/logo.png"
-          Invoke-WebRequest -Uri $uri -OutFile "$outDir/logo.png" -TimeoutSec 30
+          # [v460] Artwork must never block a build: warn and continue.
+          try {
+            Invoke-WebRequest -Uri $uri -OutFile "$outDir/logo.png" -TimeoutSec 30 -ErrorAction Stop
+          } catch {
+            Write-Warning "[v387] logo fetch failed: $($_.Exception.Message)"
+            Remove-Item -Force "$outDir/logo.png" -ErrorAction SilentlyContinue
+          }
 
       - name: Stage brand icon
         if: ${{ inputs.iconlink == 'true' }}
@@ -4931,7 +4937,12 @@ jobs:
             New-Item -ItemType Directory -Force -Path $outDir | Out-Null
           }
           $uri = "${env:GENURL}/png/${env:UUID}/icon.png"
-          Invoke-WebRequest -Uri $uri -OutFile "$outDir/icon.png" -TimeoutSec 30
+          try {
+            Invoke-WebRequest -Uri $uri -OutFile "$outDir/icon.png" -TimeoutSec 30 -ErrorAction Stop
+          } catch {
+            Write-Warning "[v388] brand icon fetch failed: $($_.Exception.Message)"
+            Remove-Item -Force "$outDir/icon.png" -ErrorAction SilentlyContinue
+          }
           if (!(Test-Path "$outDir/icon.png")) {
             Write-Error "brand/icon.png missing after download"
             exit 1
@@ -4983,7 +4994,13 @@ jobs:
             New-Item -ItemType Directory -Force -Path $outDir | Out-Null
           }
           $uri = "${env:GENURL}/png/${env:UUID}/card_mark.png"
-          Invoke-WebRequest -Uri $uri -OutFile "$outDir/card_mark.png" -TimeoutSec 30
+          # [v460] Same rule as the other artwork steps: never fatal.
+          try {
+            Invoke-WebRequest -Uri $uri -OutFile "$outDir/card_mark.png" -TimeoutSec 30 -ErrorAction Stop
+          } catch {
+            Write-Warning "[v336] card mark fetch failed: $($_.Exception.Message)"
+            Remove-Item -Force "$outDir/card_mark.png" -ErrorAction SilentlyContinue
+          }
       
       - name: find Runner.res
         # Windows: find Runner.res (compiled from ./flutter/windows/runner/Runner.rc), copy to ./Runner.res
