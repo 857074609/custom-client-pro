@@ -2249,8 +2249,10 @@ jobs:
               || { echo "[FAIL] v463: node table is not multi-element"; exit 1; }
             grep -qF 'manual-node-pin' src/flutter_ffi.rs \
               || { echo "[FAIL] v463: manual-node-pin branch missing in flutter_ffi.rs"; exit 1; }
-            grep -qF 'a failed node retries by itself' src/rendezvous_mediator.rs \
+            grep -qF 'upstream stored SHOULD_EXIT as soon as' src/rendezvous_mediator.rs \
               || { echo "[FAIL] v463: standby retry loop missing in rendezvous_mediator.rs"; exit 1; }
+            grep -qF 'Self::start(server.clone(), host.clone())' src/rendezvous_mediator.rs \
+              || { echo "[FAIL] v463: retry loop does not own server/host"; exit 1; }
             grep -qF 'if (deployNodes.length > 1)' flutter/lib/mobile/widgets/dialog.dart \
               || { echo "[FAIL] v463: node picker missing in dialog.dart"; exit 1; }
             echo "[OK] v463 multi-node: table + ordering + picker + standby retry"
