@@ -111,7 +111,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras).version }}
-      patches_sha: d6532aa64195a68356771a1f320e0d2ebb67cf21
+      patches_sha: fdf9b3e7899ed168f5d2ed0b25a4b103ecb33382
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -199,7 +199,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: d6532aa64195a68356771a1f320e0d2ebb67cf21
+          ref: fdf9b3e7899ed168f5d2ed0b25a4b103ecb33382
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -3659,6 +3659,7 @@ jobs:
         # `== 'observe' && 'false' || 'true'` 而非直接透传该键。
         env:
           SUPER_P2P_DEFAULT: ${{ fromJson(inputs.extras || '{}').super_p2p_enforcement == 'observe' && 'false' || 'true' }}
+          SUPER_P2P_V6: ${{ fromJson(inputs.extras || '{}').super_p2p_v6 || '' }}
           SUPER_P2P_ENFORCEMENT: ${{ fromJson(inputs.extras || '{}').super_p2p_enforcement || 'on' }}
           SUPER_P2P_REFLECTORS: ${{ fromJson(inputs.extras || '{}').custom_p2p_reflector || '' }}
         shell: bash
