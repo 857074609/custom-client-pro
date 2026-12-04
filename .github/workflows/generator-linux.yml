@@ -269,6 +269,31 @@ jobs:
           ref: c5e220ff4f2a64e52786a0a9572bb14088ec3458
           clean: false
 
+      - name: Use the customized language files (v461)
+        shell: bash
+        run: |
+          # [v461] patches/lang/{cn,en}.rs carry the product-line keys the upstream
+          # language files do not: the invite / share / copy dialogs, the V460
+          # mixed-state label ("Best connection" -> 最佳连接) and the shortened
+          # relay label ("加密中继" instead of the stock "加密中继连接").
+          #
+          # Only the Windows workflow installed them (S1 / v166 / direction=both),
+          # so a Linux or Android build rendered a mixed iroh session as the raw
+          # key "Best connection(Iroh)" and kept the stock relay wording.
+          #
+          # This must run BEFORE any patch that appends its own key to
+          # src/lang/cn.rs (patch_clipboard_session_sync, patch_android_ipv6_display,
+          # patch_direct_access, patch_online_devices, ...) and BEFORE the appname
+          # rebrand sed, so those land on top of these files instead of being
+          # overwritten by them.
+          mkdir -p src/lang/
+          cp -f patches/lang/cn.rs  src/lang/cn.rs
+          cp -f patches/lang/en.rs src/lang/en.rs
+          grep -qF '("Best connection", "最佳连接")' src/lang/cn.rs || { echo "[FAIL] v461: cn.rs lacks the V460 mixed-state label"; exit 1; }
+          grep -qF '("Relayed and encrypted connection", "加密中继")' src/lang/cn.rs || { echo "[FAIL] v461: cn.rs still carries the stock relay label"; exit 1; }
+          grep -qF '("Copy ID & Password", "Copy")' src/lang/en.rs || { echo "[FAIL] v461: en.rs is not the customized file"; exit 1; }
+          echo "[OK] v461: customized cn.rs / en.rs applied"
+
       - name: Apply activate_os no-right-click patch
         run: python3 patches/input/patch_activate_os_fix.py .
       - name: Apply connection text patch
