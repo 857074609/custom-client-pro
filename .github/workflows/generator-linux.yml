@@ -100,7 +100,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras).version }}
-      patches_sha: 3c4eac9b53a8f5e89ba6111b6735b77099fbbcb1
+      patches_sha: 96cfc960733ca39b6c2cd849c9f33de3d0eb38c8
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -266,7 +266,7 @@ jobs:
           repository: 857074609/patches
           token: ${{ secrets.REPO }}
           path: patches
-          ref: 3c4eac9b53a8f5e89ba6111b6735b77099fbbcb1
+          ref: 96cfc960733ca39b6c2cd849c9f33de3d0eb38c8
           clean: false
 
       - name: Use the customized language files (v461)
