@@ -111,8 +111,8 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras).version }}
-      # [v463] multi-node client: node table + picker (patches 0911d84)
-      patches_sha: 0911d846f600f3c9196357fa548bf5fe43d965f7
+      # [v463] multi-node client: node table + picker (patches aa50421)
+      patches_sha: aa50421dc054fa35192b9a3bb987878359fed887
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -200,7 +200,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 0911d846f600f3c9196357fa548bf5fe43d965f7
+          ref: aa50421dc054fa35192b9a3bb987878359fed887
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -4531,7 +4531,7 @@ jobs:
           # stock upstream file and must not be forced to use ours.
           if grep -qF '[v175]' src/lang/cn.rs; then
             grep -qF '("DNS resolve by address family (IPv6 preferred)"' src/lang/cn.rs || { echo "[FAIL] v175: cn.rs lacks the family-match toggle title"; exit 1; }
-            grep -qF '("Prefer AAAA when resolving the ID/relay server' src/lang/cn.rs || { echo "[FAIL] v175: cn.rs lacks the family-match tooltip"; exit 1; }
+            grep -qF '("Enable IPv6-first DNS resolution for P2P connections.' src/lang/cn.rs || { echo "[FAIL] v175: cn.rs lacks the family-match tooltip"; exit 1; }
           fi
           echo "[OK] V100 rendezvous family-match UI toggle"
 
