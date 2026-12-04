@@ -606,7 +606,7 @@ jobs:
           # stock upstream file and must not be forced to use ours.
           if grep -qF '[v175]' src/lang/cn.rs; then
             grep -qF '("DNS resolve by address family (IPv6 preferred)"' src/lang/cn.rs || { echo "[FAIL] v175: cn.rs lacks the family-match toggle title"; exit 1; }
-            grep -qF '("Enable IPv6-first DNS resolution for P2P connections.' src/lang/cn.rs || { echo "[FAIL] v175: cn.rs lacks the family-match tooltip"; exit 1; }
+            grep -qF '("Prefer AAAA when resolving the ID/relay server' src/lang/cn.rs || { echo "[FAIL] v175: cn.rs lacks the family-match tooltip"; exit 1; }
           fi
           echo "[OK] V100 rendezvous family-match settings toggle"
 
