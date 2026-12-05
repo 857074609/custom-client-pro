@@ -113,7 +113,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: f2debdc6a4f87a28fd9e3e6e212ed8b91c8442b4
+      patches_sha: 23f242a607308d7f5551974783b2017b45cdd996
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: f2debdc6a4f87a28fd9e3e6e212ed8b91c8442b4
+          ref: 23f242a607308d7f5551974783b2017b45cdd996
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -2235,6 +2235,16 @@ jobs:
         shell: bash
         run: |
           python3 patches/security/patch_server_lock_compiletime.py
+          # [v472] a second API server must reach the lock, otherwise the client
+          # has nothing to fail over to (the values are XOR-obfuscated, the key
+          # names are not, so this greps the key).
+          if [ -n "${CUSTOM_APISERVER2:-}" ]; then
+            grep -qF 'api-server-2' libs/hbb_common/src/config.rs \
+              || { echo "[FAIL] v472: second API server missing from OVERWRITE_SETTINGS"; exit 1; }
+            echo "[OK] v472: api-server-2 locked"
+          else
+            echo "[SKIP] v472: single API build"
+          fi
 
       - name: Apply v463 multi-node node table
         # [v463] Two hbbs nodes (CUSTOM_RENDEZVOUS_NODES) compiled in: node 1 is
