@@ -113,7 +113,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 59cd9dad5186f795afe82b6c8fa022ea37067fcb
+      patches_sha: d0a30efb93085505058fe6d8a844b4f4004410e9
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 59cd9dad5186f795afe82b6c8fa022ea37067fcb
+          ref: d0a30efb93085505058fe6d8a844b4f4004410e9
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -2275,6 +2275,17 @@ jobs:
             echo "[SKIP] v463 multi-node: no CUSTOM_RENDEZVOUS_NODES payload (single node build)"
           fi
 
+      - name: Apply v477 5xx-aware api failover + node-port proxy
+        shell: bash
+        run: |
+          # [v477] With A's API stopped the primary answered 502; the wrapper
+          # returns Ok((502, body)) so v472's Err-only failover never fired, and
+          # the tcp-proxy fallback dialled the node's :21116 instead of :21126.
+          python3 patches/network/patch_v477_api_5xx_failover.py .
+          grep -qF 'post_attempt_5xx_aware(&alt' src/common.rs \
+            || { echo "[FAIL] v477: alternate attempt is not 5xx-aware"; exit 1; }
+          echo "[OK] v477: 5xx fails over, tcp proxy keeps the node port"
+
       - name: Apply v476 auto sentinel + failover api + dialog height
         shell: bash
         run: |
@@ -3881,6 +3892,10 @@ jobs:
           #  3) the acceptor's observation budget drops to 250 ms once the
           #     reflector mapped us - it sits in front of PunchHoleSent.
           bash patches/gates/gate_v470.sh .
+      - name: Gate - v477 5xx failover / node-port proxy
+        shell: bash
+        run: |
+          bash patches/gates/gate_v477.sh .
       - name: Gate - v476 auto sentinel / failover api / dialog height
         shell: bash
         run: |
