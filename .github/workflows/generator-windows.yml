@@ -112,7 +112,7 @@ jobs:
     with:
       version: ${{ fromJson(inputs.extras).version }}
       # [v466] p2p: reuse re-verify + conditional relay grace + stun skip + winner guard (patches eed7f0c)
-      patches_sha: 6f9e8b523be132f50a6bbbb7096496647800f459
+      patches_sha: db607c40fac6c93ba0cde1bd3c7e69a4a87bd9e1
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -200,7 +200,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 6f9e8b523be132f50a6bbbb7096496647800f459
+          ref: db607c40fac6c93ba0cde1bd3c7e69a4a87bd9e1
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -3770,6 +3770,17 @@ jobs:
           grep -qF 'short_circuit_on_validated' src/super_p2p/probe.rs \
             || { echo "[FAIL] v300: probe.rs short-circuit switch missing"; exit 1; }
           echo "[OK] v300: probe short-circuits predicted once a candidate is validated"
+      - name: Gate - v469 v6 TCP leg + no runtime-in-runtime call (fail fast)
+        shell: bash
+        run: |
+          # [v469] Two invariants that each already cost a release, checked in
+          # seconds instead of after a 20-minute build:
+          #  1) an IPv6 peer keeps the classical TCP punch (V466 disabled it for
+          #     every WAN peer, including the ones with no NATv6 to punch);
+          # 2) nothing inside an `async fn` calls a `#[tokio::main]` entry point
+          #     (V466 build f91f died on the first Connect click: "Cannot start a
+          #     runtime from within a runtime", panic=abort, window gone).
+          bash patches/gates/gate_v469.sh .
       - name: LAN fast path for bare ids (v366)
         shell: bash
         run: |

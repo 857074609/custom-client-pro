@@ -99,7 +99,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras).version }}
-      patches_sha: 6f9e8b523be132f50a6bbbb7096496647800f459
+      patches_sha: db607c40fac6c93ba0cde1bd3c7e69a4a87bd9e1
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -186,7 +186,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 6f9e8b523be132f50a6bbbb7096496647800f459
+          ref: db607c40fac6c93ba0cde1bd3c7e69a4a87bd9e1
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -4050,6 +4050,15 @@ jobs:
           print("[OK] v338 row order (label length ascending)")
           PY
           echo "[OK] v338 controlled-end system-load rows applied"
+      - name: Gate - v469 v6 TCP leg + no runtime-in-runtime call (fail fast)
+        shell: bash
+        run: |
+          # [v469] An IPv6 peer keeps the classical TCP punch (V466 disabled it
+          # for every WAN peer, including the ones with no NATv6 to punch), and
+          # nothing inside an `async fn` calls a `#[tokio::main]` entry point
+          # (V466 f91f died on the first Connect click: runtime-in-runtime panic,
+          # panic=abort, window gone). Seconds instead of a 20-minute build.
+          bash patches/gates/gate_v469.sh .
       - name: LAN fast path for bare ids (v366)
         shell: bash
         run: |
