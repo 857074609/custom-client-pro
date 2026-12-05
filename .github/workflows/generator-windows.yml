@@ -112,7 +112,7 @@ jobs:
     with:
       version: ${{ fromJson(inputs.extras).version }}
       # [v466] p2p: reuse re-verify + conditional relay grace + stun skip + winner guard (patches eed7f0c)
-      patches_sha: 10e7ba9852cb73a65978fcb8139a92b1208f3514
+      patches_sha: 16265e81cb8ae0c3b8d20c5a5cbfcc0c633c6656
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -200,7 +200,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 10e7ba9852cb73a65978fcb8139a92b1208f3514
+          ref: 16265e81cb8ae0c3b8d20c5a5cbfcc0c633c6656
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
