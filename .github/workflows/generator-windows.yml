@@ -113,7 +113,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 7f236ad3e9670545972becdd563e5f30faf6189f
+      patches_sha: f2debdc6a4f87a28fd9e3e6e212ed8b91c8442b4
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 7f236ad3e9670545972becdd563e5f30faf6189f
+          ref: f2debdc6a4f87a28fd9e3e6e212ed8b91c8442b4
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -2265,6 +2265,20 @@ jobs:
             echo "[SKIP] v463 multi-node: no CUSTOM_RENDEZVOUS_NODES payload (single node build)"
           fi
 
+      - name: Apply v472 second-API failover
+        shell: bash
+        run: |
+          # [v472] The builder now locks api-server + api-server-2 (and key-2).
+          # Without this step the client only ever reads api-server, so the
+          # second control plane is stored and ignored. All UI API calls funnel
+          # through common::post_request, which is where the retry lives.
+          python3 patches/network/patch_v472_api_failover.py .
+          grep -qF 'Config::get_option("api-server-2")' src/common.rs \
+            || { echo "[FAIL] v472: second API server is not read"; exit 1; }
+          grep -qF 'post_request_once(&alt, &body, header).await' src/common.rs \
+            || { echo "[FAIL] v472: no retry on the alternate server"; exit 1; }
+          echo "[OK] v472: api failover wired into post_request"
+
       - name: Apply v471 node-port fix (a node keeps its own port)
         shell: bash
         run: |
@@ -3813,6 +3827,11 @@ jobs:
           #  3) the acceptor's observation budget drops to 250 ms once the
           #     reflector mapped us - it sits in front of PunchHoleSent.
           bash patches/gates/gate_v470.sh .
+      - name: Gate - v472 second-API failover (fail fast)
+        shell: bash
+        run: |
+          # [v472] Two API servers, one retry, a 120 s cooldown on a dead primary.
+          bash patches/gates/gate_v472.sh .
       - name: Gate - v471 node ports survive (fail fast)
         shell: bash
         run: |
