@@ -113,7 +113,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 1e3c97ae6c23891292f5f8900eea410c4920090e
+      patches_sha: 50f4b39144e2b4f1c644ac5b27ea5d64c9ece11e
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 1e3c97ae6c23891292f5f8900eea410c4920090e
+          ref: 50f4b39144e2b4f1c644ac5b27ea5d64c9ece11e
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -2275,6 +2275,17 @@ jobs:
             echo "[SKIP] v463 multi-node: no CUSTOM_RENDEZVOUS_NODES payload (single node build)"
           fi
 
+      - name: Apply v475 dialog actions inside the scroll area
+        shell: bash
+        run: |
+          # [v475] The ID/中继服务器 dialog's actions were outside the scrollable
+          # body, so on a window low on the desktop 确定/取消 fell below the edge
+          # and the dialog cannot be dragged -> no way to confirm or cancel.
+          python3 patches/ui/patch_v475_dialog_actions_scroll.py .
+          grep -qF '[v475] actions inside the scroll area' flutter/lib/mobile/widgets/dialog.dart \
+            || { echo "[FAIL] v475: actions still outside the scroll area"; exit 1; }
+          echo "[OK] v475: dialog actions reachable by scrolling"
+
       - name: Apply v473 api server follows the node picker
         shell: bash
         run: |
@@ -3852,6 +3863,11 @@ jobs:
           #  3) the acceptor's observation budget drops to 250 ms once the
           #     reflector mapped us - it sits in front of PunchHoleSent.
           bash patches/gates/gate_v470.sh .
+      - name: Gate - v475 dialog actions reachable (fail fast)
+        shell: bash
+        run: |
+          # [v475] Buttons inside the scroll area + Enter confirms.
+          bash patches/gates/gate_v475.sh .
       - name: Gate - v474 auto clears a stored node pin (fail fast)
         shell: bash
         run: |
