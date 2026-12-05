@@ -2275,42 +2275,35 @@ jobs:
             echo "[SKIP] v463 multi-node: no CUSTOM_RENDEZVOUS_NODES payload (single node build)"
           fi
 
-      - name: Apply v477 5xx-aware api failover + node-port proxy
+      - name: Apply v471 node-port fix (a node keeps its own port)
         shell: bash
         run: |
-          # [v477] With A's API stopped the primary answered 502; the wrapper
-          # returns Ok((502, body)) so v472's Err-only failover never fired, and
-          # the tcp-proxy fallback dialled the node's :21116 instead of :21126.
-          python3 patches/network/patch_v477_api_5xx_failover.py .
-          grep -qF 'post_attempt_5xx_aware(&alt' src/common.rs \
-            || { echo "[FAIL] v477: alternate attempt is not 5xx-aware"; exit 1; }
-          echo "[OK] v477: 5xx fails over, tcp proxy keeps the node port"
+          # [v471] v408 made check_port REPLACE an existing port (needed by the
+          # direct-connect UDP pool walk). Every signalling call site still used
+          # it with RENDEZVOUS_PORT, so node 2's ":21126" became ":21116" and
+          # register_pk went to a dead port (field log 2026-12-06 02:41:
+          # "register_pk of 16.lingxihome.top:21116 due to key not confirmed" x6,
+          # node 2 peers=0). check_port_default appends only when missing.
+          python3 patches/network/patch_v471_node_port.py .
+          grep -qF 'pub fn check_port_default' libs/hbb_common/src/socket_client.rs \
+            || { echo "[FAIL] v471: check_port_default missing"; exit 1; }
+          grep -qF 'socket_client::check_port_default(&host, RENDEZVOUS_PORT)' src/rendezvous_mediator.rs \
+            || { echo "[FAIL] v471: mediator still rewrites node ports"; exit 1; }
+          echo "[OK] v471: node table ports survive the signalling path"
 
-      - name: Apply v476 auto sentinel + failover api + dialog height
+      - name: Apply v472 second-API failover
         shell: bash
         run: |
-          # [v476] Three field reports on V475: "Auto" reopened on node 2 (an
-          # empty pin write is swallowed -> sentinel 'auto'), the login/auth
-          # links kept pointing at the dead API (hand out the failover server),
-          # and the network dialog could not scroll to the bottom (fixed 520
-          # body on a shorter window).
-          python3 patches/network/patch_v476_api_active_and_dialog.py .
-          grep -qF '[v476] api server handed out: secondary' src/common.rs \
-            || { echo "[FAIL] v476: api server does not follow the failover"; exit 1; }
-          grep -qF '(MediaQuery.of(context).size.height - 240)' flutter/lib/mobile/widgets/dialog.dart \
-            || { echo "[FAIL] v476: dialog body still fixed"; exit 1; }
-          echo "[OK] v476: auto sentinel + failover api + viewport dialog"
-
-      - name: Apply v475 dialog actions inside the scroll area
-        shell: bash
-        run: |
-          # [v475] The ID/中继服务器 dialog's actions were outside the scrollable
-          # body, so on a window low on the desktop 确定/取消 fell below the edge
-          # and the dialog cannot be dragged -> no way to confirm or cancel.
-          python3 patches/ui/patch_v475_dialog_actions_scroll.py .
-          grep -qF '[v475] actions inside the scroll area' flutter/lib/mobile/widgets/dialog.dart \
-            || { echo "[FAIL] v475: actions still outside the scroll area"; exit 1; }
-          echo "[OK] v475: dialog actions reachable by scrolling"
+          # [v472] The builder now locks api-server + api-server-2 (and key-2).
+          # Without this step the client only ever reads api-server, so the
+          # second control plane is stored and ignored. All UI API calls funnel
+          # through common::post_request, which is where the retry lives.
+          python3 patches/network/patch_v472_api_failover.py .
+          grep -qF 'Config::get_option("api-server-2")' src/common.rs \
+            || { echo "[FAIL] v472: second API server is not read"; exit 1; }
+          grep -qF 'post_request_once(&alt, &body, header).await' src/common.rs \
+            || { echo "[FAIL] v472: no retry on the alternate server"; exit 1; }
+          echo "[OK] v472: api failover wired into post_request"
 
       - name: Apply v473 api server follows the node picker
         shell: bash
@@ -2330,36 +2323,67 @@ jobs:
             || { echo "[FAIL] v473: dialog does not follow the chip"; exit 1; }
           echo "[OK] v473: api server follows the pinned node"
 
-      - name: Apply v472 second-API failover
+      - name: Apply v475 dialog actions inside the scroll area
         shell: bash
         run: |
-          # [v472] The builder now locks api-server + api-server-2 (and key-2).
-          # Without this step the client only ever reads api-server, so the
-          # second control plane is stored and ignored. All UI API calls funnel
-          # through common::post_request, which is where the retry lives.
-          python3 patches/network/patch_v472_api_failover.py .
-          grep -qF 'Config::get_option("api-server-2")' src/common.rs \
-            || { echo "[FAIL] v472: second API server is not read"; exit 1; }
-          grep -qF 'post_request_once(&alt, &body, header).await' src/common.rs \
-            || { echo "[FAIL] v472: no retry on the alternate server"; exit 1; }
-          echo "[OK] v472: api failover wired into post_request"
+          # [v475] The ID/中继服务器 dialog's actions were outside the scrollable
+          # body, so on a window low on the desktop 确定/取消 fell below the edge
+          # and the dialog cannot be dragged -> no way to confirm or cancel.
+          python3 patches/ui/patch_v475_dialog_actions_scroll.py .
+          grep -qF '[v475] actions inside the scroll area' flutter/lib/mobile/widgets/dialog.dart \
+            || { echo "[FAIL] v475: actions still outside the scroll area"; exit 1; }
+          echo "[OK] v475: dialog actions reachable by scrolling"
 
-      - name: Apply v471 node-port fix (a node keeps its own port)
+      - name: Apply v476 auto sentinel + failover api + dialog height
         shell: bash
         run: |
-          # [v471] v408 made check_port REPLACE an existing port (needed by the
-          # direct-connect UDP pool walk). Every signalling call site still used
-          # it with RENDEZVOUS_PORT, so node 2's ":21126" became ":21116" and
-          # register_pk went to a dead port (field log 2026-12-06 02:41:
-          # "register_pk of 16.lingxihome.top:21116 due to key not confirmed" x6,
-          # node 2 peers=0). check_port_default appends only when missing.
-          python3 patches/network/patch_v471_node_port.py .
-          grep -qF 'pub fn check_port_default' libs/hbb_common/src/socket_client.rs \
-            || { echo "[FAIL] v471: check_port_default missing"; exit 1; }
-          grep -qF 'socket_client::check_port_default(&host, RENDEZVOUS_PORT)' src/rendezvous_mediator.rs \
-            || { echo "[FAIL] v471: mediator still rewrites node ports"; exit 1; }
-          echo "[OK] v471: node table ports survive the signalling path"
+          # [v476] Three field reports on V475: "Auto" reopened on node 2 (an
+          # empty pin write is swallowed -> sentinel 'auto'), the login/auth
+          # links kept pointing at the dead API (hand out the failover server),
+          # and the network dialog could not scroll to the bottom (fixed 520
+          # body on a shorter window).
+          python3 patches/network/patch_v476_api_active_and_dialog.py .
+          grep -qF '[v476] api server handed out: secondary' src/common.rs \
+            || { echo "[FAIL] v476: api server does not follow the failover"; exit 1; }
+          grep -qF '(MediaQuery.of(context).size.height - 240)' flutter/lib/mobile/widgets/dialog.dart \
+            || { echo "[FAIL] v476: dialog body still fixed"; exit 1; }
+          echo "[OK] v476: auto sentinel + failover api + viewport dialog"
 
+      - name: Apply v477 5xx-aware api failover + node-port proxy
+        shell: bash
+        run: |
+          # [v477] With A's API stopped the primary answered 502; the wrapper
+          # returns Ok((502, body)) so v472's Err-only failover never fired, and
+          # the tcp-proxy fallback dialled the node's :21116 instead of :21126.
+          python3 patches/network/patch_v477_api_5xx_failover.py .
+          grep -qF 'post_attempt_5xx_aware(&alt' src/common.rs \
+            || { echo "[FAIL] v477: alternate attempt is not 5xx-aware"; exit 1; }
+          echo "[OK] v477: 5xx fails over, tcp proxy keeps the node port"
+
+      - name: Gate - v473 api server follows the node (fail fast)
+        shell: bash
+        run: |
+          # [v473] Rust routes to api-server-2 on node 2; the dialog shows it.
+          bash patches/gates/gate_v473.sh .
+      - name: Gate - v474 auto clears a stored node pin (fail fast)
+        shell: bash
+        run: |
+          # [v474] The dialog reopened on the stored node because the write was
+          # compared against the normalised local value.
+          bash patches/gates/gate_v474.sh .
+      - name: Gate - v475 dialog actions reachable (fail fast)
+        shell: bash
+        run: |
+          # [v475] Buttons inside the scroll area + Enter confirms.
+          bash patches/gates/gate_v475.sh .
+      - name: Gate - v476 auto sentinel / failover api / dialog height
+        shell: bash
+        run: |
+          bash patches/gates/gate_v476.sh .
+      - name: Gate - v477 5xx failover / node-port proxy
+        shell: bash
+        run: |
+          bash patches/gates/gate_v477.sh .
       - name: Apply keyframe interval patch (v259)
         # [v259] 1s IDR for live sessions: caps H264/H265 mouse-move smear.
         # [v308] This is an image-quality change, so it is gated behind the
@@ -3892,30 +3916,6 @@ jobs:
           #  3) the acceptor's observation budget drops to 250 ms once the
           #     reflector mapped us - it sits in front of PunchHoleSent.
           bash patches/gates/gate_v470.sh .
-      - name: Gate - v477 5xx failover / node-port proxy
-        shell: bash
-        run: |
-          bash patches/gates/gate_v477.sh .
-      - name: Gate - v476 auto sentinel / failover api / dialog height
-        shell: bash
-        run: |
-          bash patches/gates/gate_v476.sh .
-      - name: Gate - v475 dialog actions reachable (fail fast)
-        shell: bash
-        run: |
-          # [v475] Buttons inside the scroll area + Enter confirms.
-          bash patches/gates/gate_v475.sh .
-      - name: Gate - v474 auto clears a stored node pin (fail fast)
-        shell: bash
-        run: |
-          # [v474] The dialog reopened on the stored node because the write was
-          # compared against the normalised local value.
-          bash patches/gates/gate_v474.sh .
-      - name: Gate - v473 api server follows the node (fail fast)
-        shell: bash
-        run: |
-          # [v473] Rust routes to api-server-2 on node 2; the dialog shows it.
-          bash patches/gates/gate_v473.sh .
       - name: Gate - v472 second-API failover (fail fast)
         shell: bash
         run: |
