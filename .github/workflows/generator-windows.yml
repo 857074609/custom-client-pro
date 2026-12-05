@@ -113,7 +113,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: b41c1094fd25b9c886690911ec31cff9603d6cac
+      patches_sha: 1e3c97ae6c23891292f5f8900eea410c4920090e
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: b41c1094fd25b9c886690911ec31cff9603d6cac
+          ref: 1e3c97ae6c23891292f5f8900eea410c4920090e
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -3852,6 +3852,12 @@ jobs:
           #  3) the acceptor's observation budget drops to 250 ms once the
           #     reflector mapped us - it sits in front of PunchHoleSent.
           bash patches/gates/gate_v470.sh .
+      - name: Gate - v474 auto clears a stored node pin (fail fast)
+        shell: bash
+        run: |
+          # [v474] The dialog reopened on the stored node because the write was
+          # compared against the normalised local value.
+          bash patches/gates/gate_v474.sh .
       - name: Gate - v473 api server follows the node (fail fast)
         shell: bash
         run: |
