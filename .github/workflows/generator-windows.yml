@@ -2294,7 +2294,10 @@ jobs:
           # wrong control plane. Rust side routes API calls to api-server-2 while
           # the pin is node 2; the dialog's API field follows the chip.
           python3 patches/network/patch_v473_api_follows_node.py .
-          python3 patches/ui/patch_hot_network_config_ui.py .
+          # The dialog half of v473 ships inside patch_hot_network_config_ui.py,
+          # which the earlier v454/v463 step already applied. Re-running it here
+          # is not idempotent (its v455 scroll repair hard-fails once the nested
+          # SingleChildScrollView is gone), so only assert the result.
           grep -qF 'pinned_node_api_server' src/common.rs \
             || { echo "[FAIL] v473: rust side missing"; exit 1; }
           grep -qF 'apiForNode' flutter/lib/mobile/widgets/dialog.dart \
