@@ -113,7 +113,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: d0a30efb93085505058fe6d8a844b4f4004410e9
+      patches_sha: e8898c7d10a14012569d0ebc17ec44f5e53d831c
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: d0a30efb93085505058fe6d8a844b4f4004410e9
+          ref: e8898c7d10a14012569d0ebc17ec44f5e53d831c
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
