@@ -111,9 +111,9 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras).version }}
-      # [v469] p2p: v6 keeps the classical TCP punch (no rendezvous local addr), plus the
-      # v469 gate step on both sides of the split (patches fd1a617)
-      patches_sha: fd1a6170f6285048a5875c68c87d3edad45f538a
+      # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
+      # v469/v470 gate steps (patches 8caca80)
+      patches_sha: 8caca8006b96be9dddf43349a560e1b310d75302
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: fd1a6170f6285048a5875c68c87d3edad45f538a
+          ref: 8caca8006b96be9dddf43349a560e1b310d75302
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -3782,6 +3782,17 @@ jobs:
           #     (V466 build f91f died on the first Connect click: "Cannot start a
           #     runtime from within a runtime", panic=abort, window gone).
           bash patches/gates/gate_v469.sh .
+      - name: Gate - v470 IPv6 probe TTL + server race + acceptor budget (fail fast)
+        shell: bash
+        run: |
+          # [v470] Three fixed per-connection taxes, checked in seconds:
+          #  1) has_routable_ipv6() must follow the link (TTL, not OnceLock) -
+          #     disabling IPv6 mid-run used to keep the 250 ms head start alive;
+          #  2) rendezvous/relay dials keep the simultaneous race (v4 10.8 ms vs
+          #     v6-preferred 148-430 ms to the same host);
+          #  3) the acceptor's observation budget drops to 250 ms once the
+          #     reflector mapped us - it sits in front of PunchHoleSent.
+          bash patches/gates/gate_v470.sh .
       - name: LAN fast path for bare ids (v366)
         shell: bash
         run: |
