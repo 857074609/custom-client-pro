@@ -113,7 +113,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 8caca8006b96be9dddf43349a560e1b310d75302
+      patches_sha: 25e44cc3bdfccc8ffc1b171a83edc49f9e8872ba
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 8caca8006b96be9dddf43349a560e1b310d75302
+          ref: 25e44cc3bdfccc8ffc1b171a83edc49f9e8872ba
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -2261,6 +2261,22 @@ jobs:
             echo "[SKIP] v463 multi-node: no CUSTOM_RENDEZVOUS_NODES payload (single node build)"
           fi
 
+      - name: Apply v471 node-port fix (a node keeps its own port)
+        shell: bash
+        run: |
+          # [v471] v408 made check_port REPLACE an existing port (needed by the
+          # direct-connect UDP pool walk). Every signalling call site still used
+          # it with RENDEZVOUS_PORT, so node 2's ":21126" became ":21116" and
+          # register_pk went to a dead port (field log 2026-12-06 02:41:
+          # "register_pk of 16.lingxihome.top:21116 due to key not confirmed" x6,
+          # node 2 peers=0). check_port_default appends only when missing.
+          python3 patches/network/patch_v471_node_port.py .
+          grep -qF 'pub fn check_port_default' libs/hbb_common/src/socket_client.rs \
+            || { echo "[FAIL] v471: check_port_default missing"; exit 1; }
+          grep -qF 'socket_client::check_port_default(&host, RENDEZVOUS_PORT)' src/rendezvous_mediator.rs \
+            || { echo "[FAIL] v471: mediator still rewrites node ports"; exit 1; }
+          echo "[OK] v471: node table ports survive the signalling path"
+
       - name: Apply keyframe interval patch (v259)
         # [v259] 1s IDR for live sessions: caps H264/H265 mouse-move smear.
         # [v308] This is an image-quality change, so it is gated behind the
@@ -3793,6 +3809,12 @@ jobs:
           #  3) the acceptor's observation budget drops to 250 ms once the
           #     reflector mapped us - it sits in front of PunchHoleSent.
           bash patches/gates/gate_v470.sh .
+      - name: Gate - v471 node ports survive (fail fast)
+        shell: bash
+        run: |
+          # [v471] A node table entry with its own port must keep it end to end:
+          # mediator (udp/tcp), fallback list, connect fallback loop.
+          bash patches/gates/gate_v471.sh .
       - name: LAN fast path for bare ids (v366)
         shell: bash
         run: |
