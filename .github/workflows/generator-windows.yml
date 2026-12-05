@@ -113,7 +113,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 23f242a607308d7f5551974783b2017b45cdd996
+      patches_sha: b41c1094fd25b9c886690911ec31cff9603d6cac
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 23f242a607308d7f5551974783b2017b45cdd996
+          ref: b41c1094fd25b9c886690911ec31cff9603d6cac
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -2275,6 +2275,21 @@ jobs:
             echo "[SKIP] v463 multi-node: no CUSTOM_RENDEZVOUS_NODES payload (single node build)"
           fi
 
+      - name: Apply v473 api server follows the node picker
+        shell: bash
+        run: |
+          # [v473] Field report: with 节点2 selected the dialog showed node 2's ID
+          # server but node 1's API server, so a pinned node 2 still talked to the
+          # wrong control plane. Rust side routes API calls to api-server-2 while
+          # the pin is node 2; the dialog's API field follows the chip.
+          python3 patches/network/patch_v473_api_follows_node.py .
+          python3 patches/ui/patch_hot_network_config_ui.py .
+          grep -qF 'pinned_node_api_server' src/common.rs \
+            || { echo "[FAIL] v473: rust side missing"; exit 1; }
+          grep -qF 'apiForNode' flutter/lib/mobile/widgets/dialog.dart \
+            || { echo "[FAIL] v473: dialog does not follow the chip"; exit 1; }
+          echo "[OK] v473: api server follows the pinned node"
+
       - name: Apply v472 second-API failover
         shell: bash
         run: |
@@ -3837,6 +3852,11 @@ jobs:
           #  3) the acceptor's observation budget drops to 250 ms once the
           #     reflector mapped us - it sits in front of PunchHoleSent.
           bash patches/gates/gate_v470.sh .
+      - name: Gate - v473 api server follows the node (fail fast)
+        shell: bash
+        run: |
+          # [v473] Rust routes to api-server-2 on node 2; the dialog shows it.
+          bash patches/gates/gate_v473.sh .
       - name: Gate - v472 second-API failover (fail fast)
         shell: bash
         run: |
