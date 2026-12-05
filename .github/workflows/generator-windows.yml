@@ -113,7 +113,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 50f4b39144e2b4f1c644ac5b27ea5d64c9ece11e
+      patches_sha: 59cd9dad5186f795afe82b6c8fa022ea37067fcb
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 50f4b39144e2b4f1c644ac5b27ea5d64c9ece11e
+          ref: 59cd9dad5186f795afe82b6c8fa022ea37067fcb
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -2275,6 +2275,21 @@ jobs:
             echo "[SKIP] v463 multi-node: no CUSTOM_RENDEZVOUS_NODES payload (single node build)"
           fi
 
+      - name: Apply v476 auto sentinel + failover api + dialog height
+        shell: bash
+        run: |
+          # [v476] Three field reports on V475: "Auto" reopened on node 2 (an
+          # empty pin write is swallowed -> sentinel 'auto'), the login/auth
+          # links kept pointing at the dead API (hand out the failover server),
+          # and the network dialog could not scroll to the bottom (fixed 520
+          # body on a shorter window).
+          python3 patches/network/patch_v476_api_active_and_dialog.py .
+          grep -qF '[v476] api server handed out: secondary' src/common.rs \
+            || { echo "[FAIL] v476: api server does not follow the failover"; exit 1; }
+          grep -qF '(MediaQuery.of(context).size.height - 240)' flutter/lib/mobile/widgets/dialog.dart \
+            || { echo "[FAIL] v476: dialog body still fixed"; exit 1; }
+          echo "[OK] v476: auto sentinel + failover api + viewport dialog"
+
       - name: Apply v475 dialog actions inside the scroll area
         shell: bash
         run: |
@@ -3866,6 +3881,10 @@ jobs:
           #  3) the acceptor's observation budget drops to 250 ms once the
           #     reflector mapped us - it sits in front of PunchHoleSent.
           bash patches/gates/gate_v470.sh .
+      - name: Gate - v476 auto sentinel / failover api / dialog height
+        shell: bash
+        run: |
+          bash patches/gates/gate_v476.sh .
       - name: Gate - v475 dialog actions reachable (fail fast)
         shell: bash
         run: |
