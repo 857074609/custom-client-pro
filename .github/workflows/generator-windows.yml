@@ -113,7 +113,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 25e44cc3bdfccc8ffc1b171a83edc49f9e8872ba
+      patches_sha: 7f236ad3e9670545972becdd563e5f30faf6189f
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 25e44cc3bdfccc8ffc1b171a83edc49f9e8872ba
+          ref: 7f236ad3e9670545972becdd563e5f30faf6189f
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -289,18 +289,21 @@ jobs:
           if ex_raw:
               try:
                   ex = json.loads(ex_raw)
-                  for k in ('server','RS_PUB_KEY','apiServer'):
+                  for k in ('server','RS_PUB_KEY','apiServer','apiServer2','RS_PUB_KEY2'):
                       if ex.get(k) and not data.get(k):
                           data[k] = ex[k]
               except Exception:
                   pass
-          for field in ['server','RS_PUB_KEY','apiServer','irohRelayUrl','irohRelayUrl2','irohRelayUrl3','irohDnsUrl','irohDnsUrl2','irohDnsUrl3','permanentPassword','unlockPin','urlLink','downloadLink','updateLink']:
+          for field in ['server','RS_PUB_KEY','apiServer','apiServer2','RS_PUB_KEY2','irohRelayUrl','irohRelayUrl2','irohRelayUrl3','irohDnsUrl','irohDnsUrl2','irohDnsUrl3','permanentPassword','unlockPin','urlLink','downloadLink','updateLink']:
               v = data.get(field)
               if v: print('::add-mask::' + v)
           with open(os.environ['GITHUB_ENV'],'a') as e:
               e.write(f\"CUSTOM_SERVER={data.get('server','')}\n\")
               e.write(f\"CUSTOM_KEY={data.get('RS_PUB_KEY','')}\n\")
               e.write(f\"CUSTOM_APISERVER={data.get('apiServer','')}\n\")
+              # [v472] second API server + its key (empty = single-API build)
+              e.write(f\"CUSTOM_APISERVER2={data.get('apiServer2','')}\n\")
+              e.write(f\"CUSTOM_KEY2={data.get('RS_PUB_KEY2','')}\n\")
               # [v463] Multi-node: node 1 (server) plus node 2 -> compiled node
               # table (RENDEZVOUS_SERVERS) and the locked deploy-nodes option the
               # node picker reads. Empty/one node keeps the single-node build.
@@ -368,6 +371,7 @@ jobs:
           echo "CUSTOM_SERVER suffix:  ${CUSTOM_SERVER: -5}"
           echo "CUSTOM_KEY suffix:  ${CUSTOM_KEY: -5}"
           echo "CUSTOM_APISERVER suffix:  ${CUSTOM_APISERVER: -5}"
+          echo "CUSTOM_APISERVER2 suffix: ${CUSTOM_APISERVER2: -5}"
           echo "CUSTOM_RENDEZVOUS_NODES count: $(printf '%s' "${CUSTOM_RENDEZVOUS_NODES}" | awk -F, '{print NF}')"
           echo "UNLOCK_PIN suffix:  ${UNLOCK_PIN: -1}"
           echo "PERMANENT_PASSWORD suffix:  ${PERMANENT_PASSWORD: -2}"
