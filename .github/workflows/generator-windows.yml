@@ -113,7 +113,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 6372c6fabc26c76dda0ce25c9cb1529ab0e5ecc8
+      patches_sha: 901fb72a846446ed2670705b24cb99e4faeedac4
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 6372c6fabc26c76dda0ce25c9cb1529ab0e5ecc8
+          ref: 901fb72a846446ed2670705b24cb99e4faeedac4
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -2393,6 +2393,23 @@ jobs:
         shell: bash
         run: |
           bash patches/gates/gate_v479.sh .
+
+      - name: Apply v480 public-server guard + dialog height
+        shell: bash
+        run: |
+          # [v480] Multi-node builds leave custom-rendezvous-server empty (the
+          # picker owns it), so using_public_server() said "public" and the whole
+          # advanced block of the Network card was hidden on Auto. Also cap the
+          # ID/relay dialog body at a fixed 300px so it can scroll on any window.
+          python3 patches/network/patch_v480_public_server_and_dialog.py .
+          grep -qF 'if config::RENDEZVOUS_SERVERS.len() > 1 {' src/common.rs \
+            || { echo "[FAIL] v480: using_public_server not multi-node aware"; exit 1; }
+          echo "[OK] v480: multi-node not public + dialog body 300px"
+
+      - name: Gate - v480 public-server guard / dialog height
+        shell: bash
+        run: |
+          bash patches/gates/gate_v480.sh .
 
       - name: Gate - v473 api server follows the node (fail fast)
         shell: bash
