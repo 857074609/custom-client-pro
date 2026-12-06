@@ -113,7 +113,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: b76389f6ea87127a30258c2120599d792e18ca0a
+      patches_sha: 6e322e7d647b526f449e9f32efb13df8c48b8f85
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: b76389f6ea87127a30258c2120599d792e18ca0a
+          ref: 6e322e7d647b526f449e9f32efb13df8c48b8f85
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5066,6 +5066,21 @@ jobs:
           #      punch is v4-only; family-match resolved via IPv6 1 time in 60).
           python3 patches/network/patch_v488_log_and_v6.py .
           bash patches/gates/gate_v488.sh .
+
+      - name: Apply v489 relay port fix
+        shell: bash
+        run: |
+          # [v489] The relay dial used check_port(relay_server, RELAY_PORT), which
+          # rewrites a portless host to the hardcoded 21117. Field log
+          # (2026-12-06 20:47, node B): request_relay had the right value
+          # 16.lingxihome.top:21127 but the dial went to :21117, where node B runs
+          # frps (CLOSED from outside) - all 68 attempts died at 18.25 s
+          # (CONNECT_TIMEOUT = 18_000 ms). Node A never showed it because its
+          # hbbr IS on 21117. v471 fixed the hbbs side only.
+          # Now: keep an existing port; otherwise derive hbbs+1 for the SAME host
+          # (compiled node table first), so 16.lingxihome.top resolves to 21127.
+          python3 patches/network/patch_v489_relay_port.py .
+          bash patches/gates/gate_v489.sh .
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
