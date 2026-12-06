@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: c8f39a7335f28688e269a38e07a6f104cf6a9230
+          ref: 30e712ce4ad63f417b1797e7f7e382428513b5b0
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5337,6 +5337,20 @@ jobs:
           # container, so v6 is legitimate and an IPv4-only probe would hide this.
           python3 patches/network/patch_v509_nat_test_window.py .
           bash patches/gates/gate_v509.sh .
+
+      - name: Apply v510 node health keyed by host
+        shell: bash
+        run: |
+          # [v510] The health list stored "17.857074609.xyz:21116" (what the client
+          # dialled) but compared it to the table entry "17.857074609.xyz" (no port),
+          # so node 1's isolation never removed it while node 2 - whose entry DOES
+          # carry :21126 - could be filtered out. Field log 2026-12-07 06:18:
+          # "[v503] node 17.857074609.xyz:21116 failed 3 times in a row, isolating",
+          # and the next attempt dialled the same node again.
+          # Compare by host, keep the port for the v478 prober, and log what the
+          # filter dropped so the switch is visible in the field log.
+          python3 patches/network/patch_v510_node_key_normalize.py .
+          bash patches/gates/gate_v510.sh .
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
