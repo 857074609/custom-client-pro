@@ -113,7 +113,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 901fb72a846446ed2670705b24cb99e4faeedac4
+      patches_sha: 85389b7e6f77f981affddf6476d00297ed7ff2f5
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 901fb72a846446ed2670705b24cb99e4faeedac4
+          ref: 85389b7e6f77f981affddf6476d00297ed7ff2f5
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -2410,6 +2410,7 @@ jobs:
         shell: bash
         run: |
           bash patches/gates/gate_v480.sh .
+
 
       - name: Gate - v473 api server follows the node (fail fast)
         shell: bash
@@ -4914,6 +4915,22 @@ jobs:
           echo "[OK] flutter analyze clean (no Dart errors)"
           cd ..
 
+      - name: Apply v481 LAN peers refuse the relay fallback
+        shell: bash
+        run: |
+          # [v481] Measured on the same LAN: pinned to node 1, 12 sessions gave
+          # 3 direct + 9 relay - the relay hop leaves the LAN and comes back
+          # through the home uplink. Runs AFTER the super-p2p patch, whose relay
+          # hook it anchors on.
+          python3 patches/network/patch_v481_lan_no_relay.py .
+          grep -qF 'v481_lan_peer' src/client.rs \
+            || { echo "[FAIL] v481: LAN peers still fall back to relay"; exit 1; }
+          echo "[OK] v481: LAN peers never fall back to relay"
+
+      - name: Gate - v481 LAN peers refuse relay
+        shell: bash
+        run: |
+          bash patches/gates/gate_v481.sh .
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
         shell: bash
