@@ -113,7 +113,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: fc04796a5cce36a8c38471fdca59b93f698b8774
+      patches_sha: 066234524f46e97ea0ff848a55318c23732231ad
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: fc04796a5cce36a8c38471fdca59b93f698b8774
+          ref: 066234524f46e97ea0ff848a55318c23732231ad
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5095,6 +5095,19 @@ jobs:
           # path format from v488 stays.
           python3 patches/network/patch_v490_revert_async_log.py .
           bash patches/gates/gate_v490.sh .
+
+      - name: Apply v491 restore punch timings
+        shell: bash
+        run: |
+          # [v491] v487 shortened three punch budgets and the connection stayed
+          # slow - the wrong direction: a punch needing 900 ms died at 600 ms and
+          # fell through to the relay, making sessions slower. Back to upstream:
+          # punch_udp 600->1500 (an upper bound, not a wait), KCP 1200->3000
+          # (a WAN peer needs a retransmit round), drain back to the fixed 300 ms
+          # V188 window. The rest of v487 (no TCP leg, conditional grace,
+          # deferred observe, dialog fixes) stays.
+          python3 patches/network/patch_v491_restore_punch_timing.py .
+          bash patches/gates/gate_v491.sh .
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
