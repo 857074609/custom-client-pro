@@ -113,7 +113,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 066234524f46e97ea0ff848a55318c23732231ad
+      patches_sha: 4fa86279f2859e6f2c8242f1cdf8b85a9c278850
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 066234524f46e97ea0ff848a55318c23732231ad
+          ref: 4fa86279f2859e6f2c8242f1cdf8b85a9c278850
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5108,6 +5108,23 @@ jobs:
           # deferred observe, dialog fixes) stays.
           python3 patches/network/patch_v491_restore_punch_timing.py .
           bash patches/gates/gate_v491.sh .
+
+      - name: Apply v492 DIRECT_UDP bind backoff
+        shell: bash
+        run: |
+          # [v492] The controlled-side field log carried 25 472 lines of
+          # "[DIRECT_UDP] bind <ipv6>:211xx failed (os error 10049)" - 42% of all
+          # lines, 53% of the 9.9 MB file, 200+ per minute while idle. 10049 is
+          # WSAEADDRNOTAVAIL (that address is not bound to this host), but the
+          # code logged an ERROR and retried every second forever. With the
+          # synchronous logger those are blocking writes that compete with the
+          # session path: Connection opened -> new video service took 4.2-5.6 s
+          # while this storm was the only background activity, and the controller
+          # waited the same ~4 s for PeerInfo.
+          # Now: exponential backoff capped at 60 s, one WARN then silent, reset
+          # on a successful bind. Runs after patch_direct_udp.py (step ~1691).
+          python3 patches/network/patch_v492_direct_udp_backoff.py .
+          bash patches/gates/gate_v492.sh .
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
