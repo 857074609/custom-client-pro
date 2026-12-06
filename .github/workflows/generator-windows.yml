@@ -113,7 +113,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 12179a2425a41183f907aab04c6fb3ef7a18603c
+      patches_sha: f55618762de38307505fee049b93bf0d59114b4f
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 12179a2425a41183f907aab04c6fb3ef7a18603c
+          ref: f55618762de38307505fee049b93bf0d59114b4f
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5176,6 +5176,30 @@ jobs:
           # is harmless next to 3+ seconds on every connection.
           python3 patches/network/patch_v496_cache_service_probe.py .
           bash patches/gates/gate_v496.sh .
+
+      - name: Apply v497 5xx fast failover
+        shell: bash
+        run: |
+          # [v497] Field log 2026-12-07 01:12: 4-5 rounds of
+          # "primary answered 502 - trying the relay proxy" -> "proxy failed too"
+          # per logon, ~250 ms each, while A's API answered 502. A 502 is the
+          # server ANSWERING, so the transport is fine and the raw TCP proxy
+          # (target hbbs :21126, not even HTTP) always fails. Now a 5xx returns an
+          # error and fails over to the alternate immediately; the proxy stays for
+          # real transport errors.
+          python3 patches/network/patch_v497_502_no_proxy_retry.py .
+          bash patches/gates/gate_v497.sh .
+
+      - name: Apply v498 sub-logon breakdown
+        shell: bash
+        run: |
+          # [v498] v494 put 3.2 s between t3 and t4, but that span holds four
+          # synchronous Windows calls measured as one block. t3a/t3b/t3c separate
+          # is_installed, virtual_display_manager::get_platform_additions and
+          # privacy_mode::get_supported_privacy_mode_impl so the log names the one
+          # that costs the time.
+          python3 patches/network/patch_v498_sub_logon_breakdown.py .
+          bash patches/gates/gate_v498.sh .
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
