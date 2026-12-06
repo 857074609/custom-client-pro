@@ -113,7 +113,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 351f69e157ac507684313e9c4f19642f1e1db75c
+      patches_sha: 4a73877f94b181c0218894d636c3a8e3c3b12d06
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 351f69e157ac507684313e9c4f19642f1e1db75c
+          ref: 4a73877f94b181c0218894d636c3a8e3c3b12d06
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5284,6 +5284,16 @@ jobs:
           # Probe once, reuse the value.
           python3 patches/network/patch_v505_installed_once.py .
           bash patches/gates/gate_v505.sh .
+
+      - name: Gate - v506 reflector fallback window
+        shell: bash
+        run: |
+          # [v506] FALLBACK_WINDOW_MS 300 -> 150 ms. Measured 2026-12-07 against 13
+          # public STUN servers: fastest domestic answers 22-52 ms, so 150 ms keeps a
+          # 3x margin while the "primary reflector is down" path drops from
+          # 120+300 to 120+150 ms. PRIMARY_WINDOW_MS stays 120 ms (self-hosted
+          # reflectors answer in 5-25 ms). The change lives in the super_p2p template.
+          bash patches/gates/gate_v506.sh .
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
