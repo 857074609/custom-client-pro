@@ -113,7 +113,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 4fa86279f2859e6f2c8242f1cdf8b85a9c278850
+      patches_sha: 9b71effeccde45db66a7c5cf977dc7d39fc626d1
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 4fa86279f2859e6f2c8242f1cdf8b85a9c278850
+          ref: 9b71effeccde45db66a7c5cf977dc7d39fc626d1
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5125,6 +5125,18 @@ jobs:
           # on a successful bind. Runs after patch_direct_udp.py (step ~1691).
           python3 patches/network/patch_v492_direct_udp_backoff.py .
           bash patches/gates/gate_v492.sh .
+
+      - name: Apply v493 punch timing tuning
+        shell: bash
+        run: |
+          # [v493] Operator's final timings, superseding the two values v491
+          # restored: KCP budget 1000 ms (a good handshake takes 29-100 ms, and
+          # 3 s holds the relay on a peer that never answers) and the pre-KCP
+          # drain back to adaptive 30 ms quiet / 120 ms cap (same V188
+          # protection, without the ~270 ms a fixed window costs when ready).
+          # punch_udp stays at 1500 ms.
+          python3 patches/network/patch_v493_punch_tuning.py .
+          bash patches/gates/gate_v493.sh .
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
