@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 30e712ce4ad63f417b1797e7f7e382428513b5b0
+          ref: ff72e84b80b61aa4cc259c7daf8e19ec42a5e2d9
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5351,6 +5351,21 @@ jobs:
           # filter dropped so the switch is visible in the field log.
           python3 patches/network/patch_v510_node_key_normalize.py .
           bash patches/gates/gate_v510.sh .
+
+      - name: Apply v511 easy-sym stride window
+        shell: bash
+        run: |
+          # [v511] Finish the EasyTier easy-sym window we only half-ported.
+          # easytier asks the PEER to punch into base +/- max_port_num with
+          # is_incremental, shifted by one step (DST_PORT_OFFSET = 20). We cannot
+          # ask the peer (hbbs only speaks PunchHole), but hbbs reports the peer's
+          # port and v508 measures direction + step, so we aim at the peer:
+          # multiples base+sign*step*k, then a contiguous fill.
+          # Field step is ~22 (deltas 16/25/30) while v508 narrowed to +/-20 - one
+          # step short of the address that answers, which is why probe success
+          # stayed at 24% and most sessions fell back to relay.
+          python3 patches/network/patch_v511_easy_sym_stride.py .
+          bash patches/gates/gate_v511.sh .
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
