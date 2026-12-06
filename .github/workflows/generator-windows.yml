@@ -113,7 +113,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 56a5ffe5f744bb8b6c1e76ed55165af1dcc97ae0
+      patches_sha: 12179a2425a41183f907aab04c6fb3ef7a18603c
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 56a5ffe5f744bb8b6c1e76ed55165af1dcc97ae0
+          ref: 12179a2425a41183f907aab04c6fb3ef7a18603c
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5162,6 +5162,20 @@ jobs:
           # first success, so racing it costs nothing when it loses.
           python3 patches/network/patch_v495_restore_tcp_leg.py .
           bash patches/gates/gate_v495.sh .
+
+      - name: Apply v496 cache the SCM service probe
+        shell: bash
+        run: |
+          # [v496] v494's marks located the controlled side's 3.2-4.2 s between
+          # t3 (get_active_username, 0-1 ms) and t4 (pi.features, 3.2-4.2 s). The
+          # only service-touching calls in that span are
+          # virtual_display_manager::get_platform_additions and
+          # privacy_mode::get_supported_privacy_mode_impl, both gated on
+          # is_self_service_running() -> an SCM query. Cache it for 60 s: a logon
+          # cannot change whether the service runs, and a stale capability hint
+          # is harmless next to 3+ seconds on every connection.
+          python3 patches/network/patch_v496_cache_service_probe.py .
+          bash patches/gates/gate_v496.sh .
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
