@@ -113,7 +113,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 9647b7123a831e19757070cbb133bef28b852896
+      patches_sha: 87d8fa9c1844ca2db61d45338f08a818a12c90a8
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 9647b7123a831e19757070cbb133bef28b852896
+          ref: 87d8fa9c1844ca2db61d45338f08a818a12c90a8
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5237,6 +5237,18 @@ jobs:
           # Same fix in the GET/PUT path.
           python3 patches/network/patch_v501_failover_direction.py .
           bash patches/gates/gate_v501.sh .
+
+      - name: Apply v502 node isolation until restart
+        shell: bash
+        run: |
+          # [v502] Operator rule: 如果有节点故障应当直到软件重启都不应该再次连接这个故障节点
+          # v478's 30-minute probe re-admitted a recovered node
+          # (`Self::clear_rendezvous_down(&host)`), so a later reconnect could land
+          # on it again. The entry is now never cleared in-process; down nodes keep
+          # sorting last in deploy_nodes_order() and drop out until the client
+          # exits. The probe stays as a diagnostic only.
+          python3 patches/network/patch_v502_node_isolation_until_restart.py .
+          bash patches/gates/gate_v502.sh .
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
