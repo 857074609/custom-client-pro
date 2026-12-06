@@ -113,7 +113,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 87d8fa9c1844ca2db61d45338f08a818a12c90a8
+      patches_sha: 1816f818745105a3a47dddecc50783370f218358
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 87d8fa9c1844ca2db61d45338f08a818a12c90a8
+          ref: 1816f818745105a3a47dddecc50783370f218358
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5249,6 +5249,18 @@ jobs:
           # exits. The probe stays as a diagnostic only.
           python3 patches/network/patch_v502_node_isolation_until_restart.py .
           bash patches/gates/gate_v502.sh .
+
+      - name: Apply v503 consecutive-failure threshold
+        shell: bash
+        run: |
+          # [v503] 故障检测也要适当放宽，不要因为网络抖动掉线后就完全永久隔离
+          # v502 isolated on the FIRST failure, so one lost handshake knocked a
+          # healthy node out until restart. Now 3 consecutive failures are required
+          # (warn on 1..2), and note_rendezvous_success() on the connect path resets
+          # the count the moment the node answers. v502's rule still applies once the
+          # threshold is crossed, and the prober still never re-admits.
+          python3 patches/network/patch_v503_failure_threshold.py .
+          bash patches/gates/gate_v503.sh .
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
