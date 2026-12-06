@@ -113,7 +113,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 7ca4b3ba36864394d28a0a624be11b37be0ce8f5
+      patches_sha: 7422d84d7a8c576c49f49be730740e3349c31c58
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 7ca4b3ba36864394d28a0a624be11b37be0ce8f5
+          ref: 7422d84d7a8c576c49f49be730740e3349c31c58
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5015,6 +5015,40 @@ jobs:
           # is read straight off the log during acceptance.
           python3 patches/network/patch_v486_lan_log_wording.py .
           bash patches/gates/gate_v486.sh .
+
+      - name: Apply v487 latency round (no TCP leg, fast punch, conditional grace)
+        shell: bash
+        run: |
+          # [v487] Six measured changes, all from the V486 field log:
+          #   1) the classic TCP punch leg is removed - 4 attempts, 0 established,
+          #      all at the 1.25 s connect timeout, because it dials the peer's
+          #      ephemeral rendezvous port instead of a listening one;
+          #   2) punch preamble 1.5 s -> 600 ms and the fixed 300 ms drain becomes
+          #      quiet-based (30 ms quiet / 120 ms cap);
+          #   3) the relay grace stops being a blind 800 ms sleep (it was 732-898 ms
+          #      of the 1.5-5.7 s relay latency, while the relay itself connected
+          #      in 0-91 ms) and polls the direct outcome instead;
+          #   4) KCP budget 3 s -> 1.2 s (every successful handshake took 29-100 ms);
+          #   5) the observe round leaves the relay critical path (385 ms of STUN
+          #      that only the NEXT session consumes).
+          # The dialog halves (scrollbar lane + active node under Auto) ship in the
+          # two steps below.
+          python3 patches/network/patch_v487_drop_tcp_leg.py .
+          python3 patches/network/patch_v487_faster_punch.py .
+          python3 patches/network/patch_v487_relay_grace_conditional.py .
+          python3 patches/network/patch_v487_kcp_and_observe.py .
+
+      - name: Apply v487 dialog scrollbar lane + active node readout
+        shell: bash
+        run: |
+          # [v487] The scroll view v482 put inside the 300 px cap spans the full
+          # content width, so Flutter painted the scrollbar over the fields' right
+          # border. Give it a 14 px lane. And with the picker on Auto the ID Server
+          # field is empty by design (v476 sentinel), so show the node actually
+          # dialled as hint text, with a (down) marker from the v478 health memory.
+          python3 patches/ui/patch_v487_dialog_scroll_padding.py .
+          python3 patches/network/patch_v487_active_node_info.py .
+          bash patches/gates/gate_v487.sh .
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
