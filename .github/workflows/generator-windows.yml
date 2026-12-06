@@ -113,7 +113,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 9b71effeccde45db66a7c5cf977dc7d39fc626d1
+      patches_sha: 71a5bd4938519315a3aff6b2980922f1a2a4606c
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 9b71effeccde45db66a7c5cf977dc7d39fc626d1
+          ref: 71a5bd4938519315a3aff6b2980922f1a2a4606c
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5137,6 +5137,17 @@ jobs:
           # punch_udp stays at 1500 ms.
           python3 patches/network/patch_v493_punch_tuning.py .
           bash patches/gates/gate_v493.sh .
+
+      - name: Apply v494 logon-path timing
+        shell: bash
+        run: |
+          # [v494] Controlled side: Connection opened -> new video service takes
+          # 2.96-4.29 s and there are 3206 ms with ZERO log lines in that window.
+          # v492 removed the DIRECT_UDP bind storm from it, yet the gap only fell
+          # from 4.3 s to 3.2 s, so a synchronous logon call holds the thread.
+          # Six marks (t1..t6) name the step in the next field log. Diagnostic.
+          python3 patches/network/patch_v494_logon_timing.py .
+          bash patches/gates/gate_v494.sh .
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
