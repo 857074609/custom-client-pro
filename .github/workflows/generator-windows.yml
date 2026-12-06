@@ -113,7 +113,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 1db75f677321b6f0335897be35685649db48f6ec
+      patches_sha: c8f39a7335f28688e269a38e07a6f104cf6a9230
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 1db75f677321b6f0335897be35685649db48f6ec
+          ref: c8f39a7335f28688e269a38e07a6f104cf6a9230
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -3878,6 +3878,12 @@ jobs:
           SUPER_P2P_REFLECTORS: ${{ fromJson(inputs.extras || '{}').custom_p2p_reflector || '' }}
         shell: bash
         run: |
+          # [v508a] MUST run before patch_super_p2p.py: the template it copies calls
+          # crate::common::stun_probe_port(). test_nat_ipv4() uses select_ok (one
+          # answer wins), so the tree never had two mapped ports to compare;
+          # stun_ipv4_test() binds a fresh socket per call, which makes the NAT
+          # port direction measurable.
+          python3 patches/network/patch_v508a_stun_probe_port.py .
           python3 patches/network/patch_super_p2p.py .
           # V200: drop the hbbs-trusting native test_nat_type (RFC-incorrect
           # same-host-2-port symmetric heuristic) and feed startup/mediator NAT
@@ -5305,6 +5311,32 @@ jobs:
           # sweep as CandidateKind::Remembered. A wrong seed costs one packet; the
           # full sweep still follows, so nothing is removed.
           bash patches/gates/gate_v507.sh .
+
+      - name: Apply v508 NAT port direction
+        shell: bash
+        run: |
+          # [v508] Split symmetric NAT into predictable-increasing / decreasing /
+          # unpredictable (EasyTier's SymmetricEasyInc/EasyDec). Three rounds of two
+          # fresh bindings each: a consistent non-zero delta is the direction; zero
+          # means cone; inconsistent means unpredictable. Cached once per process.
+          # Only used to make the sweep cheaper: 64 -> 20 (41 ports vs 129) when the
+          # direction is known, untouched otherwise.
+          python3 patches/network/patch_v508_nat_port_direction.py .
+          bash patches/gates/gate_v508.sh .
+
+      - name: Apply v509 NAT test wait window
+        shell: bash
+        run: |
+          # [v509] 7/7 UDP NAT probes failed with packets_sent=2, port=0. The window
+          # was `rtt / 2` (~139 ms with the measured rtt of 277-285 ms) while
+          # test_udp_uat needs 249-315 ms and runs its own retry ladder. The probe was
+          # cut off, not failing - which then left nat_type=UNKNOWN_NAT and pushed
+          # connect_timeout onto its fallback path for both legs.
+          # Floor the window at 600 ms (~2x worst case, well under CONNECT_TIMEOUT).
+          # Address family is NOT changed: hbbs is bound to :::21116 inside the
+          # container, so v6 is legitimate and an IPv4-only probe would hide this.
+          python3 patches/network/patch_v509_nat_test_window.py .
+          bash patches/gates/gate_v509.sh .
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
