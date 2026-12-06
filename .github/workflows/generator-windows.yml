@@ -113,7 +113,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 779575b6524a83c85670f9ec53a35eb208758ae3
+      patches_sha: e20b8f0b6dc017410a8eddc9f31d50a3dd38df15
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 779575b6524a83c85670f9ec53a35eb208758ae3
+          ref: e20b8f0b6dc017410a8eddc9f31d50a3dd38df15
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -4949,6 +4949,24 @@ jobs:
         shell: bash
         run: |
           bash patches/gates/gate_v482.sh .
+
+      - name: Apply v483 LAN grace (cancel v481/v482 no-relay rule)
+        shell: bash
+        run: |
+          # [v483] v481/v482 forbade the relay for same-subnet peers. The punch
+          # target is the peer's EPHEMERAL rendezvous port, so a stale candidate
+          # would have turned "slow but connected" into "cannot connect".
+          # Replace it with a longer relay grace so the direct legs get more time
+          # and the relay still covers.
+          python3 patches/network/patch_v483_lan_grace_only.py .
+          grep -qF 'let v483_grace = if v483_lan_peer { 800 } else { 0 };' src/client.rs \
+            || { echo "[FAIL] v483: no LAN grace floor"; exit 1; }
+          echo "[OK] v483: LAN peers get extra direct time, relay still available"
+
+      - name: Gate - v483 LAN grace
+        shell: bash
+        run: |
+          bash patches/gates/gate_v483.sh .
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
