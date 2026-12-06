@@ -113,7 +113,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 71a5bd4938519315a3aff6b2980922f1a2a4606c
+      patches_sha: 56a5ffe5f744bb8b6c1e76ed55165af1dcc97ae0
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 71a5bd4938519315a3aff6b2980922f1a2a4606c
+          ref: 56a5ffe5f744bb8b6c1e76ed55165af1dcc97ae0
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5148,6 +5148,20 @@ jobs:
           # Six marks (t1..t6) name the step in the next field log. Diagnostic.
           python3 patches/network/patch_v494_logon_timing.py .
           bash patches/gates/gate_v494.sh .
+
+      - name: Apply v495 restore classic TCP punch leg
+        shell: bash
+        run: |
+          # [v495] v487 removed the classic TCP leg on four same-LAN attempts that
+          # all hit the 1.25 s connect timeout (correct there: the leg dials the
+          # peer's EPHEMERAL rendezvous port). That sample does not describe WAN.
+          # Same servers, both clients side by side 2026-12-07 00:07-00:16:
+          #   official client : 11/11 "TCP connection with TCP punch", 21-81 ms
+          #   this build      : 1 P2P 500 ms, 9 Relay 2.1-5.4 s
+          # The leg is restored UNGATED (upstream behaviour): select_ok takes the
+          # first success, so racing it costs nothing when it loses.
+          python3 patches/network/patch_v495_restore_tcp_leg.py .
+          bash patches/gates/gate_v495.sh .
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
