@@ -113,7 +113,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 263dba0d7c01b75bb39c03397ef6bb8819b4ab8c
+      patches_sha: 803bf32288b4f6e9ca5c6f805d064dfa8216500f
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 263dba0d7c01b75bb39c03397ef6bb8819b4ab8c
+          ref: 803bf32288b4f6e9ca5c6f805d064dfa8216500f
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5273,6 +5273,17 @@ jobs:
           # silently falling back to another node looks like "login does not switch".
           python3 patches/network/patch_v504_node_priority_chain.py .
           bash patches/gates/gate_v504.sh .
+
+      - name: Apply v505 probe is_installed once
+        shell: bash
+        run: |
+          # [v505] The 3.2 s named at last. v500's cache makes get_platform_additions()
+          # microseconds (8/8 "cached" in the field) and t3a proves the first
+          # is_installed() is 1 ms, so the only statement left between t3a and t3b was
+          # the SECOND is_installed() - registry lookups paid twice per logon.
+          # Probe once, reuse the value.
+          python3 patches/network/patch_v505_installed_once.py .
+          bash patches/gates/gate_v505.sh .
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
