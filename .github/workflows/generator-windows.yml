@@ -113,7 +113,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 3100aca9657b8950e6d7c63668cc2093ec263b34
+      patches_sha: b76389f6ea87127a30258c2120599d792e18ca0a
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 3100aca9657b8950e6d7c63668cc2093ec263b34
+          ref: b76389f6ea87127a30258c2120599d792e18ca0a
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5049,6 +5049,23 @@ jobs:
           python3 patches/ui/patch_v487_dialog_scroll_padding.py .
           python3 patches/network/patch_v487_active_node_info.py .
           bash patches/gates/gate_v487.sh .
+
+      - name: Apply v488 log hygiene + v6 head start default
+        shell: bash
+        run: |
+          # [v488] Four measured changes from the 2026-12-06 20:09 field logs:
+          #   1) log writes async off Android - every init_log site passes
+          #      _is_async=false, so the logger was WriteMode::Direct and each
+          #      line blocked on the file system (13k lines / 54 min, 5k of them
+          #      from get_api_server alone);
+          #   2) get_api_server() logs only when the handed-out value changes
+          #      (~47 calls/min before);
+          #   3) log prefix trimmed to the file name (25% of lines carried a CI
+          #      build path);
+          #   4) v6 head start off unless the option is set explicitly (super-p2p's
+          #      punch is v4-only; family-match resolved via IPv6 1 time in 60).
+          python3 patches/network/patch_v488_log_and_v6.py .
+          bash patches/gates/gate_v488.sh .
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
