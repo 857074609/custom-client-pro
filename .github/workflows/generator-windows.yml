@@ -113,7 +113,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: fe103df5a94456b6b7f275d110047b35490fcd38
+      patches_sha: 779575b6524a83c85670f9ec53a35eb208758ae3
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: fe103df5a94456b6b7f275d110047b35490fcd38
+          ref: 779575b6524a83c85670f9ec53a35eb208758ae3
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -4931,6 +4931,25 @@ jobs:
         shell: bash
         run: |
           bash patches/gates/gate_v481.sh .
+      - name: Apply v482 LAN flag from the punch + dialog inner scroll
+        shell: bash
+        run: |
+          # [v482] v481 read super_additional (public mappings only) so the LAN
+          # rule never fired; the peer's LAN address arrives as
+          # PunchHoleResponse.socket_addr. And the dialog needs the scroll view
+          # INSIDE the 300px cap, otherwise the Column just overflows.
+          python3 patches/network/patch_v482_lan_flag_and_dialog_scroll.py .
+          grep -qF 'note_lan_peer(peer, peer_addr);' src/client.rs \
+            || { echo "[FAIL] v482: punch does not record the LAN peer"; exit 1; }
+          grep -qF 'child: SingleChildScrollView(' flutter/lib/mobile/widgets/dialog.dart \
+            || { echo "[FAIL] v482: dialog body still overflows"; exit 1; }
+          echo "[OK] v482: LAN flag from the punch + dialog scrolls inside the cap"
+
+      - name: Gate - v482 LAN flag / dialog scroll
+        shell: bash
+        run: |
+          bash patches/gates/gate_v482.sh .
+
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
         shell: bash
