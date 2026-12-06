@@ -2360,6 +2360,24 @@ jobs:
             || { echo "[FAIL] v477: alternate attempt is not 5xx-aware"; exit 1; }
           echo "[OK] v477: 5xx fails over, tcp proxy keeps the node port"
 
+      - name: Apply v478 node health memory (30-min probe recovery)
+        shell: bash
+        run: |
+          # [v478] A failed rendezvous node stays out of the dial order - not for
+          # a TTL, but until a background probe (every 30 min, 3s TCP connect)
+          # sees it answer again. The API layer has had a cooldown since v472;
+          # the ID layer had no memory, so every attempt paid the same timeout.
+          python3 patches/network/patch_v478_node_health.py .
+          grep -qF 'fn start_node_prober() {' libs/hbb_common/src/config.rs \
+            || { echo "[FAIL] v478: no background prober"; exit 1; }
+          grep -qF 'config::Config::note_rendezvous_failure(&rendezvous_server);' src/client.rs \
+            || { echo "[FAIL] v478: failure not recorded"; exit 1; }
+          echo "[OK] v478: dead node demoted, 30-min probe restores it"
+
+      - name: Gate - v478 node health / 30-min probe
+        shell: bash
+        run: |
+          bash patches/gates/gate_v478.sh .
       - name: Gate - v473 api server follows the node (fail fast)
         shell: bash
         run: |
