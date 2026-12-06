@@ -113,7 +113,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 23d3d1040b70028a5c26193ab0014c3f69632bb8
+      patches_sha: e33ec1622c441b80265cc5408bbf02586ef7ab55
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 23d3d1040b70028a5c26193ab0014c3f69632bb8
+          ref: e33ec1622c441b80265cc5408bbf02586ef7ab55
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -4981,6 +4981,28 @@ jobs:
         shell: bash
         run: |
           bash patches/gates/gate_v484.sh .
+
+      - name: Apply v485 LAN helper type fix
+        shell: bash
+        run: |
+          # [v485] The v481-v484 chain left two E0308s: _start takes peer: String
+          # and connect takes peer: SocketAddr, while the helpers wanted &str (and
+          # shadowed crate::lan::peer_on_local_subnet). Rename the helpers and
+          # borrow at the punch site.
+          python3 patches/network/patch_v485_fix_lan_types.py .
+          grep -qF 'lan_note_peer(&peer, peer_addr);' src/client.rs \
+            || { echo "[FAIL] v485: punch site still passes String"; exit 1; }
+          grep -qF 'lan_peer_recorded(peer_id)' src/client.rs \
+            || { echo "[FAIL] v485: helpers not renamed"; exit 1; }
+          echo "[OK] v485: LAN helpers type-correct"
+
+      - name: Gate - v485 LAN types
+        shell: bash
+        run: |
+          grep -qF 'lan_note_peer(&peer, peer_addr);' src/client.rs
+          grep -qF 'lan_peer_recorded(peer_id)' src/client.rs
+          ! grep -qF 'note_lan_peer(peer, peer_addr);' src/client.rs
+          echo "[OK] v485 gate"
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
