@@ -113,7 +113,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 5edf17a303a79663975ba0d256afb7b0a859f24a
+      patches_sha: 19c0fa6a5c9af5a4972a48c554caaed17fca0394
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 5edf17a303a79663975ba0d256afb7b0a859f24a
+          ref: 19c0fa6a5c9af5a4972a48c554caaed17fca0394
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5212,6 +5212,18 @@ jobs:
           # before. Fixed in BOTH the POST and the GET path (v479 had copied it).
           python3 patches/network/patch_v499_no_primary_pingpong.py .
           bash patches/gates/gate_v499.sh .
+
+      - name: Apply v500 cache virtual display probe
+        shell: bash
+        run: |
+          # [v500] v498's marks put the whole 3.2 s between t3a (is_installed,
+          # 1 ms) and t3b (virtual_display_manager::get_platform_additions), while
+          # v496's log shows the SCM probe already hitting its cache. What remains
+          # is amyuni_idd::get_monitor_count() -> SetupAPI device enumeration,
+          # which ran on every logon and blocks for seconds on a slow display
+          # driver. Cache the map for 300 s; log any enumeration over 100 ms.
+          python3 patches/network/patch_v500_cache_virtual_display_probe.py .
+          bash patches/gates/gate_v500.sh .
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
