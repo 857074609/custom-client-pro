@@ -113,7 +113,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 6c27e25fecf34488873e54d92ea4c4f774a681ce
+      patches_sha: 7ca4b3ba36864394d28a0a624be11b37be0ce8f5
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 6c27e25fecf34488873e54d92ea4c4f774a681ce
+          ref: 7ca4b3ba36864394d28a0a624be11b37be0ce8f5
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5004,6 +5004,17 @@ jobs:
           # the borrow at the punch site. Keep the script in patches/gates so it
           # can be run locally against a probe tree like the others.
           bash patches/gates/gate_v485.sh .
+
+      - name: Apply v486 LAN record wording
+        shell: bash
+        run: |
+          # [v486] v482 logged "relay fallback disabled for Ns" when it recorded a
+          # LAN peer; v483 deleted that ban and replaced it with an 800 ms grace
+          # floor, so the record now only feeds the v484 wan-only gate. The old
+          # wording reports the opposite of what the code does, and judgement (1)
+          # is read straight off the log during acceptance.
+          python3 patches/network/patch_v486_lan_log_wording.py .
+          bash patches/gates/gate_v486.sh .
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
