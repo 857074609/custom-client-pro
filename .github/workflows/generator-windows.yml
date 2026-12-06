@@ -113,7 +113,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: e33ec1622c441b80265cc5408bbf02586ef7ab55
+      patches_sha: 6c27e25fecf34488873e54d92ea4c4f774a681ce
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: e33ec1622c441b80265cc5408bbf02586ef7ab55
+          ref: 6c27e25fecf34488873e54d92ea4c4f774a681ce
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -4999,10 +4999,11 @@ jobs:
       - name: Gate - v485 LAN types
         shell: bash
         run: |
-          grep -qF 'lan_note_peer(&peer, peer_addr);' src/client.rs
-          grep -qF 'lan_peer_recorded(peer_id)' src/client.rs
-          ! grep -qF 'note_lan_peer(peer, peer_addr);' src/client.rs
-          echo "[OK] v485 gate"
+          # [v485] gate_v482 and gate_v484 run BEFORE this rename, so they accept
+          # either spelling; this is the gate that pins the post-rename form and
+          # the borrow at the punch site. Keep the script in patches/gates so it
+          # can be run locally against a probe tree like the others.
+          bash patches/gates/gate_v485.sh .
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
