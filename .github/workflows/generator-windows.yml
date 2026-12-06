@@ -113,7 +113,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: f55618762de38307505fee049b93bf0d59114b4f
+      patches_sha: 4069324d85d6f41568fd69322834070fc4d6aabb
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: f55618762de38307505fee049b93bf0d59114b4f
+          ref: 4069324d85d6f41568fd69322834070fc4d6aabb
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5200,6 +5200,18 @@ jobs:
           # that costs the time.
           python3 patches/network/patch_v498_sub_logon_breakdown.py .
           bash patches/gates/gate_v498.sh .
+
+      - name: Apply v499 no primary ping-pong
+        shell: bash
+        run: |
+          # [v499] With node A stopped on purpose, one logon produced 4-5 rounds of
+          # "primary answered 502" (3.2 s) because a failure while already on the
+          # secondary cleared the downtime mark and re-sent the request to the dead
+          # primary. Cooldown is 120 s, so it was our own code re-arming it.
+          # Now: secondary failure keeps the mark; primary failure fails over as
+          # before. Fixed in BOTH the POST and the GET path (v479 had copied it).
+          python3 patches/network/patch_v499_no_primary_pingpong.py .
+          bash patches/gates/gate_v499.sh .
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
