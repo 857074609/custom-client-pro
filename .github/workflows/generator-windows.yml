@@ -4927,10 +4927,6 @@ jobs:
             || { echo "[FAIL] v481: LAN peers still fall back to relay"; exit 1; }
           echo "[OK] v481: LAN peers never fall back to relay"
 
-      - name: Gate - v481 LAN peers refuse relay
-        shell: bash
-        run: |
-          bash patches/gates/gate_v481.sh .
       - name: Apply v482 LAN flag from the punch + dialog inner scroll
         shell: bash
         run: |
