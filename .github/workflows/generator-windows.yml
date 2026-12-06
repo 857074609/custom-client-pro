@@ -113,7 +113,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 19c0fa6a5c9af5a4972a48c554caaed17fca0394
+      patches_sha: e9924b49d31e4bd2a250f865eb553f8d604dddc1
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 19c0fa6a5c9af5a4972a48c554caaed17fca0394
+          ref: e9924b49d31e4bd2a250f865eb553f8d604dddc1
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5224,6 +5224,19 @@ jobs:
           # driver. Cache the map for 300 s; log any enumeration over 100 ms.
           python3 patches/network/patch_v500_cache_virtual_display_probe.py .
           bash patches/gates/gate_v500.sh .
+
+      - name: Apply v501 failover direction from the URL
+        shell: bash
+        run: |
+          # [v501] With A stopped the log showed
+          #   [v499] secondary failed (... https://17.857074609.xyz:8888 ...) x410
+          # - the "secondary" request was being sent to the dead primary. post_request
+          # assumed its url was primary, and api_alt_url() is symmetric, so an
+          # already-secondary URL got flipped back to A. Direction now comes from the
+          # URL itself; started_on_secondary is recomputed from the real target.
+          # Same fix in the GET/PUT path.
+          python3 patches/network/patch_v501_failover_direction.py .
+          bash patches/gates/gate_v501.sh .
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
