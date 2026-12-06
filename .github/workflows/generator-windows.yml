@@ -113,7 +113,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: e20b8f0b6dc017410a8eddc9f31d50a3dd38df15
+      patches_sha: 23d3d1040b70028a5c26193ab0014c3f69632bb8
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: e20b8f0b6dc017410a8eddc9f31d50a3dd38df15
+          ref: 23d3d1040b70028a5c26193ab0014c3f69632bb8
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -4967,6 +4967,24 @@ jobs:
         shell: bash
         run: |
           bash patches/gates/gate_v483.sh .
+
+      - name: Apply v484 wan-only gate trusts the punch target
+        shell: bash
+        run: |
+          # [v484] Official-client log on the same LAN: punch target 192.168.12.240,
+          # session address 192.168.12.230, is_local: true, then 10ms over the
+          # classic TCP punch. Ours reached connect() with the peer's PUBLIC
+          # mapping, so v469's wan-only gate removed the TCP leg and we landed on
+          # relay. Consult the punch target (v482 records it) as well.
+          python3 patches/network/patch_v484_local_gate_from_punch.py .
+          grep -qF 'let super_p2p_wan_only = !v484_local && !super_p2p_peer_v6;' src/client.rs \
+            || { echo "[FAIL] v484: gate still forces WAN-only"; exit 1; }
+          echo "[OK] v484: a local punch keeps the classic TCP leg"
+
+      - name: Gate - v484 local punch keeps TCP
+        shell: bash
+        run: |
+          bash patches/gates/gate_v484.sh .
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
