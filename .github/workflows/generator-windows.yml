@@ -113,7 +113,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 4a73877f94b181c0218894d636c3a8e3c3b12d06
+      patches_sha: 1db75f677321b6f0335897be35685649db48f6ec
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 4a73877f94b181c0218894d636c3a8e3c3b12d06
+          ref: 1db75f677321b6f0335897be35685649db48f6ec
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5294,6 +5294,17 @@ jobs:
           # 120+300 to 120+150 ms. PRIMARY_WINDOW_MS stays 120 ms (self-hosted
           # reflectors answer in 5-25 ms). The change lives in the super_p2p template.
           bash patches/gates/gate_v506.sh .
+
+      - name: Gate - v507 seeded probe sweep
+        shell: bash
+        run: |
+          # [v507] v466 records the address a peer answered on but only used it on a
+          # separate 400 ms re-verify path; one miss dropped it and the full +/-64
+          # sweep paid its whole budget again (field p50 2088 ms of punch setup).
+          # TTL 10 -> 60 s and the remembered address now goes to index 0 of the
+          # sweep as CandidateKind::Remembered. A wrong seed costs one packet; the
+          # full sweep still follows, so nothing is removed.
+          bash patches/gates/gate_v507.sh .
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
