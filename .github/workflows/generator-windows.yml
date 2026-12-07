@@ -5575,31 +5575,6 @@ jobs:
           python3 patches/network/patch_v521_pin_online_union_relay.py .
           bash patches/gates/gate_v521.sh .
 
-      - name: Apply v522 dial starts on the node that reported the peer online
-        shell: bash
-        run: |
-          # [v522] Relays are node-local: get_relay_server(provided_by_rendezvous_server)
-          # returns the relay of the hbbs that ANSWERED, and relay_server is filled
-          # from PunchHole / PunchHoleResponse (2/4) - never from PunchHoleRequest.
-          # Two independent nodes therefore hand out two different hbbrs which never
-          # pair, so a peer registered on A cannot be relayed through B.
-          #   Field 2026-12-07: pin = B, peer on A, "relay requested from peer" never
-          #   matched; `#1 request relay attempt` went to A only when the dial itself
-          #   had already landed on A.
-          #
-          # Unifying every relay on one host was considered and rejected: it makes all
-          # relay die with that host, and B's outage must stay survivable from A.
-          #
-          # Instead the v521 online union is reused: keep WHICH node reported each peer
-          # online and start the dial there. The relay that node hands out is the one
-          # the peer is registered with, so pairing works with two independent hbbrs.
-          #
-          # Guarded to Auto mode: manual-node-pin is the operator's decision, and
-          # v515's punch-failure retry already covers the case where it points
-          # elsewhere. Without the guard this would silently fight the picker again.
-          python3 patches/network/patch_v522_dial_follows_peer_node.py .
-          bash patches/gates/gate_v522.sh .
-
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
         shell: bash
