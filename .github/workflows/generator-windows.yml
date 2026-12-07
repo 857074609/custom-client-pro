@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 572e49dc84607ac06640bd4fccdc8c399b55e3cb
+          ref: 94a2b04ba37194ffad1a3cc22d501e9a8162d45f
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5522,6 +5522,28 @@ jobs:
           #     dropping it silently.
           python3 patches/network/patch_v519_pin_beats_latency.py .
           bash patches/gates/gate_v519.sh .
+
+      - name: Apply v520 explicit pick wins on the READ side too
+        shell: bash
+        run: |
+          # [v520] v519 only closed the WRITE side of the pick.
+          # Field 2026-12-07 20:55-21:00 (aed8): the service log shows
+          #   [v519] explicit pin 16.lingxihome.top:21126 wins over latency winner 17...  x12
+          # while the app log still shows
+          #   rendezvous server: 17.857074609.xyz:21116                                     x4
+          # because CONFIG2.rendezvous_server still held A from an earlier build and
+          # get_rendezvous_server() reads it BEFORE the compiled table.
+          # Same window: both nodes' mediators started in the same millisecond on
+          # every round, and the round restarted every few seconds with ONLINE
+          # emptied in between ("正在接入网络").
+          #   * config.rs get_rendezvous_server(): return the pick first (default
+          #     port filled in); "Auto" keeps the whole upstream chain untouched.
+          #   * rendezvous_mediator.rs start_all(): a round dials only the pinned
+          #     node (or the full order when Auto / when the pin is outside the
+          #     table, which is logged). The standby stays reachable via v515's
+          #     punch-failure retry, which asks for the full list at connect time.
+          python3 patches/network/patch_v520_pick_wins_on_read.py .
+          bash patches/gates/gate_v520.sh .
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
