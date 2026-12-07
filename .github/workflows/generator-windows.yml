@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 018caf8b9f1c64c165e4cf66dcdd374c57ad012a
+          ref: 852e17395397a4749ac76a478e4d6d33dff01165
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5499,6 +5499,29 @@ jobs:
           #   * iroh is deliberately NOT touched (it has its own address lookup).
           python3 patches/network/patch_v517_ipv6_receive_demote.py .
           bash patches/gates/gate_v517.sh .
+
+      - name: Apply v519 explicit node pick beats the latency winner
+        shell: bash
+        run: |
+          # [v519] An explicit pick must not be overwritten by the latency winner.
+          # Field 2026-12-07 19:03 (d4b5): operator picks node 2, mediator restarts
+          # for BOTH nodes, A answers in 1.662ms and B in 46.781ms, then
+          #     [v473] api server follows the pinned node: https://16.lingxihome.top
+          #     rendezvous server: 17.857074609.xyz:21116   x4
+          # - the API layer honoured the pick while the ID layer dialled A. Devices
+          # registered only on A then answered "ID does not exist", and the relay A
+          # handed out was A's hbbr (which is why picking B still produced an A
+          # relay).
+          #   * config.rs update_latency(): while `manual-node-pin` names a real
+          #     node, do not rewrite CONFIG2.rendezvous_server. `get_rendezvous_server`
+          #     reads that value BEFORE the compiled table, so the rewrite silently
+          #     re-pointed the ID layer. The ONLINE table is still updated (the
+          #     status display reads it) and "Auto" is unchanged.
+          #   * config.rs deploy_nodes_order(): match the pin through same_node()
+          #     (host:port vs bare host) and log a discarded pick instead of
+          #     dropping it silently.
+          python3 patches/network/patch_v519_pin_beats_latency.py .
+          bash patches/gates/gate_v519.sh .
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
