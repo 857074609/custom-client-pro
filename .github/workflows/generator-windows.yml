@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 4e71efd9aff071b23871b482f473f228de2e495b
+          ref: fade8d9f115ec1260725b583aad0afe1294a5f91
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5418,6 +5418,23 @@ jobs:
           # helper-session registry), so the connection flow is untouched.
           python3 patches/network/patch_v514_signaling_wiring.py .
           bash patches/gates/gate_v514.sh .
+
+      - name: Apply v515 punch-failure failover + service-side node health
+        shell: bash
+        run: |
+          # [v515] "Node answers TCP but has no hbbs" must fail over to the standby.
+          # Field evidence 2026-12-07 13:33-14:15 (Deskln 5ac0): 48 dials to A, 0 to B,
+          # 12 punch failures, `try the other servers` x0, `Failed to secure tcp` x0.
+          # A's 21116 stays OPEN while its container is `exited`, so connect_tcp never
+          # fails and the standby loop inside _start_inner is dead code here.
+          #   * client.rs: retry_standby_after_punch_failure() walks the standbys on a
+          #     punch-level failure, at BOTH _start shapes;
+          #   * rendezvous_mediator.rs: the SERVICE (which answers "which node?" over
+          #     IPC) records sustained registration failures and clears on success;
+          #   * ipc.rs: the answer leads with deploy_nodes_order()'s head instead of
+          #     the persisted CONFIG2 pick, keeping the "pick,pick,rest" shape.
+          python3 patches/network/patch_v515_failover_retry.py .
+          bash patches/gates/gate_v515.sh .
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
