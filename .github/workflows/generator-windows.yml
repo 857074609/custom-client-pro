@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 3e23e4a8190f0b6ec0415107f6d1ab240e42cbd1
+          ref: 3644f531a189816dd00058e3ec5c19ed28f195e8
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5414,8 +5414,9 @@ jobs:
           #     scoping filters classify it as misc.other and it can be dropped;
           #   * the controller stores an ADDR_REPLY via signaling::remember_addrs
           #     and logs `[v514] signaling addr reply: ...` (the field evidence).
-          # Still behaviour-neutral: nothing SENDS a request yet (v516 needs the
-          # helper-session registry), so the connection flow is untouched.
+          # Still behaviour-neutral: nothing SENDS a request yet (the multi-hop
+          # signalling step needs a per-peer session registry first), so the
+          # connection flow is untouched. v516/v517 below are unrelated to this.
           python3 patches/network/patch_v514_signaling_wiring.py .
           bash patches/gates/gate_v514.sh .
 
@@ -5435,6 +5436,52 @@ jobs:
           #     the persisted CONFIG2 pick, keeping the "pick,pick,rest" shape.
           python3 patches/network/patch_v515_failover_retry.py .
           bash patches/gates/gate_v515.sh .
+
+      - name: Apply v516 bounded isolation + RegisterPeer liveness probe
+        shell: bash
+        run: |
+          # [v516] "Isolated" must be a bounded cooldown with a REAL probe, not
+          # "never dial again until the client restarts".
+          # Field evidence 2026-12-07 17:10-17:47 (Desk service b4c4):
+          #   17:14:01 [v503] node A failed 3 times, isolating
+          #   17:14:04 start rendezvous mediator of A        <- still dialled
+          #   ...      39 dials to A, 0 to B, every 3 s
+          # and Deskln d4b5, same window:
+          #   [v465 family-match] resolved A via IPv6, then
+          #   ERROR Failed to receive next: 10054   x39,  demote x0
+          # So: (a) the isolation never stopped the dial, (b) the v478 probe is a
+          # TCP connect that reports "alive" for A's router-fronted dead port, and
+          # (c) a v6 receive failure never demoted the host to IPv4.
+          #   * config.rs: probe sends a real RegisterPeer over UDP and requires a
+          #     RendezvousMessage back (TCP connect is no longer used);
+          #   * probe cadence 15 s -> 30 s -> 60 s capped, never gives up;
+          #   * a host is re-admitted after 2 consecutive answers (v502 never
+          #     re-admitted at all, which is why a recovered A stayed unused and
+          #     its devices answered "ID does not exist");
+          #   * every probe logs `[v516] node probe ... (attempt N, ok k/2, next
+          #     in Ms)` so the field log answers "is A back yet".
+          python3 patches/network/patch_v516_probe_recovery_backoff.py .
+          bash patches/gates/gate_v516.sh .
+
+      - name: Apply v517 IPv6 receive-failure demote
+        shell: bash
+        run: |
+          # [v517] A dead IPv6 path must demote the node to IPv4 even when the
+          # failure is a RECEIVE error, not a register timeout.
+          # Field evidence 2026-12-07 17:13-17:15 (Desk service b4c4):
+          #   [v465 family-match] resolved A via IPv6
+          #   ERROR Failed to receive next: 10054   x39
+          #   demoting ...                          x0
+          # A stopped node fails the v6 recv in ~16 ms (ICMPv6 port unreachable),
+          # long before MAX_FAILS2 register timeouts can accumulate - so v465's
+          # two demote signals (register timeout, punch send failure) never fire
+          # and the loop keeps dialling the dead v6 address. v6 detects the dead
+          # node FASTER than v4; that speed is why the demote never ran.
+          #   * rendezvous_mediator.rs: on a v6-bound recv error, demote before
+          #     bailing, so the next round resolves A and dials IPv4.
+          #   * iroh is deliberately NOT touched (it has its own address lookup).
+          python3 patches/network/patch_v517_ipv6_receive_demote.py .
+          bash patches/gates/gate_v517.sh .
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
