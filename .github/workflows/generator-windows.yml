@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 3cdd67f18b59562ff658c615661fb6b89a46d263
+          ref: 71aec548f358a95cff4e8f89d32a7e9676784816
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5574,6 +5574,65 @@ jobs:
           #    78 ms / 80 ms. A dedicated 3 s timeout is used instead.
           python3 patches/network/patch_v521_pin_online_union_relay.py .
           bash patches/gates/gate_v521.sh .
+
+      - name: Apply v522 dial starts on the node that reported the peer online
+        shell: bash
+        run: |
+          # [v522] Relays are node-local: get_relay_server(provided_by_rendezvous_server)
+          # returns the relay of the hbbs that ANSWERED, and relay_server is filled
+          # from PunchHole / PunchHoleResponse (2/4) - never from PunchHoleRequest.
+          # Two independent nodes therefore hand out two different hbbrs which never
+          # pair, so a peer registered on A cannot be relayed through B.
+          #   Field 2026-12-07: pin = B, peer on A, "relay requested from peer" never
+          #   matched; `#1 request relay attempt` went to A only when the dial itself
+          #   had already landed on A.
+          #
+          # Unifying every relay on one host was considered and rejected: it makes all
+          # relay die with that host, and B's outage must stay survivable from A.
+          #
+          # Instead the v521 online union is reused: keep WHICH node reported each peer
+          # online and start the dial there. The relay that node hands out is the one
+          # the peer is registered with, so pairing works with two independent hbbrs.
+          #
+          # Guarded to Auto mode: manual-node-pin is the operator's decision, and
+          # v515's punch-failure retry already covers the case where it points
+          # elsewhere. Without the guard this would silently fight the picker again.
+          python3 patches/network/patch_v522_dial_follows_peer_node.py .
+          bash patches/gates/gate_v522.sh .
+
+      - name: Apply v523 pin is durable and a pin locks the node
+        shell: bash
+        run: |
+          # [v523] `manual-node-pin` is the only control the operator has over which
+          # ID server (and therefore which relay and which ID database) is used.
+          # Three ways it was being lost or ignored, all measured:
+          #
+          # 1) src/ipc.rs: the Data::Config setter ends in `else { return; }`, so pin
+          #    writes over that channel were dropped; the pin only ever arrived by
+          #    riding inside a whole-map Data::Options push.
+          # 2) src/ipc.rs: `Config::set_options` REPLACES the map, so any push whose
+          #    map omitted the pin deleted it in the service process.
+          #    Field 2026-12-08 01:45:55 -> 01:46:02: the round started with
+          #    pin "16.lingxihome.top:21126" ordered first, and seven seconds later
+          #    the IPC answer led with the other node, with no pin change between.
+          # 3) src/client.rs: v515's standby retry walked the other node after a
+          #    punch failure. With a pin set that changes the relay and the ID
+          #    database too, i.e. which devices exist at all - so a pin is now a lock
+          #    and the retry refuses. "Auto" keeps v515's failover untouched.
+          #
+          # Plus flutter/lib/mobile/widgets/dialog.dart: the submit path derived the
+          # pin from `deployNodes.contains(typed) ? typed : 'auto'` - an exact match,
+          # so any spelling difference (a port suffix, say) silently turned "node 1"
+          # into 'auto' (= no pin). Field log: node 1's value never appeared in
+          # `manual-node-pin` at all. The chip now wins and matching is
+          # host-normalised.
+          #
+          # reflector.py needs no change: it already listens on [::]:21120 (v461) and
+          # a public-AAAA probe returns family=6, verified 2026-12-08.
+          python3 patches/network/patch_v523_pin_is_a_lock.py .
+          python3 patches/ui/patch_v523_node_one_writes_pin.py .
+          bash patches/gates/gate_v523.sh .
+
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
