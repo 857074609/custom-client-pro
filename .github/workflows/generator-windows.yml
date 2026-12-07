@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 3644f531a189816dd00058e3ec5c19ed28f195e8
+          ref: 018caf8b9f1c64c165e4cf66dcdd374c57ad012a
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -1987,6 +1987,23 @@ jobs:
           grep -q "p2pReflectors" ./flutter/lib/mobile/widgets/dialog.dart || { echo "[FAIL] v454: dialog fields missing"; exit 1; }
           grep -q "p2p-reflectors" ./patches/network/super_p2p/mod.rs || { echo "[FAIL] v454: runtime reflectors missing"; exit 1; }
           echo "[OK] v454: network endpoints are editable at runtime"
+
+      - name: v518 dialog shows the API of the node it opens on
+        shell: bash
+        run: |
+          # [v518] Display-only bug, but the next "OK" writes the shown value back.
+          # Field 2026-12-07 18:2x (d4b5): the dialog highlighted 节点 2 and showed
+          # ID 服务器 = 16.lingxihome.top:21126 while the API field still read
+          # https://17.857074609.xyz:8888 - node 1's control plane. The runtime was
+          # already correct (312 API calls, all to 16.lingxihome.top), because
+          # `apiCtrl` is built from `serverConfig.apiServer` (always node 1) and
+          # `apiForNode()` only ran from the chip's onSelected.
+          #   * dialog.dart: sync apiCtrl to apiForNode(nodePick) once at open time
+          #     when a real node is pinned; Auto keeps serverConfig.apiServer.
+          #   * must run AFTER patch_hot_network_config_ui.py: the anchor is the
+          #     apiForNode() helper that patch installs.
+          python3 patches/ui/patch_v518_dialog_api_follows_stored_pick.py .
+          bash patches/gates/gate_v518.sh .
 
       - name: fix win_device SetupDi error spam
         shell: bash
