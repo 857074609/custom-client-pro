@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 94a2b04ba37194ffad1a3cc22d501e9a8162d45f
+          ref: d9b0b3f62dd7fb24848d58b4fba7fb22a2298d7a
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5544,6 +5544,36 @@ jobs:
           #     punch-failure retry, which asks for the full list at connect time.
           python3 patches/network/patch_v520_pick_wins_on_read.py .
           bash patches/gates/gate_v520.sh .
+
+      - name: Apply v521 pin forced in the app, all nodes register, online union, relay 3s
+        shell: bash
+        run: |
+          # [v521] Four failures measured on 2026-12-07 (packages a3d1 / log a9).
+          #
+          # 1) pin=B but the ID layer dialled A. `[v473] api server follows the
+          #    pinned node: https://16.lingxihome.top` is proof the APP holds the
+          #    pin (that branch returns early only when the pin equals
+          #    RENDEZVOUS_SERVERS[1]); the same session still logged
+          #      rendezvous server: 17.857074609.xyz:21116   x4
+          #    and relayed on A's hbbr. Both paths read one option, so the app now
+          #    enforces the pick itself after parsing the node answer, and logs
+          #    which node it chose and why. This also makes the missing diagnostic
+          #    available without a service-process log.
+          # 2) v520 narrowed a round to the pinned node. That removed the
+          #    registration on the other node and cuts BOTH directions: a device
+          #    that only knows node A asks A for the controller's id and gets
+          #    "ID does not exist". Reverted - every node registers again.
+          # 3) Online states asked exactly one node (72 queries to A:21115, 0 to
+          #    B:21125), 13 timed out, and the error path skips the callback, so the
+          #    device list kept its stale offline state. Every node is asked now and
+          #    "online" on any node wins. The address split also stops using
+          #    split(":") + len()!=2, which bails on any IPv6 literal and would
+          #    silently report every device offline.
+          # 4) `request relay` awaited RelayResponse with CONNECT_TIMEOUT: measured
+          #    18.014 s / 18.003 s stalls before the built-in retry connected in
+          #    78 ms / 80 ms. A dedicated 3 s timeout is used instead.
+          python3 patches/network/patch_v521_pin_online_union_relay.py .
+          bash patches/gates/gate_v521.sh .
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
