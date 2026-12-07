@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: ff72e84b80b61aa4cc259c7daf8e19ec42a5e2d9
+          ref: 6e56c2ecb82ada90b365d94e20441c4b00761d83
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5366,6 +5366,25 @@ jobs:
           # stayed at 24% and most sessions fell back to relay.
           python3 patches/network/patch_v511_easy_sym_stride.py .
           bash patches/gates/gate_v511.sh .
+
+      - name: Apply v512 nat direction warm without tokio::spawn
+        shell: bash
+        run: |
+          # [v512] CRASH FIX. 2026-12-07 09:41 field: three launches in a row died.
+          # The last line written was `nat_classified_skipped` (mod.rs:1396) and the
+          # next statement is `nat_port_dir()`, which warmed the v508 measurement
+          # with `hbb_common::tokio::spawn`. The relay-fallback observer runs on a
+          # plain `std::thread` (client.rs:1587, so the relay is not delayed), and a
+          # plain thread has no reactor:
+          #   "there is no reactor running, must be called from the context of a
+          #    Tokio 1.x runtime"
+          # With `[profile.release] panic = 'abort'` that aborts the whole client -
+          # the reported "闪退" - and nothing reaches the log (only log:: records do).
+          # Reproduced locally with the same profile (core dumped, no later output).
+          # Fix: the warmer owns a small current-thread runtime, so no caller can
+          # panic; behaviour is identical from std::thread / spawn_blocking / async.
+          python3 patches/network/patch_v512_nat_dir_no_tokio_spawn.py .
+          bash patches/gates/gate_v512.sh .
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
