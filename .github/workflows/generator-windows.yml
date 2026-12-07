@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 6e56c2ecb82ada90b365d94e20441c4b00761d83
+          ref: 7889e1c8312a5b199fff704033ecba1a2e03abcb
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5385,6 +5385,39 @@ jobs:
           # panic; behaviour is identical from std::thread / spawn_blocking / async.
           python3 patches/network/patch_v512_nat_dir_no_tokio_spawn.py .
           bash patches/gates/gate_v512.sh .
+
+      - name: Apply v513 signaling carrier (client as coordinator, step 1)
+        shell: bash
+        run: |
+          # [v513] Item 3 of the handoff: a peer should be able to obtain a third
+          # peer's public mappings through an already-established session, because
+          # hbbs only ever FORWARDS RegisterPeer.additional_candidates back as
+          # PunchHoleResponse.additional_candidates. EasyTier does the same with
+          # SendPunchPacketEasySym (ask a peer to act for you).
+          # This step lands only the carrier + the pure decision logic:
+          #   * proto: Misc.signaling_relay = 60 (old peers ignore it -> timeout ->
+          #     fall back to the hbbs path, no change to the connection flow);
+          #   * src/super_p2p/signaling.rs: AddrRequest/Action/decide()/forwarded()/
+          #     Limiter, with unit tests (MAX_HOP=1, 20 req/min, 800 ms reply).
+          # Wiring it into io_loop / server connection is v514.
+          python3 patches/network/patch_v513_signaling_proto.py .
+          bash patches/gates/gate_v513.sh .
+
+      - name: Apply v514 signaling wiring (responder + reply capture)
+        shell: bash
+        run: |
+          # [v514] Wire the v513 carrier into the session loops:
+          #   * controlled side answers ADDR_REQUEST with super_p2p::stash_string()
+          #     - byte-identical to RegisterPeer.additional_candidates, so a peer
+          #     that is already connected gets the data hbbs would have forwarded;
+          #   * misc_message_family whitelists misc.signaling_relay, otherwise the
+          #     scoping filters classify it as misc.other and it can be dropped;
+          #   * the controller stores an ADDR_REPLY via signaling::remember_addrs
+          #     and logs `[v514] signaling addr reply: ...` (the field evidence).
+          # Still behaviour-neutral: nothing SENDS a request yet (v516 needs the
+          # helper-session registry), so the connection flow is untouched.
+          python3 patches/network/patch_v514_signaling_wiring.py .
+          bash patches/gates/gate_v514.sh .
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
