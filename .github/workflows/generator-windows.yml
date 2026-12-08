@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 00f10e3cb4f8469dc0ea100594b26a27d4a17025
+          ref: 0a44dfcfce72dcd7e80065a7893ceaea7b9538b0
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5623,6 +5623,14 @@ jobs:
           # peer's own node in Auto again; a missing LAN cache is not an error.
           python3 patches/network/patch_v525_iroh_default_pin_guard_lan_cache.py .
           bash patches/gates/gate_v525.sh .
+
+      - name: Apply v526 pin port normalise
+        shell: bash
+        run: |
+          # [v526] A stored pin without a port follows the compiled table, so a node
+          # that moved to 21126 is dialled there instead of the closed 21116.
+          python3 patches/network/patch_v526_pin_port_normalize.py .
+          bash patches/gates/gate_v526.sh .
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
