@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 4f8132f88115ef0c72cf3cfdbda9ee2d20c72d38
+          ref: 3b4cdf349f739dc198587b9a659dd286b0848baa
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5671,6 +5671,14 @@ jobs:
           # map, so a reinstall no longer inherits the old pin / iroh toggle.
           python3 patches/network/patch_v531_new_install_reset_options.py .
           bash patches/gates/gate_v531.sh .
+
+      - name: Apply v533 isolated node never dialled
+        shell: bash
+        run: |
+          # [v533] get_rendezvous_server must not return a node the health list has
+          # isolated (A isolated -> every dial still went to A, B never tried).
+          python3 patches/network/patch_v533_isolated_node_not_dialled.py .
+          bash patches/gates/gate_v533.sh .
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
