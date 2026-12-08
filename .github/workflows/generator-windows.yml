@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: ea0e5dfa8f85f0e3b2a95560dbf223068f6df71e
+          ref: f8ed3e996bac8635057b521374a53a956dd0308f
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5698,6 +5698,14 @@ jobs:
           # max'd away by pre_relay_grace_ms.
           python3 patches/network/patch_v536_relay_grace_default_short.py .
           bash patches/gates/gate_v536.sh .
+
+      - name: Apply v537 IPC honours isolation
+        shell: bash
+        run: |
+          # [v537] The IPC rendezvous answer filters isolated nodes too; v533 alone
+          # was bypassed because the app dials the first entry of that list.
+          python3 patches/network/patch_v537_ipc_honours_isolation.py .
+          bash patches/gates/gate_v537.sh .
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
