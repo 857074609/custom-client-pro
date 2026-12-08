@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 3b4cdf349f739dc198587b9a659dd286b0848baa
+          ref: d57b22acedb82745b88c4cba4d3e6605d7de03fb
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5679,6 +5679,17 @@ jobs:
           # isolated (A isolated -> every dial still went to A, B never tried).
           python3 patches/network/patch_v533_isolated_node_not_dialled.py .
           bash patches/gates/gate_v533.sh .
+
+      - name: Apply v534 relay grace and v535 ONLINE refresh
+        shell: bash
+        run: |
+          # [v534] LAN relay grace 800 -> 150 ms; [v535] the ONLINE table survives
+          # mediator rounds and refreshes every 5 s (status bar no longer sticks at
+          # "connecting" while sessions work).
+          python3 patches/network/patch_v534_relay_hold_short.py .
+          bash patches/gates/gate_v534.sh .
+          python3 patches/network/patch_v535_online_refresh.py .
+          bash patches/gates/gate_v535.sh .
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
