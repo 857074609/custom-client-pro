@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 187c24fcb683516cc80f632270ddad8a76b0f7c8
+          ref: b3d236dfc87649b450464bd9e02f9b9b57a2678a
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5655,6 +5655,14 @@ jobs:
           # on the connect path aborted the app (panic=abort).
           python3 patches/network/patch_v529_iroh_default_no_abort.py .
           bash patches/gates/gate_v529.sh .
+
+      - name: Apply v530 keep id when enc_id is broken
+        shell: bash
+        run: |
+          # [v530] Keep the stored id when enc_id is undecryptable, so the machine
+          # stops minting a new identity on every launch.
+          python3 patches/network/patch_v530_keep_id_when_enc_id_broken.py .
+          bash patches/gates/gate_v530.sh .
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
