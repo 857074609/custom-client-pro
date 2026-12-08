@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: d57b22acedb82745b88c4cba4d3e6605d7de03fb
+          ref: ea0e5dfa8f85f0e3b2a95560dbf223068f6df71e
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5690,6 +5690,14 @@ jobs:
           bash patches/gates/gate_v534.sh .
           python3 patches/network/patch_v535_online_refresh.py .
           bash patches/gates/gate_v535.sh .
+
+      - name: Apply v536 relay grace default
+        shell: bash
+        run: |
+          # [v536] super-p2p relay grace default 800 -> 150 ms: v534's 150 was
+          # max'd away by pre_relay_grace_ms.
+          python3 patches/network/patch_v536_relay_grace_default_short.py .
+          bash patches/gates/gate_v536.sh .
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
