@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 95bbacc649e1ad583bf4a99b793c0021e95812c1
+          ref: 00f10e3cb4f8469dc0ea100594b26a27d4a17025
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5615,6 +5615,14 @@ jobs:
           # v521 union. Rationale in patches/network/patch_v524_pinned_online_scope.py.
           python3 patches/network/patch_v524_pinned_online_scope.py .
           bash patches/gates/gate_v524.sh .
+
+      - name: Apply v525 iroh default and pin guard
+        shell: bash
+        run: |
+          # [v525] iroh defaults to Y with the UI authoritative; v522 dials the
+          # peer's own node in Auto again; a missing LAN cache is not an error.
+          python3 patches/network/patch_v525_iroh_default_pin_guard_lan_cache.py .
+          bash patches/gates/gate_v525.sh .
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
