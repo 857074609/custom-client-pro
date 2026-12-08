@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: d6fb35a689aadf0c2a70bc8ccaee4ce5ccbd89ad
+          ref: 187c24fcb683516cc80f632270ddad8a76b0f7c8
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5647,6 +5647,14 @@ jobs:
           # failover works again in Auto mode.
           python3 patches/network/patch_v528_auto_is_not_a_pin.py .
           bash patches/gates/gate_v528.sh .
+
+      - name: Apply v529 iroh default off the connect thread
+        shell: bash
+        run: |
+          # [v529] The iroh default is persisted from a detached thread: set_option
+          # on the connect path aborted the app (panic=abort).
+          python3 patches/network/patch_v529_iroh_default_no_abort.py .
+          bash patches/gates/gate_v529.sh .
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
