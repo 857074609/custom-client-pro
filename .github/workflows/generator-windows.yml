@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 0a44dfcfce72dcd7e80065a7893ceaea7b9538b0
+          ref: 0b7a91352787cdefcad803fb91d4f0ed67e041b4
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5631,6 +5631,14 @@ jobs:
           # that moved to 21126 is dialled there instead of the closed 21116.
           python3 patches/network/patch_v526_pin_port_normalize.py .
           bash patches/gates/gate_v526.sh .
+
+      - name: Apply v527 iroh default on install
+        shell: bash
+        run: |
+          # [v527] iroh is ON by default for every install (upgrades included); the
+          # Settings toggle is authoritative afterwards.
+          python3 patches/network/patch_v527_iroh_default_on_install.py .
+          bash patches/gates/gate_v527.sh .
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
