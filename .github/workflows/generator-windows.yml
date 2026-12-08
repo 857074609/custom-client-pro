@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 6a1782b2e127d81dcc0961569f89c30a85646ca6
+          ref: 95bbacc649e1ad583bf4a99b793c0021e95812c1
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5607,6 +5607,14 @@ jobs:
           python3 patches/network/patch_v523_pin_is_a_lock.py .
           python3 patches/ui/patch_v523_node_one_writes_pin.py .
           bash patches/gates/gate_v523.sh .
+
+      - name: Apply v524 pinned node narrows the visible device set
+        shell: bash
+        run: |
+          # [v524] Pinned node shows only its own online devices; Auto keeps the
+          # v521 union. Rationale in patches/network/patch_v524_pinned_online_scope.py.
+          python3 patches/network/patch_v524_pinned_online_scope.py .
+          bash patches/gates/gate_v524.sh .
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
