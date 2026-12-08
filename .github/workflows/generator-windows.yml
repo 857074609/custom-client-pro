@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: b3d236dfc87649b450464bd9e02f9b9b57a2678a
+          ref: 66331534d4313846fb18683dd91555525f76a474
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5663,6 +5663,14 @@ jobs:
           # stops minting a new identity on every launch.
           python3 patches/network/patch_v530_keep_id_when_enc_id_broken.py .
           bash patches/gates/gate_v530.sh .
+
+      - name: Apply v531 new install resets UI options
+        shell: bash
+        run: |
+          # [v531] A new build (fingerprint = exe build time) resets the UI option
+          # map, so a reinstall no longer inherits the old pin / iroh toggle.
+          python3 patches/network/patch_v531_new_install_reset_options.py .
+          bash patches/gates/gate_v531.sh .
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
