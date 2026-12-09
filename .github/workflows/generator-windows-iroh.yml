@@ -2268,14 +2268,15 @@ jobs:
           fi
 
       - name: Apply v463 multi-node node table
-        # [v463] Two hbbs nodes (CUSTOM_RENDEZVOUS_NODES) compiled in: node 1 is
-        # the default, the pick from the client's node picker goes first and the
-        # other node stays a standby candidate. The same step also stops a dead
-        # standby from tearing down the healthy node's registration. With no
-        # multi-node payload this step is a no-op and the build equals V462.
+        # [v463] Two hbbs nodes (CUSTOM_RENDEZVOUS_NODES) compiled in ...
+        # [iroh-only] This flow ships no rendezvous server at all, so the node
+        # table is meaningless: an empty payload makes the step a no-op and the
+        # six multi-node assertions are skipped. Pinned empty on purpose - the
+        # builder still composes a payload from serverIP/serverIP2 upstream.
         shell: bash
         env:
           PYTHONIOENCODING: utf-8
+          CUSTOM_RENDEZVOUS_NODES: ""
         run: |
           python3 patches/network/patch_deploy_nodes.py .
           if [ -n "${CUSTOM_RENDEZVOUS_NODES:-}" ]; then
