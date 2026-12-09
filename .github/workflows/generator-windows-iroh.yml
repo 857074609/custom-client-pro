@@ -205,7 +205,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: a3e488f5b9e9421e2d5213c92c9f929a2b041613
+          ref: 2a9768564ea3bdbe86800db9a6c22e47d40ccb46
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5720,6 +5720,8 @@ jobs:
           python3 patches/network/patch_v548_iroh_only_clear_nodes.py .
           # [v549] three-state presence badge (direct/relay/offline)
           python3 patches/network/patch_v549_presence_three_state.py .
+          # [v550] record the iroh path per peer for the badge
+          python3 patches/network/patch_v550_record_iroh_path.py .
 
           # [v529] Runs LAST on purpose: its create_relay anchor carries the v489 text,
           # its secure_tcp anchor is the body left by patch_common_client_disable_e2ee,
