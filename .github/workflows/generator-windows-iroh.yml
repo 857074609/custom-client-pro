@@ -205,7 +205,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 886201556dfdfb30293e1086245d19bc997b013b
+          ref: cef9bc4fbdb394f4e4d01c5bd500f7cd8e73dee4
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5721,6 +5721,8 @@ jobs:
           python3 patches/network/patch_v543_iroh_only_mediator.py .
           # [v544] iroh-only: refuse the classic fallback
           python3 patches/network/patch_v544_iroh_only_strict.py .
+          # [v545] nine-digit display alias, copy the real key
+          python3 patches/network/patch_v545_iroh_display_digits.py .
 
           # [v529] Runs LAST on purpose: its create_relay anchor carries the v489 text,
           # its secure_tcp anchor is the body left by patch_common_client_disable_e2ee,
