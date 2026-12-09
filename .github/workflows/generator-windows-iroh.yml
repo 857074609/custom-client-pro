@@ -205,7 +205,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: e8777ae839eb3c751b7f63df18292be30c5002f3
+          ref: 8f2e78fb1633d822ddb2ac8d918a23d2c8fab81f
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5716,6 +5716,8 @@ jobs:
           python3 patches/network/patch_v546_iroh_only_autodetect.py .
           # [v547] neutral ALPN in the iroh-only build
           python3 patches/network/patch_v547_alpn_neutral.py .
+          # [v548] clear inherited node settings on first iroh-only start
+          python3 patches/network/patch_v548_iroh_only_clear_nodes.py .
 
           # [v529] Runs LAST on purpose: its create_relay anchor carries the v489 text,
           # its secure_tcp anchor is the body left by patch_common_client_disable_e2ee,
