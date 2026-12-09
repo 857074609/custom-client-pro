@@ -3867,7 +3867,7 @@ jobs:
       - name: super-p2p suite (V186/V187 observe + V200 remove native test_nat_type)
         # [V218] 合并为一个步骤：两步强耦合（V200 依赖 super_p2p 模块），且同属
         # 「启用P2P增强」(super_p2p_enforcement) 一个复选框。
-        if: false  # [simplify-1] super-p2p 在 iroh-only 下无对象，先跳过
+        if: fromJson(inputs.extras || '{}').super_p2p_enforcement != 'observe'
         # Authenticated port-prediction stack: public STUN NAT classification +
         # HMAC probe against candidates; acceptor self-observes and reports its
         # public mapping (V187a). fire-and-forget on a detached thread.
@@ -3911,7 +3911,7 @@ jobs:
           # refresh from super_p2p::refresh_my_nat_type(). MUST run AFTER the
           # super_p2p command above (which adds the module). Only wired here
           # because super_p2p is currently applied only in this windows workflow.
-          python3 patches/network/patch_remove_test_nat_type.py .  # [simplify-1] depends on super_p2p
+          python3 patches/network/patch_remove_test_nat_type.py .
           # [V296] SoonDesk 复刻：候选池拆分 + 有界兜底。断言补丁确实把三处
           # 新符号写进了 checkout（patches 侧只做写入，编译由下面的 cargo check 兜底；
           # 这里先做存在性断言，让符号缺失在几分钟内失败而不是等到完整构建）。
@@ -4981,7 +4981,7 @@ jobs:
           # would have turned "slow but connected" into "cannot connect".
           # Replace it with a longer relay grace so the direct legs get more time
           # and the relay still covers.
-          python3 patches/network/patch_v483_lan_grace_only.py .  # [simplify-1] depends on super_p2p
+          python3 patches/network/patch_v483_lan_grace_only.py .
           grep -qF 'let v483_grace = if v483_lan_peer { 800 } else { 0 };' src/client.rs \
             || { echo "[FAIL] v483: no LAN grace floor"; exit 1; }
           echo "[OK] v483: LAN peers get extra direct time, relay still available"
@@ -5062,8 +5062,8 @@ jobs:
           # two steps below.
           python3 patches/network/patch_v487_drop_tcp_leg.py .
           python3 patches/network/patch_v487_faster_punch.py .
-          python3 patches/network/patch_v487_relay_grace_conditional.py .  # [simplify-1] depends on super_p2p
-          python3 patches/network/patch_v487_kcp_and_observe.py .  # [simplify-1] depends on super_p2p
+          python3 patches/network/patch_v487_relay_grace_conditional.py .
+          python3 patches/network/patch_v487_kcp_and_observe.py .
 
       - name: Apply v487 dialog scrollbar lane + active node readout
         shell: bash
@@ -5421,7 +5421,7 @@ jobs:
           #   * src/super_p2p/signaling.rs: AddrRequest/Action/decide()/forwarded()/
           #     Limiter, with unit tests (MAX_HOP=1, 20 req/min, 800 ms reply).
           # Wiring it into io_loop / server connection is v514.
-          python3 patches/network/patch_v513_signaling_proto.py .  # [simplify-1] depends on super_p2p
+          python3 patches/network/patch_v513_signaling_proto.py .
           bash patches/gates/gate_v513.sh .
 
       - name: Apply v514 signaling wiring (responder + reply capture)
@@ -5438,7 +5438,7 @@ jobs:
           # Still behaviour-neutral: nothing SENDS a request yet (the multi-hop
           # signalling step needs a per-peer session registry first), so the
           # connection flow is untouched. v516/v517 below are unrelated to this.
-          python3 patches/network/patch_v514_signaling_wiring.py .  # [simplify-1] depends on super_p2p
+          python3 patches/network/patch_v514_signaling_wiring.py .
           bash patches/gates/gate_v514.sh .
 
       - name: Apply v515 punch-failure failover + service-side node health
