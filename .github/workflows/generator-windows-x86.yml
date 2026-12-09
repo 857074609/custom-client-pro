@@ -617,6 +617,7 @@ jobs:
         shell: bash
         run: |
            python3 patches/network/patch_websocket_custom_port.py
+           python3 patches/network/patch_v529_wss_decouple.py .
 
 
       - name: fix win_device SetupDi error spam

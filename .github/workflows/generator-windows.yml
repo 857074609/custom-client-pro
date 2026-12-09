@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: f8ed3e996bac8635057b521374a53a956dd0308f
+          ref: 90d22cda264a2af65ffd69c7874d7acb385d5123
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -1970,6 +1970,7 @@ jobs:
         shell: bash
         run: |
            python3 patches/network/patch_websocket_custom_port.py
+           python3 patches/network/patch_v529_wss_decouple.py .
 
       # [v454] The five endpoint settings the client dialog exposes are read at
       # runtime now; the baked values stay as defaults.
