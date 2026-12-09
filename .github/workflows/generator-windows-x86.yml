@@ -617,7 +617,6 @@ jobs:
         shell: bash
         run: |
            python3 patches/network/patch_websocket_custom_port.py
-           python3 patches/network/patch_v529_wss_decouple.py .
 
 
       - name: fix win_device SetupDi error spam
@@ -1017,6 +1016,9 @@ jobs:
           python3 patches/ui/patch_desktop_toolbar_toggles.py .
           python3 patches/ui/patch_add_address_book.py .
           python3 patches/iroh/iroh_badge.py .
+
+          # [v529] last step: anchors depend on v489 / disable_e2ee having run.
+          python3 patches/network/patch_v529_wss_decouple.py .
       - name: Build rustdesk (Sciter, 32-bit)
         shell: bash
         run: |

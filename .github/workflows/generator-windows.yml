@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 90d22cda264a2af65ffd69c7874d7acb385d5123
+          ref: f974e7c3c1e370d8aae2ae506a762fcf328171c5
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -1970,7 +1970,6 @@ jobs:
         shell: bash
         run: |
            python3 patches/network/patch_websocket_custom_port.py
-           python3 patches/network/patch_v529_wss_decouple.py .
 
       # [v454] The five endpoint settings the client dialog exposes are read at
       # runtime now; the baked values stay as defaults.
@@ -5707,6 +5706,11 @@ jobs:
           # was bypassed because the app dials the first entry of that list.
           python3 patches/network/patch_v537_ipc_honours_isolation.py .
           bash patches/gates/gate_v537.sh .
+
+          # [v529] Runs LAST on purpose: its create_relay anchor carries the v489 text,
+          # its secure_tcp anchor is the body left by patch_common_client_disable_e2ee,
+          # and both of those patches apply later than the websocket step.
+          python3 patches/network/patch_v529_wss_decouple.py .
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
