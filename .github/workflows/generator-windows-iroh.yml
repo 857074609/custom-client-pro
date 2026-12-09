@@ -2267,6 +2267,24 @@ jobs:
             echo "[SKIP] v472: single API build"
           fi
 
+      - name: Apply v463 multi-node node table
+        # [v463] Node table compiled in from CUSTOM_RENDEZVOUS_NODES. The iroh
+        # build keeps the table even though the runtime never dials it: twelve
+        # later patches anchor on deploy_nodes_order, and dropping it made the
+        # chain fail at v478.
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          python3 patches/network/patch_deploy_nodes.py .
+          if [ -n "${CUSTOM_RENDEZVOUS_NODES:-}" ]; then
+            grep -qF 'deploy_nodes_order' libs/hbb_common/src/config.rs \
+              || { echo "[FAIL] v463: config.rs multi-node ordering missing"; exit 1; }
+            echo "[OK] v463 multi-node: table + ordering"
+          else
+            echo "[SKIP] v463 multi-node: no payload (single node build)"
+          fi
+
       - name: Apply v471 node-port fix (a node keeps its own port)
         shell: bash
         run: |
