@@ -205,7 +205,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 74aaf52b72b6ed8a7d9a3fd0306f39452a88c571
+          ref: 3770328e375615361c5639ef3b95e49100e438e3
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5713,6 +5713,8 @@ jobs:
 
           # [v540] iroh identity: nine-digit public-key prefix as the device id
           python3 patches/network/patch_v540_iroh_identity_9.py .
+          # [v541] no id-mode switch: the card reads the public key, the bridge keeps the numeric id
+          python3 patches/network/patch_v541_iroh_id_display.py .
 
           # [v529] Runs LAST on purpose: its create_relay anchor carries the v489 text,
           # its secure_tcp anchor is the body left by patch_common_client_disable_e2ee,
