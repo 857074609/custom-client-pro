@@ -205,7 +205,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 120cbafdd1180d05a03b962dcd7fefea175fcce1
+          ref: 9a99bc1ed7ae95a817812d9266b2abafcc8572c3
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
