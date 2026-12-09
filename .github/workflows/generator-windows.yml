@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: ea38629621a70f6d5c486970b13b45d374b46723
+          ref: f8ed3e996bac8635057b521374a53a956dd0308f
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5710,7 +5710,6 @@ jobs:
           # [v529] Runs LAST on purpose: its create_relay anchor carries the v489 text,
           # its secure_tcp anchor is the body left by patch_common_client_disable_e2ee,
           # and both of those patches apply later than the websocket step.
-          python3 patches/network/patch_v529_wss_decouple.py .
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
