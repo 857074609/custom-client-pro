@@ -205,7 +205,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 2a9768564ea3bdbe86800db9a6c22e47d40ccb46
+          ref: 2cbd99fc9782e6316233b52947079f9877f232bc
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5716,6 +5716,8 @@ jobs:
           python3 patches/network/patch_v546_iroh_only_autodetect.py .
           # [v547] neutral ALPN in the iroh-only build
           python3 patches/network/patch_v547_alpn_neutral.py .
+          # [v551] neutral media ALPN too
+          python3 patches/network/patch_v551_alpn_media_neutral.py .
           # [v548] clear inherited node settings on first iroh-only start
           python3 patches/network/patch_v548_iroh_only_clear_nodes.py .
           # [v549] three-state presence badge (direct/relay/offline)
