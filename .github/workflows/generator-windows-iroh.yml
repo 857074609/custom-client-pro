@@ -205,7 +205,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 09aadc83a6e8f188cc5a1721815179bf1d289afe
+          ref: 33cb3bed1b174f1bb5a49a1a198970a8c13143a3
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5714,6 +5714,8 @@ jobs:
           python3 patches/network/patch_v545_iroh_display_digits.py .
           # [v553] UI reads iroh options through the sync binding
           python3 patches/network/patch_v553_sync_option_binding.py .
+          # [v554] the dedicated build really is iroh only
+          python3 patches/network/patch_v554_iroh_only_hard.py .
           # [v546] no rendezvous server means iroh-only
           python3 patches/network/patch_v546_iroh_only_autodetect.py .
           # [v547] neutral ALPN in the iroh-only build
