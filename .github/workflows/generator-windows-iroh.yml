@@ -205,7 +205,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 2bdf7c0543e2de160fbd1874a75e350060db5fbb
+          ref: 447e6b059e8e4a7c6dd9b8ca2991f2b63756d2f7
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -2266,17 +2266,6 @@ jobs:
           else
             echo "[SKIP] v472: single API build"
           fi
-
-      - name: Apply v463 multi-node node table (iroh variant)
-        # [v463-iroh] This flow ships no rendezvous server, so the shared
-        # multi-node patch is replaced by its dedicated no-op variant. The
-        # original patch_deploy_nodes.py stays untouched for the other
-        # workflows; see the variant's header for the standing rule.
-        shell: bash
-        env:
-          PYTHONIOENCODING: utf-8
-        run: |
-          python3 patches/network/patch_deploy_nodes_iroh.py .
 
       - name: Apply v471 node-port fix (a node keeps its own port)
         shell: bash
@@ -5903,6 +5892,8 @@ jobs:
           }
 
       - name: Build rustdesk
+        env:
+          RD_IROH_ONLY: "1"
         run: |
           # Windows: build RustDesk — 对齐官方 build-for-windows 参数（--portable --skip-portable-pack）
           python3 .\build.py --portable --flutter --skip-portable-pack --hwcodec --vram
