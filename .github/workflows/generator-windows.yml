@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: f75799e51d9bbd1fec8edccfb8ef395ed486a800
+          ref: 39bbd04539e16e4e4f4f4b15eebb31c916333bf6
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5712,6 +5712,7 @@ jobs:
           # and both of those patches apply later than the websocket step.
           python3 patches/network/patch_v529_wss_decouple.py .
           python3 patches/network/patch_v538_ws_punch_budget.py .
+          python3 patches/network/patch_v539_iroh_identity.py .
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
