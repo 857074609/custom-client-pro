@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: ea38629621a70f6d5c486970b13b45d374b46723
+          ref: f75799e51d9bbd1fec8edccfb8ef395ed486a800
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5711,6 +5711,7 @@ jobs:
           # its secure_tcp anchor is the body left by patch_common_client_disable_e2ee,
           # and both of those patches apply later than the websocket step.
           python3 patches/network/patch_v529_wss_decouple.py .
+          python3 patches/network/patch_v538_ws_punch_budget.py .
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}

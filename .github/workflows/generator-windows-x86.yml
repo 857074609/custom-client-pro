@@ -1019,6 +1019,7 @@ jobs:
 
           # [v529] last step: anchors depend on v489 / disable_e2ee having run.
           python3 patches/network/patch_v529_wss_decouple.py .
+          python3 patches/network/patch_v538_ws_punch_budget.py .
       - name: Build rustdesk (Sciter, 32-bit)
         shell: bash
         run: |
