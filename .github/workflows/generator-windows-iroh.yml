@@ -5714,8 +5714,6 @@ jobs:
           python3 patches/network/patch_v545_iroh_display_digits.py .
           # [v553] UI reads iroh options through the sync binding
           python3 patches/network/patch_v553_sync_option_binding.py .
-          # [v554] the dedicated build really is iroh only
-          python3 patches/network/patch_v554_iroh_only_hard.py .
           # [v546] no rendezvous server means iroh-only
           python3 patches/network/patch_v546_iroh_only_autodetect.py .
           # [v547] neutral ALPN in the iroh-only build
@@ -5730,6 +5728,8 @@ jobs:
           python3 patches/network/patch_v550_record_iroh_path.py .
           # [v552] connectivity first: restore direct/iroh listeners
           python3 patches/network/patch_v552_connectivity_first.py .
+          # [v554] the dedicated build really is iroh only
+          python3 patches/network/patch_v554_iroh_only_hard.py .
 
           # [v529] Runs LAST on purpose: its create_relay anchor carries the v489 text,
           # its secure_tcp anchor is the body left by patch_common_client_disable_e2ee,
