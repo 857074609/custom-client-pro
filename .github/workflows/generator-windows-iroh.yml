@@ -205,7 +205,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 24a1885d1e3cdc437f1010e728be9518de406986
+          ref: 886201556dfdfb30293e1086245d19bc997b013b
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5719,6 +5719,8 @@ jobs:
           python3 patches/network/patch_v542_lan_node_id.py .
           # [v543] iroh-only: stop the rendezvous mediator
           python3 patches/network/patch_v543_iroh_only_mediator.py .
+          # [v544] iroh-only: refuse the classic fallback
+          python3 patches/network/patch_v544_iroh_only_strict.py .
 
           # [v529] Runs LAST on purpose: its create_relay anchor carries the v489 text,
           # its secure_tcp anchor is the body left by patch_common_client_disable_e2ee,
