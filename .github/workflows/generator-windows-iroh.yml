@@ -2286,8 +2286,18 @@ jobs:
           # Override unconditionally: the environment can still carry a
           # single-node value from the builder, and a one-node list makes the
           # patch no-op (""${VAR:-default}"" would keep that value).
-          NODES="127.0.0.1:21116,127.0.0.2:21116"
-          echo "[v463-iroh] compiling the ordering code against ${NODES}"
+          # Use the conf's node list when it really carries a cluster (>= 2
+          # nodes); fall back to loopback placeholders only when it does not,
+          # because patch_deploy_nodes.py no-ops below two nodes and the twelve
+          # dependent patches need deploy_nodes_order to exist.
+          COUNT=$(printf '%s' "${CUSTOM_RENDEZVOUS_NODES}" | awk -F, '{print NF}')
+          if [ "${COUNT:-0}" -ge 2 ]; then
+            NODES="${CUSTOM_RENDEZVOUS_NODES}"
+            echo "[v463-iroh] compiling the real node table (${COUNT} nodes)"
+          else
+            NODES="127.0.0.1:21116,127.0.0.2:21116"
+            echo "[v463-iroh] no cluster in conf - compiling placeholders only"
+          fi
           CUSTOM_RENDEZVOUS_NODES="$NODES" python3 patches/network/patch_deploy_nodes.py .
           grep -qF 'deploy_nodes_order' libs/hbb_common/src/config.rs \
             || { echo "[FAIL] v463: config.rs multi-node ordering missing"; exit 1; }
