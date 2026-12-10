@@ -205,7 +205,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: c94d63f3038576bf14b5b6b7595a3db5c1eb8324
+          ref: ec6b2d633a714d11408c401e469c45431d923538
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5747,6 +5747,8 @@ jobs:
           python3 patches/network/patch_v559_hide_dead_nodes.py .
           # [v560] the status bar follows the real endpoint
           python3 patches/network/patch_v560_real_state.py .
+          # [v561] nine-digit aliases survive a restart
+          python3 patches/network/patch_v561_alias_persist.py .
 
           # [v529] Runs LAST on purpose: its create_relay anchor carries the v489 text,
           # its secure_tcp anchor is the body left by patch_common_client_disable_e2ee,
