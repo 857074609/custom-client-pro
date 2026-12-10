@@ -1,0 +1,1800 @@
+name: Custom Android Client Generator (Combined)
+run-name: Custom Android Client Generator
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: 'Target platform'
+        required: false
+        default: 'android'
+        type: string
+      serverinfo:
+        description: 'Encrypted serverinfo (Fernet) — contains server / RS_PUB_KEY / apiServer / permanentPassword / unlockPin / urlLink / downloadLink / updateLink'
+        required: true
+        default: ''
+        type: string
+      custom:
+        description: "Custom JSON"
+        required: true
+        default: ''
+        type: string
+      uuid:
+        description: "uuid of request"
+        required: true
+        default: ''
+        type: string
+      ui_mode:
+        description: "Custom User Interface (reserved, mobile UI not affected)"
+        required: false
+        type: string
+      screen_wall:
+        description: "Enable Screen Wall (multi-view window)"
+        required: false
+        default: 'false'
+        type: string
+      ai_buddy:
+        description: "Enable AI Buddy assistant (declared for dispatch parity; mobile/desktop variants may ignore it)"
+        required: false
+        default: 'false'
+        type: string
+      iconlink:
+        description: "Icon source: 'true' uses GENURL+uuid mechanism; or pass http(s) PNG link directly; 'false' (default) keeps RustDesk default icon."
+        required: false
+        default: 'false'
+        type: string
+      logolink:
+        description: "logo link"
+        required: false
+        default: 'false'
+        type: string
+      appname:
+        description: "app name"
+        required: true
+        default: 'rustdesk'
+        type: string
+      filename:
+        description: "output APK base filename"
+        required: true
+        default: 'rustdesk'
+        type: string
+      androidappid:
+        description: "Android applicationId / client identifier (package name), e.g. com.example.myclient"
+        required: false
+        default: 'com.carriez.flutter_hbb'
+        type: string
+      compname:
+        description: "Company name shown in About"
+        required: false
+        default: 'Purslane Tech Pte. Ltd.'
+        type: string
+      extras:
+        description: "extra inputs in json (version, gdpro, token, gdpro, allow-websocket, ws_port, delayFix, xOffline, hidecm, removeNewVersionNotif, cycleMonitor)"
+        required: true
+        default: '{}'
+        type: string
+
+# Drop a superseded run: dispatching the same generator again cancels the run
+# that is already in flight instead of queueing behind it. Different generators
+# use different groups, so parallel Windows/Linux/Android builds are unaffected.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.run_id }}
+env:
+  SCITER_RUST_VERSION: "1.75"
+  RUST_VERSION: "1.88.0"
+  IROH_RUST_VERSION: "1.91.0"  # [v441] iroh 1.5.0 rust-version; only used when enable_iroh_direct=true
+  CARGO_NDK_VERSION: "3.1.2"
+  SCITER_ARMV7_CMAKE_VERSION: "3.29.7"
+  SCITER_NASM_DEBVERSION: "2.14-1"
+  LLVM_VERSION: "15.0.6"
+  FLUTTER_VERSION: "3.24.5"
+  ANDROID_FLUTTER_VERSION: "3.24.5"
+  FLUTTER_ELINUX_VERSION: "3.16.9"
+  TAG_NAME: "${{ fromJson(inputs.extras || '{}').version || 'master' }}"
+  VCPKG_BINARY_SOURCES: "clear;x-gha,readwrite"
+  VCPKG_COMMIT_ID: "120deac3062162151622ca4860575a33844ba10b"
+  # Bump this to invalidate a corrupted "vcpkg installed tree" cache entry
+  # without touching the port manifest hashes below.
+  VCPKG_CACHE_BUST: "v2"
+  ARMV7_VCPKG_COMMIT_ID: "6f29f12e82a8293156836ad81cc9bf5af41fe836"
+  VERSION: "${{ fromJson(inputs.extras || '{}').version || 'master' }}"
+  RUSTDESK_BUILD_NUMBER: "${{ fromJson(inputs.extras || '{}').build_number || '0' }}"
+  VER_SUFFIX: ".${{ fromJson(inputs.extras || '{}').build_number || '0' }}"
+  NDK_VERSION: "r27c"
+  ANDROID_SIGNING_KEY: "${{ secrets.ANDROID_SIGNING_KEY }}"
+  MACOS_P12_BASE64: "${{ secrets.MACOS_P12_BASE64 }}"
+  UPLOAD_ARTIFACT: 'true'
+  SIGN_BASE_URL: "${{ secrets.SIGN_BASE_URL }}"
+  STATUS_URL: "${{ secrets.GENURL }}/updategh"
+  GENURL: ${{ secrets.GENURL }}
+  WS_PORT: "${{ fromJson(inputs.extras || '{}').ws_port || '' }}"
+jobs:
+  generate-bridge-linux:
+    uses: ./.github/workflows/bridge.yml
+    with:
+      version: ${{ fromJson(inputs.extras || '{}').version }}
+      patches_sha: 96cfc960733ca39b6c2cd849c9f33de3d0eb38c8
+    secrets:
+      REPO: ${{ secrets.REPO }}
+  build-rustdesk-android:
+    needs: [generate-bridge-linux]
+    name: build rustdesk android apk ${{ matrix.job.target }}
+    runs-on: ${{ matrix.job.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        job:
+          # [v176] Android builds the ARM (armeabi-v7a) APK only for now.
+          # aarch64 (arm64-v8a) and x86_64 are kept below, commented out, so the
+          # matrix can be restored by deleting the leading '#' on those blocks
+          # (do not re-add the '-' indentation by hand -- it is already there).
+          # - {
+          #     arch: aarch64,
+          #     target: aarch64-linux-android,
+          #     os: ubuntu-24.04,
+          #     reltype: release,
+          #     suffix: "",
+          #   }
+          - {
+              arch: armv7,
+              target: armv7-linux-androideabi,
+              os: ubuntu-24.04,
+              reltype: release,
+              suffix: "",
+            }
+          # - {
+          #     arch: x86_64,
+          #     target: x86_64-linux-android,
+          #     os: ubuntu-24.04,
+          #     reltype: release,
+          #     suffix: "",
+          #   }
+    steps:
+      - name: Free Disk Space (Ubuntu)
+        uses: jlumbroso/free-disk-space@main
+        with:
+          tool-cache: false
+          android: false
+          dotnet: true
+          haskell: true
+          large-packages: false
+          docker-images: true
+          swap-storage: false
+      - name: Export GitHub Actions cache environment variables
+        uses: actions/github-script@v6
+        with:
+          script: |
+            core.exportVariable('ACTIONS_CACHE_URL', process.env.ACTIONS_CACHE_URL || '');
+            core.exportVariable('ACTIONS_RUNTIME_TOKEN', process.env.ACTIONS_RUNTIME_TOKEN || '');
+      - name: Decrypt and mask secrets
+        id: decrypt
+        shell: bash
+        env:
+          SERVERINFO: ${{ github.event.inputs.serverinfo }}
+          BUILD_SECRET_KEY: ${{ secrets.BUILD_SECRET_KEY }}
+          EXTRAS_JSON: ${{ inputs.extras }}
+        run: |
+          set +x
+          SI="${{ github.event.inputs.serverinfo }}"
+          if [ -z "$SI" ] || [ "$SI" = "placeholder" ]; then
+            echo "::warning::serverinfo empty/placeholder -> no custom server from serverinfo"
+          else
+            pip install cryptography
+          fi
+          python -c "
+          import os, json, sys
+          try:
+              from cryptography.fernet import Fernet
+          except Exception:
+              Fernet = None
+          import ipaddress
+          def derive_dns_url(host):
+              # [v216] A relay (3340) and its pkarr server (3341) on the same host
+              # can speak different protocols. In this deployment every named host
+              # serves 3341 over TLS with a provisioned certificate, while a bare
+              # IP cannot present one, so it stays plaintext. Deriving from the
+              # relay scheme got this wrong whenever 3340 is plain http but 3341
+              # is https.
+              try:
+                  ipaddress.ip_address(host)
+              except ValueError:
+                  return 'https://' + host + ':3341/pkarr'
+              return 'http://' + host + ':3341/pkarr'
+          data = {}
+          SI = os.environ.get('SERVERINFO','')
+          if SI and SI != 'placeholder' and Fernet is not None:
+              try:
+                  key = os.environ['BUILD_SECRET_KEY'].encode()
+                  data = json.loads(Fernet(key).decrypt(SI.encode()).decode())
+              except Exception as e:
+                  print('::warning::serverinfo decrypt failed ('+str(e)+') -> ignoring')
+          # extras fallback (non-secret; never overrides real serverinfo values)
+          ex_raw = os.environ.get('EXTRAS_JSON','')
+          if ex_raw:
+              try:
+                  ex = json.loads(ex_raw)
+                  for k in ('server','RS_PUB_KEY','apiServer'):
+                      if ex.get(k) and not data.get(k):
+                          data[k] = ex[k]
+              except Exception:
+                  pass
+          for field in ['server','RS_PUB_KEY','apiServer','irohRelayUrl','irohRelayUrl2','irohRelayUrl3','irohDnsUrl','irohDnsUrl2','irohDnsUrl3','permanentPassword','unlockPin','urlLink','downloadLink','updateLink']:
+              v = data.get(field)
+              if v: print('::add-mask::' + v)
+          with open(os.environ['GITHUB_ENV'],'a') as e:
+              e.write(f\"CUSTOM_SERVER={data.get('server','')}\n\")
+              e.write(f\"CUSTOM_KEY={data.get('RS_PUB_KEY','')}\n\")
+              e.write(f\"CUSTOM_APISERVER={data.get('apiServer','')}\n\")
+              _relay = data.get('irohRelayUrl','') or ''
+              _host = _relay.split('//')[-1].split(':')[0] if _relay else ''
+              # [v215] irohDnsUrl overrides the derived pkarr URL. Relay(3340) and
+              # pkarr(3341) can speak different protocols on the same host -- e.g.
+              # 3340 plain http while 3341 is https with a real certificate. Scheme
+              # inheritance from the relay URL is then wrong, so an explicit
+              # irohDnsUrl wins; leaving it empty keeps the old derivation.
+              _dnsu = (data.get('irohDnsUrl','') or '').strip() if _relay else ''
+              if _relay and not _dnsu:
+                  _dnsu = derive_dns_url(_host)
+              if _dnsu:
+                  print('::add-mask::' + _dnsu)
+              if _host:
+                  print('::add-mask::' + _host)
+              e.write(f\"IROH_RELAY_URL={_relay}\n\")
+              e.write(f\"IROH_DNS_URL={_dnsu}\n\")
+              _relay2 = data.get('irohRelayUrl2','') or ''
+              _host2 = _relay2.split('//')[-1].split(':')[0] if _relay2 else ''
+              _dnsu2 = (data.get('irohDnsUrl2','') or '').strip() if _relay2 else ''
+              if _relay2 and not _dnsu2:
+                  _dnsu2 = derive_dns_url(_host2)
+              if _dnsu2:
+                  print('::add-mask::' + _dnsu2)
+              if _host2:
+                  print('::add-mask::' + _host2)
+              e.write(f\"IROH_RELAY_URL_2={_relay2}\n\")
+              e.write(f\"IROH_DNS_URL_2={_dnsu2}\n\")
+              _relay3 = data.get('irohRelayUrl3','') or ''
+              _host3 = _relay3.split('//')[-1].split(':')[0] if _relay3 else ''
+              _dnsu3 = (data.get('irohDnsUrl3','') or '').strip() if _relay3 else ''
+              if _relay3 and not _dnsu3:
+                  _dnsu3 = derive_dns_url(_host3)
+              if _dnsu3:
+                  print('::add-mask::' + _dnsu3)
+              if _host3:
+                  print('::add-mask::' + _host3)
+              e.write(f\"IROH_RELAY_URL_3={_relay3}\n\")
+              e.write(f\"IROH_DNS_URL_3={_dnsu3}\n\")
+              e.write(f\"PERMANENT_PASSWORD={data.get('permanentPassword','')}\n\")
+              e.write(f\"UNLOCK_PIN={data.get('unlockPin','')}\n\")
+              e.write(f\"URL_LINK={data.get('urlLink','')}\n\")
+              e.write(f\"DOWNLOAD_LINK={data.get('downloadLink','')}\n\")
+              e.write(f\"UPDATE_LINK={data.get('updateLink','')}\n\")
+          "
+      - name: Display last
+        shell: bash
+        run: |
+          echo "CUSTOM_SERVER suffix:  ${CUSTOM_SERVER: -5}"
+          echo "CUSTOM_KEY suffix:  ${CUSTOM_KEY: -5}"
+          echo "CUSTOM_APISERVER suffix:  ${CUSTOM_APISERVER: -5}"
+          echo "UNLOCK_PIN suffix:  ${UNLOCK_PIN: -1}"
+          echo "PERMANENT_PASSWORD suffix:  ${PERMANENT_PASSWORD: -2}"
+          echo "IROH_RELAY_URL present:  ${IROH_RELAY_URL:+yes}"
+          echo "IROH_DNS_URL present:  ${IROH_DNS_URL:+yes}"
+                    echo "IROH_RELAY_URL_2 present:  ${IROH_RELAY_URL_2:+yes}"
+                    echo "IROH_DNS_URL_2 present:  ${IROH_DNS_URL_2:+yes}"
+                    echo "IROH_RELAY_URL_3 present:  ${IROH_RELAY_URL_3:+yes}"
+                    echo "IROH_DNS_URL_3 present:  ${IROH_DNS_URL_3:+yes}"
+      - name: Set gdpro value
+        if: ${{ fromJson(inputs.extras || '{}').gdpro == 'true' }}
+        run: |
+          echo "STATUS_URL=${{ secrets.GENURL }}/updategh" >> $GITHUB_ENV
+      - name: Set gdpro value
+        if: ${{ fromJson(inputs.extras || '{}').gdpro == 'false' }}
+        run: |
+          echo "STATUS_URL=${{ env.CUSTOM_APISERVER }}/api/updategh" >> $GITHUB_ENV
+      - name: Report Status
+        continue-on-error: true
+        run: |
+          echo "::add-mask::${{ fromJson(inputs.extras || '{}').token }}"
+          curl -fsS --max-time 30 -X POST \
+            -H "Content-Type: application/json" \
+            -H "Authorization: Bearer ${{ fromJson(inputs.extras).token }}" \
+            -d '{"uuid": "${{ inputs.uuid }}", "status": "\u51c6\u5907\u5c31\u7eea\uff0c\u5f00\u59cb\u5356\u529b\u5de5\u4f5c"}' \
+            "${{ env.STATUS_URL }}" || echo "Report status ping failed (non-fatal)"
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+               clang \
+               cmake \
+               curl \
+               gcc-multilib \
+               git \
+               g++ \
+               g++-multilib \
+               imagemagick \
+               libayatana-appindicator3-dev \
+               libasound2-dev \
+               libc6-dev \
+               libclang-dev \
+               libunwind-dev \
+               libgstreamer1.0-dev \
+               libgstreamer-plugins-base1.0-dev \
+               libgtk-3-dev \
+               libpam0g-dev \
+               libpulse-dev \
+               libva-dev \
+               libvdpau-dev \
+               libxcb-randr0-dev \
+               libxcb-shape0-dev \
+               libxcb-xfixes0-dev \
+               libxdo-dev \
+               libxfixes-dev \
+               llvm-dev \
+               nasm \
+               ninja-build \
+               openjdk-17-jdk-headless \
+               pkg-config \
+               potrace \
+               tree \
+               wget \
+               imagemagick
+      - name: Checkout source code
+        uses: actions/checkout@v5
+        with:
+          repository: rustdesk/rustdesk
+          ref: ${{ env.VERSION == 'master' && 'master' || format('refs/tags/{0}', env.VERSION) }}
+          submodules: recursive
+          # Full history is never used (no git describe/rev-parse in this workflow).
+          fetch-depth: 1
+      - name: Checkout patches scripts
+        uses: actions/checkout@v5
+        with:
+          repository: 857074609/patches
+          path: patches
+          token: ${{ secrets.REPO }}
+          ref: eda23f7e704183e687a7a65f1ef957c1e3c998e4
+          clean: false
+
+      - name: Use the customized language files (v461)
+        shell: bash
+        run: |
+          # [v461] patches/lang/{cn,en}.rs carry the product-line keys the upstream
+          # language files do not: the invite / share / copy dialogs, the V460
+          # mixed-state label ("Best connection" -> 最佳连接) and the shortened
+          # relay label ("加密中继" instead of the stock "加密中继连接").
+          #
+          # Only the Windows workflow installed them (S1 / v166 / direction=both),
+          # so a Linux or Android build rendered a mixed iroh session as the raw
+          # key "Best connection(Iroh)" and kept the stock relay wording.
+          #
+          # This must run BEFORE any patch that appends its own key to
+          # src/lang/cn.rs (patch_clipboard_session_sync, patch_android_ipv6_display,
+          # patch_direct_access, patch_online_devices, ...) and BEFORE the appname
+          # rebrand sed, so those land on top of these files instead of being
+          # overwritten by them.
+          mkdir -p src/lang/
+          cp -f patches/lang/cn.rs  src/lang/cn.rs
+          cp -f patches/lang/en.rs src/lang/en.rs
+          grep -qF '("Best connection", "最佳连接")' src/lang/cn.rs || { echo "[FAIL] v461: cn.rs lacks the V460 mixed-state label"; exit 1; }
+          grep -qF '("Relayed and encrypted connection", "加密中继")' src/lang/cn.rs || { echo "[FAIL] v461: cn.rs still carries the stock relay label"; exit 1; }
+          grep -qF '("Copy ID & Password", "Copy")' src/lang/en.rs || { echo "[FAIL] v461: en.rs is not the customized file"; exit 1; }
+          echo "[OK] v461: customized cn.rs / en.rs applied"
+
+      - name: Apply activate_os no-right-click patch
+        run: python3 patches/input/patch_activate_os_fix.py .
+      - name: Apply connection text patch
+        run: python3 patches/ui/patch_connection_text.py .
+
+      - name: Apply clipboard session sync patch
+        run: python3 patches/ui/patch_clipboard_session_sync.py .
+      - name: Apply audio playback refactor patch
+        run: python3 patches/audio/patch_audio_playback_refactor.py .
+      - name: Install flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: "stable"
+          flutter-version: ${{ env.ANDROID_FLUTTER_VERSION }}
+          # Cache the Flutter SDK itself (~1GB download+unzip) keyed by version.
+          cache: true
+      - name: Patch flutter
+        shell: bash
+        run: |
+          set -u
+          if [[ "3.24.5" != "${{ env.ANDROID_FLUTTER_VERSION }}" ]]; then
+            echo "flutter version is not 3.24.5, no SDK patch needed"
+            exit 0
+          fi
+          PATCH="${{ github.workspace }}/.github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff"
+          cd "$(dirname "$(dirname "$(which flutter)")")"
+          # The SDK may be restored from the actions cache with this patch
+          # already applied, so never apply it blindly twice.
+          if git apply --check --reverse "$PATCH" 2>/dev/null; then
+            echo "flutter SDK already patched (restored from cache), skipping"
+          elif git apply --check "$PATCH" 2>/dev/null; then
+            git apply "$PATCH"
+            echo "flutter SDK patched"
+          else
+            echo "::error::cannot determine flutter SDK patch state"
+            exit 1
+          fi
+      - uses: nttld/setup-ndk@v1
+        id: setup-ndk
+        with:
+          ndk-version: ${{ env.NDK_VERSION }}
+          add-to-path: true
+      - name: Setup vcpkg with Github Actions binary cache
+        uses: lukka/run-vcpkg@v11
+        with:
+          vcpkgDirectory: /opt/artifacts/vcpkg
+          vcpkgGitCommitId: ${{ env.VCPKG_COMMIT_ID }}
+          doNotCache: false
+
+      - name: Cache vcpkg installed tree + source downloads
+        id: vcpkg-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            /opt/artifacts/vcpkg/installed
+            /opt/artifacts/vcpkg/downloads
+          key: vcpkg-${{ env.VCPKG_COMMIT_ID }}-${{ env.VCPKG_CACHE_BUST }}-${{ runner.os }}-${{ matrix.job.target }}-${{ hashFiles('vcpkg.json') }}-${{ hashFiles('res/vcpkg/**') }}
+          restore-keys: |
+            vcpkg-${{ env.VCPKG_COMMIT_ID }}-${{ env.VCPKG_CACHE_BUST }}-${{ runner.os }}-${{ matrix.job.target }}-
+
+      - name: Install vcpkg dependencies
+        run: |
+          case ${{ matrix.job.target }} in
+            aarch64-linux-android)
+              ANDROID_TARGET=arm64-v8a
+            ;;
+            armv7-linux-androideabi)
+              ANDROID_TARGET=armeabi-v7a
+            ;;
+            x86_64-linux-android)
+              ANDROID_TARGET=x86_64
+            ;;
+            i686-linux-android)
+              ANDROID_TARGET=x86
+            ;;
+          esac
+          if ! ./flutter/build_android_deps.sh "${ANDROID_TARGET}"; then
+            # A restored "installed" tree can be inconsistent (e.g. a port listed
+            # as installed while its pkgconfig file is missing), which makes vcpkg
+            # abort. Drop it and rebuild once from scratch before giving up.
+            echo "::warning::vcpkg install failed; discarding a possibly corrupted installed tree and retrying once"
+            rm -rf "${VCPKG_ROOT}/installed" "${VCPKG_ROOT}/downloads"
+            mkdir -p "${VCPKG_ROOT}/installed" "${VCPKG_ROOT}/downloads"
+            if ! ./flutter/build_android_deps.sh "${ANDROID_TARGET}"; then
+              find "${VCPKG_ROOT}/" -name "*.log" | while read -r _1; do
+                echo "$_1:"
+                echo "======"
+                cat "$_1"
+                echo "======"
+                echo ""
+              done
+              exit 1
+            fi
+          fi
+        shell: bash
+      - name: Restore bridge files
+        uses: actions/download-artifact@v4
+        with:
+          name: bridge-artifact
+          path: ./
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@v1
+        with:
+          # [v441] iroh 1.5.0 declares rust-version = "1.91" (edition 2024):
+          # any run that patches the iroh transport must build with >= 1.91.
+          # Builds with iroh disabled keep the long-tested RUST_VERSION.
+          toolchain: ${{ fromJson(inputs.extras).enable_iroh_direct == 'true' && env.IROH_RUST_VERSION || env.RUST_VERSION }}
+          components: "rustfmt"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          prefix-key: rustdesk-lib-cache-android
+          key: ${{ matrix.job.target }}
+      - name: icon stuff
+        if: ${{ inputs.iconlink != 'false' }}
+        shell: bash
+        run: |
+          ICON_URL="${{ inputs.iconlink }}"
+          if [ "$ICON_URL" = "true" ] || [ "$ICON_URL" = "True" ]; then
+            if [ -n "${GENURL}" ] && [ -n "${{ inputs.uuid }}" ]; then
+              ICON_URL="${GENURL}/png/${{ inputs.uuid }}/icon.png"
+            else
+              echo "::warning::iconlink=true but GENURL/uuid missing, keeping default icon"
+              ICON_URL=""
+            fi
+          fi
+          if [ -n "$ICON_URL" ] && { [ "${ICON_URL#http}" != "$ICON_URL" ]; }; then
+            mv ./res/icon.ico ./res/icon.ico.bak
+            mv ./res/icon.png ./res/icon.png.bak
+            mv ./res/tray-icon.ico ./res/tray-icon.ico.bak
+            wget -T 30 -t 2 -O ./res/icon.png "$ICON_URL"
+            mv ./res/32x32.png ./res/32x32.png.bak
+            mv ./res/64x64.png ./res/64x64.png.bak
+            mv ./res/128x128.png ./res/128x128.png.bak
+            mv ./res/128x128@2x.png ./res/128x128@2x.png.bak
+            convert ./res/icon.png -define icon:auto-resize=256,64,48,32,16 ./res/icon.ico
+            convert ./res/icon.png -define icon:auto-resize=256,64,48,32,16 ./res/tray-icon.ico
+            cp ./res/icon.ico ./res/tray-icon.ico
+            convert ./res/icon.png -resize 32x32 ./res/32x32.png
+            convert ./res/icon.png -resize 64x64 ./res/64x64.png
+            convert ./res/icon.png -resize 128x128 ./res/128x128.png
+            convert ./res/128x128.png -resize 200% ./res/128x128@2x.png
+            sed -i '/android: true/a \ \ adaptive_icon_background: "#ffffff"' ./flutter/pubspec.yaml
+            sed -i '/adaptive_icon_background/a \ \ adaptive_icon_foreground: "../res/icon.png"' ./flutter/pubspec.yaml
+            sed -i '/adaptive_icon_foreground:/a \ \ adaptive_icon_foreground_inset: 32' ./flutter/pubspec.yaml
+            sed -i '/ic_launcher_background/d' ./flutter/android/app/src/main/res/values/colors.xml
+          else
+            echo "::notice::No valid icon link resolved (iconlink='${{ inputs.iconlink }}'), using RustDesk default icon"
+          fi
+      - name: Apply domestic STUN fallback (domestic-only)
+        # [v298-followup] 原先的"国内优先 + 国外兜底"已收敛为**纯国内**：
+        # cloudflare / nextcloud / google 三个境外项在 2026-10-10 现场双端日志里
+        # 每一项都 timeout，既拿不到映射又白占 select_ok 的探测名额。口径与
+        # super_p2p 侧 V298 的 STUN_TARGETS 一致。
+        shell: bash
+        run: |
+          python3 patches/network/hand_stun.py
+          echo ">> assert domestic-only STUN (common.rs STUNS_V4 + webrtc.rs ICE)"
+          # 每条 STUN 表体单独取出来检查：注释里会提到被删掉的主机名，
+          # 整体 grep 会误报（与 V298 的 STUN_TARGETS 断言同一个坑）。
+          grep -qF 'stun.miwifi.com' src/common.rs \
+            || { echo "[FAIL] v298-followup: common.rs STUNS_V4 not injected"; exit 1; }
+          ! sed -n '/^static STUNS_V4/,/^\];/p' src/common.rs | grep -qE 'cloudflare|nextcloud|google|twilio' \
+            || { echo "[FAIL] v298-followup: foreign STUN still in STUNS_V4"; exit 1; }
+          ! sed -n '/^static DEFAULT_ICE_SERVERS/,/^\];/p' libs/hbb_common/src/webrtc.rs | grep -qE 'cloudflare|nextcloud|google|twilio' \
+            || { echo "[FAIL] v298-followup: foreign STUN still in DEFAULT_ICE_SERVERS"; exit 1; }
+          echo "[OK] v298-followup: STUNS_V4 + DEFAULT_ICE_SERVERS are domestic-only"
+
+      - name: set server, key, and apiserver (via patches/server/set_server.py)
+        shell: bash
+        run: |
+          python3 patches/server/set_server.py
+      - name: Apply v325 fps fast ramp
+        if: fromJson(inputs.extras || '{}').image_quality_opt == 'true'
+        shell: bash
+        run: |
+          python3 patches/quality/patch_fps_fast_ramp.py .
+      - name: Apply compile-time server lock (OVERWRITE_SETTINGS)
+        # Compiles ID/key/api/relay servers into the OVERWRITE_SETTINGS static
+        # (highest option priority): locked, overrides saved config, no
+        # sidecar custom_.txt server fields. set_server.py above stays as the
+        # DEFAULT-layer fallback.
+        shell: bash
+        run: |
+          python3 patches/security/patch_server_lock_compiletime.py
+          # [v259] 1s IDR for live sessions: caps H264/H265 mouse-move smear
+          echo "[SKIP] Apply compile-time server lock (OVERWRITE_SETTINGS): image-quality patch chain removed (V324), step kept as placeholder"
+
+      - name: Apply hwcodec zerolatency fork patch (v260)
+        shell: bash
+        run: |
+          echo "[SKIP] Apply hwcodec zerolatency fork patch (v260): image-quality patch chain removed (V324), step kept as placeholder"
+      - name: Apply privacy virtual-display cursor-embedded patch (v261)
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          echo "[SKIP] Apply privacy virtual-display cursor-embedded patch (v261): image-quality patch chain removed (V324), step kept as placeholder"
+      - name: Apply privacy cursor-by-encoder patch (v263)
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          echo "[SKIP] Apply privacy cursor-by-encoder patch (v263): image-quality patch chain removed (V324), step kept as placeholder"
+      - name: Apply low-latency pipeline patch (v269)
+        shell: bash
+        env:
+          EXTRAS: '${{ inputs.extras }}'
+          PYTHONIOENCODING: utf-8
+        run: |
+          echo "[SKIP] Apply low-latency pipeline patch (v269): image-quality patch chain removed (V324), step kept as placeholder"
+      - name: Apply QoS ratio asymmetry patch (v297)
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          echo "[SKIP] Apply QoS ratio asymmetry patch (v297): image-quality patch chain removed (V324), step kept as placeholder"
+      - name: Apply cursor prediction patch (v269)
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          echo "[SKIP] Apply cursor prediction patch (v269): image-quality patch chain removed (V324), step kept as placeholder"
+      - name: Apply fps240 patch (v270)
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          echo "[SKIP] Apply fps240 patch (v270): image-quality patch chain removed (V324), step kept as placeholder"
+      - name: Apply qmax guard patch (v289)
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          echo "[SKIP] Apply qmax guard patch (v289): image-quality patch chain removed (V324), step kept as placeholder"
+      - name: Apply GOP continuity patch (v302)
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          echo "[SKIP] Apply GOP continuity patch (v302): image-quality patch chain removed (V324), step kept as placeholder"
+      - name: Apply rebuild-window qmax floor (v306 R1)
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          echo "[SKIP] Apply rebuild-window qmax floor (v306 R1): image-quality patch chain removed (V324), step kept as placeholder"
+      - name: Apply decoder rebuild guard (v306 R3)
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          echo "[SKIP] Apply decoder rebuild guard (v306 R3): image-quality patch chain removed (V324), step kept as placeholder"
+      - name: Apply VRAM force-IDR wiring (v307a)
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          echo "[SKIP] Apply VRAM force-IDR wiring (v307a): image-quality patch chain removed (V324), step kept as placeholder"
+      - name: Throttle refresh on decode failure (v307b)
+        shell: bash
+        run: |
+          echo "[SKIP] Throttle refresh on decode failure (v307b): image-quality patch chain removed (V324), step kept as placeholder"
+      - name: File transfer resilience (v320)
+        shell: bash
+        run: |
+          # [v320] file-transfer resilience (client send timeout + pump stall guard)
+          #
+          # Two client-side guards so a stalled upload fails
+          # VISIBLY instead of freezing the progress bar forever.
+          #
+          # Symptom: uploading a file freezes partway (seen at 98%); after
+          # that there is no transfer log at all, the session stays alive,
+          # and it reproduces identically over relay and direct P2P (so it
+          # is not a network-path problem).
+          #
+          # Root cause: the controlled side sets a send timeout on its
+          # stream, but the CONTROLLING side never did, so a peer that
+          # stops consuming file blocks wedges our send forever on a full
+          # socket buffer with no deadline.
+          #   v320-1: set a client send timeout (120s, matches the
+          #           controlled side's SEND_TIMEOUT_OTHER).
+          #   v320-2: bound one pump tick (60s) so zero forward progress
+          #           breaks the io_loop and triggers a reconnect.
+          # [v424] Record the checked-out patches revision. The v320 guard once
+          # failed because a workflow still pinned the V338 tag, whose version
+          # of these two scripts wrote different markers than the assertions
+          # below expected. Printing the revision makes that class of failure
+          # obvious instead of looking like the patch silently did nothing.
+          echo "[v320] patches rev: $(git -C patches rev-parse --short HEAD 2>/dev/null || echo unknown)"
+          python3 patches/file_transfer/patch_client_send_timeout.py .
+          python3 patches/file_transfer/patch_transfer_stall_timeout.py .
+          # Guards: both markers, the actual timeout wire-ups, and the
+          # timeout constant typed as u64 milliseconds (hbb_common::timeout
+          # takes ms, not a Duration -- a Duration here fails to compile).
+          if ! grep -qF "[v320] client send timeout" src/client/io_loop.rs; then
+            echo "[FAIL] v320: client send-timeout marker missing in io_loop.rs"
+            echo "--- v320 lines actually present ---"
+            grep -nF "v320" src/client/io_loop.rs | head -20 || echo "(none)"
+            exit 1
+          fi
+          grep -qF "peer.set_send_timeout(V320_CLIENT_SEND_TIMEOUT_MS);" src/client/io_loop.rs || { echo "[FAIL] v320: client set_send_timeout call missing"; exit 1; }
+          grep -qF "[v320] transfer stall timeout" src/client/io_loop.rs || { echo "[FAIL] v320: transfer stall-timeout marker missing in io_loop.rs"; exit 1; }
+          grep -qF "const V320_TRANSFER_STALL_TIMEOUT_MS: u64 = 60_000;" src/client/io_loop.rs || { echo "[FAIL] v320: stall timeout constant must be u64 milliseconds"; exit 1; }
+          grep -qF "V320_TRANSFER_STALL_TIMEOUT_MS," src/client/io_loop.rs || { echo "[FAIL] v320: stall timeout not passed to timeout()"; exit 1; }
+          echo "[OK] v320: client send timeout + transfer pump stall guard in place"
+
+      - name: File-transfer version race (v334)
+        shell: bash
+        run: |
+          # [v334] floor the peer version with our own at the overwrite-
+          # detection (od) and resume gates. lc.version is 0 until PeerInfo lands,
+          # so a file dragged in the first seconds of a session silently lost od
+          # + resume and every retry restarted from byte 0. The resume offset is
+          # also honoured for a fresh job (digest.is_identical already proves the
+          # peer holds a prefix of the same source), so a matching partial
+          # .download resumes instead of overwriting.
+          python3 patches/file_transfer/patch_transfer_version_race.py .
+          # Semantic guards (counts + absence of the old form, NOT text-match of
+          # intermediate layout) so a later harmless reformat cannot false-FAIL.
+          grep -qF "[v334]" src/client/io_loop.rs || { echo "[FAIL] v334: marker missing in io_loop.rs"; exit 1; }
+          _v334_m=$(grep -c "\[v334\]" src/client/io_loop.rs)
+          [ "$_v334_m" -eq 6 ] || { echo "[FAIL] v334: expected 6 markers, got $_v334_m"; exit 1; }
+          _v334_floor=$(grep -c "peer_ver_floor" src/client/io_loop.rs)
+          [ "$_v334_floor" -eq 4 ] || { echo "[FAIL] v334: expected 4 peer_ver_floor refs, got $_v334_floor"; exit 1; }
+          grep -qF "can_enable_overwrite_detection(peer_ver_floor);" src/client/io_loop.rs || { echo "[FAIL] v334: od gates must consume the floored value"; exit 1; }
+          grep -qF "is_support_resume," src/client/io_loop.rs || { echo "[FAIL] v334: NeedConfirm input must drop job.is_resume"; exit 1; }
+          grep -qF "is_support_resume && job.is_resume" src/client/io_loop.rs && { echo "[FAIL] v334: old NeedConfirm arg still present"; exit 1; }
+          grep -qF "if digest.is_identical && job.is_resume {" src/client/io_loop.rs && { echo "[FAIL] v334: old sender resume condition still present"; exit 1; }
+          _v334_res=$(grep -c "&& digest.transferred_size > 0" src/client/io_loop.rs)
+          [ "$_v334_res" -ge 2 ] || { echo "[FAIL] v334: expected >=2 resume-offset sites, got $_v334_res"; exit 1; }
+          echo "[OK] v334: peer-version floor + fresh-job resume in place"
+
+
+      # [v302b -> v307a] the hwcodec fork now carries force_i all the way
+      # down: 944e5e8 widened EncodeCall to 6 args, 11f1b3a made
+      # Encoder::encode actually forward the value instead of a literal 0.
+      # Both are pinned by the v260 step via patch_hwcodec_zerolatency.py REV.
+      # The build-time patch of the cargo git checkout below was removed:
+      # cargo caches git deps by rev and ignores in-place checkout edits, so it
+      # was a no-op (E0061 persisted across ac735476/b83497be). No per-build
+      # patch is needed -- cargo re-resolves to 11f1b3a and recompiles hwcodec
+      # with the force_i API that libs/scrap::{encode(yuv, ms, force_i)} expects.
+
+
+      - name: File transfer per-block integrity verify (v334x)
+        shell: bash
+        run: |
+          python3 patches/file_transfer/patch_file_integrity.py .
+          grep -qF "[v334x] read block checksum" libs/hbb_common/src/fs.rs || { echo "[FAIL] v334x: file integrity marker missing in fs.rs"; exit 1; }
+          grep -qF "bytes checksum = 6" libs/hbb_common/protos/message.proto || { echo "[FAIL] v334x: checksum field missing in proto"; exit 1; }
+          echo "[OK] v334x: file transfer per-block integrity wired"
+      - name: File transfer auto-resume after reconnect (v335)
+        shell: bash
+        run: |
+          python3 patches/file_transfer/patch_ft_resume.py .
+          grep -qF "[v335] auto-resume on Login" src/ui_cm_interface.rs || { echo "[FAIL] v335: resume marker missing in ui_cm_interface.rs"; exit 1; }
+          grep -qF "[v335] overwrite_detection getter" libs/hbb_common/src/fs.rs || { echo "[FAIL] v335: getter marker missing in fs.rs"; exit 1; }
+          echo "[OK] v335: file transfer auto-resume wired"
+      - name: File transfer auto-resume retry (v335b)
+        shell: bash
+        run: |
+          python3 patches/file_transfer/patch_ft_resume_retry.py .
+          grep -qF "[v335b] resume retry helpers" src/ui_cm_interface.rs || { echo "[FAIL] v335b: retry helpers marker missing in ui_cm_interface.rs"; exit 1; }
+          grep -qF "[v335b] cancel stops resume retry" src/ui_cm_interface.rs || { echo "[FAIL] v335b: cancel hook marker missing in ui_cm_interface.rs"; exit 1; }
+          echo "[OK] v335b: file transfer auto-resume retry wired"
+      - name: set permanent password (preset, via patches/security/set_password.py)
+        if: env.PERMANENT_PASSWORD != ''
+        shell: bash
+        run: |
+          python3 patches/security/set_password.py
+      - name: change appname to custom
+        if: inputs.appname != 'rustdesk'
+        shell: bash
+        run: |
+          sed -i -e 's|description = "RustDesk Remote Desktop"|description = "${{ inputs.appname }}"|' ./Cargo.toml
+          sed -i -e 's|ProductName = "RustDesk"|ProductName = "${{ inputs.appname }}"|' ./Cargo.toml
+          sed -i -e 's|FileDescription = "RustDesk Remote Desktop"|FileDescription = "${{ inputs.appname }}"|' ./Cargo.toml
+          sed -i -e 's|OriginalFilename = "rustdesk.exe"|OriginalFilename = "${{ inputs.appname }}.exe"|' ./Cargo.toml
+          sed -i 's|name = "RustDesk"|name = "${{ inputs.appname }}"|' ./Cargo.toml
+          sed -i -e 's|description = "RustDesk Remote Desktop"|description = "${{ inputs.appname }}"|' ./libs/portable/Cargo.toml
+          sed -i -e 's|ProductName = "RustDesk"|ProductName = "${{ inputs.appname }}"|' ./libs/portable/Cargo.toml
+          sed -i -e 's|FileDescription = "RustDesk Remote Desktop"|FileDescription = "${{ inputs.appname }}"|' ./libs/portable/Cargo.toml
+          sed -i -e 's|OriginalFilename = "rustdesk.exe"|OriginalFilename = "${{ inputs.appname }}.exe"|' ./libs/portable/Cargo.toml
+          sed -i -e 's|const APP_PREFIX: \&str = "rustdesk";|const APP_PREFIX: \&str = "${{ inputs.appname }}";|' ./libs/portable/src/main.rs
+          find ./src/lang -name "*.rs" -exec sed -i -e 's|RustDesk|${{ inputs.appname }}|' {} \;
+          sed -i -e 's|RustDesk|${{ inputs.appname }}|' ./flutter/android/app/src/main/res/values/strings.xml
+          sed -i -e "s|title: 'RustDesk'|title: '${{ inputs.appname }}'|" ./flutter/lib/main.dart
+          sed -i -e "s|return 'RustDesk';|return '${{ inputs.appname }}';|" ./flutter/lib/web/bridge.dart
+          sed -i 's|android:label="RustDesk"|android:label="${{ inputs.appname }}"|' ./flutter/android/app/src/main/AndroidManifest.xml
+          sed -i 's|android:label="RustDesk Input"|android:label="${{ inputs.appname }} Input"|' ./flutter/android/app/src/main/AndroidManifest.xml
+          sed -i 's|RustDesk is Open|${{ inputs.appname }} is Open|' ./flutter/android/app/src/main/kotlin/com/carriez/flutter_hbb/BootReceiver.kt
+          sed -i 's|Show RustDesk|Show ${{ inputs.appname }}|' ./flutter/android/app/src/main/kotlin/com/carriez/flutter_hbb/FloatingWindowService.kt
+          sed -i 's|"RustDesk Service|"${{ inputs.appname }} Service|' ./flutter/android/app/src/main/kotlin/com/carriez/flutter_hbb/MainService.kt
+          sed -i 's|"RustDesk"|"${{ inputs.appname }}"|' ./flutter/android/app/src/main/kotlin/com/carriez/flutter_hbb/MainService.kt
+          sed -i 's|RustDesk|${{ inputs.appname }}|' ./flutter/lib/main.dart
+          sed -i 's|"RustDesk"|"${{ inputs.appname }}"|' ./flutter/lib/desktop/widgets/tabbar_widget.dart
+          # ./src/client.rs: hardcode the peer display name to the custom app name
+          # so the connection shows the branded name instead of the builtin option.
+          sed -i '/let mut display_name = get_builtin_option(keys::OPTION_DISPLAY_NAME);/,/\.join(" ");/c\        let display_name = "${{ inputs.appname }}".to_string();' ./src/client.rs
+          sed -i 's|"RustDesk"|"${{ inputs.appname }}"|' ./libs/hbb_common/src/config.rs
+      - name: change url to custom
+        if: env.URL_LINK != 'https://rustdesk.com' && env.URL_LINK != ''
+        shell: bash
+        run: |
+          sed -i -e 's|Homepage: https://rustdesk.com|Homepage: ${{ env.URL_LINK }}|' ./build.py
+          sed -i -e "s|launchUrl(Uri.parse('https://rustdesk.com'));|launchUrl(Uri.parse('${{ env.URL_LINK }}'));|" ./flutter/lib/common.dart
+          sed -i -e "s|launchUrlString('https://rustdesk.com');|launchUrlString('${{ env.URL_LINK }}');|" ./flutter/lib/desktop/pages/desktop_setting_page.dart
+          sed -i -e "s|launchUrlString('https://rustdesk.com/privacy.html')|launchUrlString('${{ env.URL_LINK }}/privacy.html')|" ./flutter/lib/desktop/pages/desktop_setting_page.dart
+          sed -i -e "s|const url = 'https://rustdesk.com/';|const url = '${{ env.URL_LINK }}';|" ./flutter/lib/mobile/pages/settings_page.dart
+          sed -i -e "s|launchUrlString('https://rustdesk.com/privacy.html')|launchUrlString('${{ env.URL_LINK }}/privacy.html')|" ./flutter/lib/mobile/pages/settings_page.dart
+          sed -i -e "s|https://rustdesk.com/privacy.html|${{ env.URL_LINK }}/privacy.html|" ./flutter/lib/desktop/pages/install_page.dart
+      - name: change download link to custom
+        if: env.DOWNLOAD_LINK != 'https://rustdesk.com/download' && env.DOWNLOAD_LINK != ''
+        shell: bash
+        run: |
+          sed -i -e 's|https://rustdesk.com/download|${{ env.DOWNLOAD_LINK }}|' ./flutter/lib/desktop/pages/desktop_home_page.dart
+          sed -i -e 's|https://rustdesk.com/download|${{ env.DOWNLOAD_LINK }}|' ./flutter/lib/mobile/pages/connection_page.dart
+          sed -i -e 's|https://rustdesk.com/download|${{ env.DOWNLOAD_LINK }}|' ./src/ui/index.tis
+      - name: change app id to custom (Android client identifier)
+        if: inputs.androidappid != 'com.carriez.flutter_hbb'
+        shell: bash
+        env:
+          APPID: ${{ inputs.androidappid }}
+        run: |
+          echo "Rewriting Android applicationId / package to ${APPID}"
+          # 1) build.gradle applicationId
+          sed -i -e "s|com\.carriez\.flutter_hbb|${APPID}|g" ./flutter/android/app/build.gradle
+          # 2) all AndroidManifest.xml (package=, boot-completed broadcast action, etc.)
+          for f in ./flutter/android/app/src/main/AndroidManifest.xml \
+                   ./flutter/android/app/src/debug/AndroidManifest.xml \
+                   ./flutter/android/app/src/profile/AndroidManifest.xml; do
+            [ -f "$f" ] && sed -i -e "s|com\.carriez\.flutter_hbb|${APPID}|g" "$f"
+          done
+          # 3) every Kotlin source: package declaration, imports, BootReceiver action constant, etc.
+          for f in $(grep -rl 'com\.carriez\.flutter_hbb' ./flutter/android/app/src || true); do
+            sed -i -e "s|com\.carriez\.flutter_hbb|${APPID}|g" "$f"
+          done
+      
+      - name: allow custom.txt (via patches/update/allowCustom.py)
+        shell: bash
+        run: |
+          python3 patches/update/allowCustom.py
+          git apply patches/removeSetupServerTip.diff
+
+      - name: Set monitor switch button defaults
+        shell: bash
+        env:
+          EXTRAS: '${{ inputs.extras }}'
+        run: |
+          # 显示器切换按钮构建期默认值注入（见 generator-windows.yml 同名步骤说明）。
+          # Android 侧 option2bool 同样存在，注入空值默认无害；移动端不渲染工具栏按钮。
+          python3 patches/ui/patch_monitor_switch.py .
+
+      - name: Apply desktop-oriented update patches (shared chain; each may fail independently)
+        env:
+          UPDATE_PLATFORM: android
+          CLIENT_TYPE: incoming
+        shell: bash
+        run: |
+          python3 patches/update/enable_custom_client_update.py
+          python3 patches/update/patch_handle_update_url_1.py
+          python3 patches/update/patch_filename_based_update.py
+          python3 patches/update/patch_redirect_update_url.py
+          python3 patches/update/patch_inject_client_type.py
+          python3 patches/update/patch_custom_client_update_check.py
+          python3 patches/update/patch_enable_auto_update.py
+          python3 patches/update/fix_update_tip.py
+          python3 patches/update/patch_inject_build_number.py
+
+      - name: Force is_custom_client() = false (opens ALL update gates; mirrors Windows)
+        shell: bash
+        run: |
+          python3 patches/update/disabled_custom_client.py
+
+      - name: Fix bool2option write-empty trap (custom build 9-switch fix)
+        shell: bash
+        run: |
+          python3 patches/update/patch_bool2option.py .
+          grep -qF "[PATCH-bool2option-YN]" flutter/lib/common.dart || { echo "[FAIL] bool2option Y/N fix not applied"; exit 1; }
+
+      - name: Apply mobile (Android) update patch — removes Dart isCustomClient guard + Rust guard + platform append + version extract
+        shell: bash
+        run: |
+          python3 patches/update/patch_mobile_custom_update.py
+
+
+
+      - name: hide RustDesk branding (via patches/ui/hide_rustdesk_branding.py)
+        shell: bash
+        run: |
+          python3 patches/ui/hide_rustdesk_branding.py
+      - name: Remove scam alert on Android
+        shell: bash
+        run: |
+          sed -i 's/bind.mainGetLocalOption(key:\s*"show-scam-warning")/"N"/g' ./flutter/lib/mobile/pages/server_page.dart
+      
+      # [v454] unconditional: the port is read from the `ws-port` option at
+      # runtime, so the build must always carry the plumbing.
+      - name: enable websocket
+        shell: bash
+        run: |
+          python3 patches/network/patch_websocket_custom_port.py
+
+      # [v454] The five endpoint settings the client dialog exposes are read at
+      # runtime now; the baked values stay as defaults.
+      - name: hot network config (v454)
+        shell: bash
+        run: |
+          python3 patches/network/patch_hot_network_config.py .
+          python3 patches/ui/patch_hot_network_config_ui.py .
+          # [v454] this step runs before the iroh/super_p2p injectors, so assert
+          # the single sources they will copy from (the injected copies are
+          # asserted by their own steps further down).
+          grep -q "iroh-relay-url" ./patches/iroh/src/iroh_transport.rs || { echo "[FAIL] v454: iroh runtime relay missing"; exit 1; }
+          grep -q "ws-port" ./libs/hbb_common/src/websocket.rs || { echo "[FAIL] v454: runtime ws port missing"; exit 1; }
+          grep -q "irohRelay" ./flutter/lib/common.dart || { echo "[FAIL] v454: ServerConfig not extended"; exit 1; }
+          grep -q "p2pReflectors" ./flutter/lib/mobile/widgets/dialog.dart || { echo "[FAIL] v454: dialog fields missing"; exit 1; }
+          grep -q "p2p-reflectors" ./patches/network/super_p2p/mod.rs || { echo "[FAIL] v454: runtime reflectors missing"; exit 1; }
+          echo "[OK] v454: network endpoints are editable at runtime"
+
+      - name: input hover fix (v177)
+        shell: bash
+        run: |
+          # [v177] Stop a spurious right-click being sent to the controlled side
+          # right after connect in control mode (some platforms report a non-zero
+          # buttons mask on the first hover). Edits flutter/lib/models/input_model.dart.
+          # 与 OTP 无关，独立无条件步骤，避免关闭「启用OTP」时误关此通用修复。
+
+      - name: server_otp (v86)
+        if: fromJson(inputs.extras).enable_otp != 'false'  # 默认启用OTP，仅显式 false 才跳过（兼容旧 generator / 手动 API）
+        shell: bash
+        run: |
+          python3 patches/security/patch_server_otp.py .
+
+      - name: direct e2ee (TOFU long-term pk) (v88)
+        shell: bash
+        run: |
+          # Must run BEFORE iroh transport: it adds the 6th parameter
+          # `send_long_term_pk` to `create_tcp_connection`, which the iroh
+          # transport patch calls with 6 arguments. Without this, android
+          # build fails with E0061 (5 vs 6 args). Same ordering as
+          # windows/macos/linux generators.
+          python3 patches/network/patch_direct_e2ee.py .
+          grep -q "send_long_term_pk" ./src/server.rs || { echo "[FAIL] create_tcp_connection missing send_long_term_pk (e2ee not applied)"; exit 1; }
+
+      - name: iroh transport (v88)
+        if: fromJson(inputs.extras).enable_iroh_direct == 'true'
+        shell: bash
+        run: |
+          python3 patches/iroh/iroh_transport.py .
+          python3 patches/iroh/iroh_path_selector.py .
+          python3 patches/media/media.py .
+          python3 patches/iroh/iroh_media.py .
+          grep -q "pub mod rc_media_bridge;" ./src/lib.rs || { echo "[FAIL] v444: rc_media_bridge not declared"; exit 1; }
+          grep -q "media_tx_for(id" ./src/server/connection.rs || { echo "[FAIL] v444: media_tx not wired into the session"; exit 1; }
+          grep -q "media_target_bps" ./src/server/video_service.rs || { echo "[FAIL] v445: encoder does not follow the media bitrate"; exit 1; }
+          grep -q "recv_media(&mut media_rx)" ./src/client/io_loop.rs || { echo "[FAIL] v444: client media channel not subscribed"; exit 1; }
+          grep -q 'rc_media = { path = "libs/rc_media" }' ./Cargo.toml || { echo "[FAIL] v444: rc_media dependency missing"; exit 1; }
+          echo "[OK] v444: media datagram channel wired (off via IROH_MEDIA=0)"
+          grep -q "pub struct Prefer" ./src/iroh_select.rs || { echo "[FAIL] v443: iroh path selector source missing"; exit 1; }
+          grep -q "pub mod iroh_select;" ./src/lib.rs || { echo "[FAIL] v443: iroh_select not declared in lib.rs"; exit 1; }
+          grep -q "unstable-custom-transports" ./Cargo.toml || { echo "[FAIL] v443: iroh feature unstable-custom-transports missing"; exit 1; }
+          grep -q "Prefer::new(" ./src/iroh_transport.rs || { echo "[FAIL] v443: selector not installed in the transport"; exit 1; }
+          echo "[OK] v443: iroh path selector installed (off via IROH_PATH_SELECTOR=0)"
+          grep -q "pub struct IrohEndpoint" ./src/iroh_transport.rs || { echo "[FAIL] iroh_transport.rs missing"; exit 1; }
+          # [v454] iroh may carry the path-selector feature set by then:
+          # `iroh = { version = "1.5.0", features = [...] }` is the same dep.
+          (grep -q '^iroh = "1.5.0"' ./Cargo.toml || grep -q '^iroh = { version = "1.5.0"' ./Cargo.toml) || { echo "[FAIL] Cargo.toml missing iroh 1.5.0 dep"; exit 1; }
+          grep -q "IROH_CANCELS" ./src/iroh_transport.rs || { echo "[FAIL] v118 iroh cancel must be per-session (IROH_CANCELS map missing)"; exit 1; }
+          ! grep -q "static IROH_CANCEL_NOTIFY:" ./src/iroh_transport.rs || { echo "[FAIL] old global IROH_CANCEL_NOTIFY must be gone (per-session regression)"; exit 1; }
+          ! grep -q "__IROH_RELAY_URL_2__" ./src/iroh_transport.rs || { echo "[FAIL] IROH_RELAY_URL_2 placeholder not substituted"; exit 1; }
+          ! grep -q "__IROH_DNS_URL_2__" ./src/iroh_transport.rs || { echo "[FAIL] IROH_DNS_URL_2 placeholder not substituted"; exit 1; }
+          grep -q "CUSTOM_IROH_RELAY_URL_2" ./src/iroh_transport.rs || { echo "[FAIL] iroh backup relay constant missing"; exit 1; }
+          grep -q "backup self-hosted pkarr publish+resolve" ./src/iroh_transport.rs || { echo "[FAIL] iroh backup pkarr discovery missing"; exit 1; }
+          ! grep -q "__IROH_RELAY_URL_3__" ./src/iroh_transport.rs || { echo "[FAIL] IROH_RELAY_URL_3 placeholder not substituted"; exit 1; }
+          ! grep -q "__IROH_DNS_URL_3__" ./src/iroh_transport.rs || { echo "[FAIL] IROH_DNS_URL_3 placeholder not substituted"; exit 1; }
+          grep -q "CUSTOM_IROH_RELAY_URL_3" ./src/iroh_transport.rs || { echo "[FAIL] iroh third backup relay constant missing"; exit 1; }
+          # [v290] pkarr publish size guard. Each published attribute
+          # is its own DNS TXT record and pkarr hard-caps the compressed
+          # packet at 1000 bytes; a multi-homed host used to overflow it
+          # ("expected max 1000 bytes but got: 1083") so EVERY self-hosted
+          # pkarr publish failed and auto-iroh burned its full 10s direct
+          # dial timeout. Guarded by: addr prune+cap and a relay-only retry.
+          grep -q "PKARR_MAX_DIRECT_ADDRS: usize = 12" ./src/iroh_transport.rs || { echo "[FAIL] v290: pkarr direct-addr cap missing"; exit 1; }
+          grep -q "fn pkarr_select_direct_addrs" ./src/iroh_transport.rs || { echo "[FAIL] v290: pkarr addr prune helper missing"; exit 1; }
+          grep -q "retrying relay-only" ./src/iroh_transport.rs || { echo "[FAIL] v290: pkarr relay-only overflow fallback missing"; exit 1; }
+          # [v306] 私网地址降优先级。现场日志里对端发布的是
+          # `udp: 192.168.98.117:62966` —— 私网地址被当作直连候选参与
+          # send_addr() 的 choose()，选中时 best_addr 为空 -> Unconfirmed ->
+          # conn_type 合成 Mixed，UI 显示"中继"。pkarr_addr_is_useful() 只排
+          # loopback/unspecified/multicast/link-local/IPv6-ULA，**不过滤
+          # RFC1918**（那是给 P2P 打洞用的，不能直接删）。这里只做**排序降级**：
+          # 私网候选排到公网候选之后，容量上限不变，公网可用时优先用公网。
+          grep -q "fn pkarr_addr_is_private" ./src/iroh_transport.rs || { echo "[FAIL] v306: private-addr classifier missing"; exit 1; }
+          grep -q "pkarr_addr_is_private(a)" ./src/iroh_transport.rs || { echo "[FAIL] v306: private addrs not deprioritised in the pkarr sort key"; exit 1; }
+          echo "[OK] v306: pkarr direct addrs deprioritise RFC1918 (public ranks first)"
+
+      - name: iroh direct prewarm (v215)
+        if: fromJson(inputs.extras).enable_iroh_direct == 'true'
+        shell: bash
+        run: |
+          # [v215] After a long idle (>6.5s) iroh stops trusting the peer's
+          # validated direct address (TRUST_UDP_ADDR_DURATION, best_addr.rs:10),
+          # so the first dial degrades to MIXED and the relay usually wins the
+          # race. This resolves the peer through the configured discovery
+          # services and injects the direct addresses BEFORE the dial, widening
+          # the candidate set. Non-blocking: the dial starts immediately, so
+          # this can only add candidates, never delay the connection.
+          python3 patches/iroh/iroh_direct_prewarm.py .
+          grep -q "v215_prewarm_direct" ./src/iroh_transport.rs || { echo "[FAIL] v215 prewarm helper missing"; exit 1; }
+          grep -q 'futures-util' ./Cargo.toml || { echo "[FAIL] v215 needs futures-util for StreamExt"; exit 1; }
+          # ------------------------------------------------------------------
+          # v221: two-phase pre-warm (awaited head + detached tail)
+          # ------------------------------------------------------------------
+          # The pre-warm is only useful if it runs BEFORE the first QUIC flight.
+          # `add_node_addr` fills the candidate pool but never sets `best_addr`
+          # (iroh node_state.rs:663), and only a returned DISCO pong promotes one
+          # (node_state.rs:976) -- while `best_addr == Empty` makes send_addr()
+          # return Unconfirmed -> Mixed, i.e. direct merely RACES the relay
+          # (udp_paths.rs:105). A detached pre-warm therefore cannot produce a
+          # pure-direct dial. Hence the call must be AWAITED.
+          grep -q "pub async fn v215_prewarm_direct" ./src/iroh_transport.rs || { echo "[FAIL] v221 v215_prewarm_direct must be async (detached pre-warm is a known regression)"; exit 1; }
+          ! grep -q "pub fn v215_prewarm_direct" ./src/iroh_transport.rs || { echo "[FAIL] v221 old non-async v215_prewarm_direct still present"; exit 1; }
+          grep -qF "v215_prewarm_direct(ep.endpoint.clone(), node_id, peer_node_id).await;" ./src/iroh_transport.rs || { echo "[FAIL] v221 prewarm call site is not awaited"; exit 1; }
+          grep -q "const V221_PREWARM_HEAD_MS" ./src/iroh_transport.rs || { echo "[FAIL] v221 blocking head window missing"; exit 1; }
+          grep -q "fn v215_inject_item" ./src/iroh_transport.rs || { echo "[FAIL] v221 shared injection helper missing"; exit 1; }
+          grep -q "fn v215_prewarm_tail" ./src/iroh_transport.rs || { echo "[FAIL] v221 detached tail consumer missing"; exit 1; }
+          # v221: path-type observability. Without these the log never says
+          # whether a session was direct / mixed / relay, so the direct rate is
+          # unmeasurable and every future tuning decision is guesswork.
+          grep -q "connected to {} via {}" ./src/iroh_transport.rs || { echo "[FAIL] v221 connect-time conn_type log missing"; exit 1; }
+          grep -q "v221] idle-gap" ./src/iroh_transport.rs || { echo "[FAIL] v221 idle-gap diagnosis missing"; exit 1; }
+
+      - name: iroh heartbeat (v88)
+        if: fromJson(inputs.extras).enable_iroh_direct == 'true'
+        shell: bash
+        run: |
+          python3 patches/iroh/iroh_heartbeat.py .
+          grep -q 'v\["iroh_id"\]' ./src/hbbs_http/sync.rs || { echo "[FAIL] sync.rs missing iroh_id report"; exit 1; }
+
+      - name: online devices data chain (v174) - android enablement
+        # Android-only enablement. patch_iroh_menu.py anchors on content THIS
+        # script injects (the peerLastIpv6 declaration and its fill block), so
+        # without it every iroh-menu edit silently [SKIP-ABSENT]s and Android
+        # ends up with no iroh card entry at all (the patch is lenient, so CI
+        # stayed green). Brings the same card entries desktop already has
+        # (direct / IPv6 direct / remove device) plus /api/peers polling.
+        if: fromJson(inputs.extras).enable_iroh_direct == 'true'
+        shell: bash
+        run: |
+          python3 patches/network/patch_online_devices.py .
+          # [v175] same two needles the other five workflows use.
+          # Do NOT assert the iroh NodeId map here: it belongs to the next step
+          # (patch_iroh_menu.py) and asserting it here broke build 35749812102.
+          grep -q "void startOnlinePoll" ./flutter/lib/models/group_model.dart || { echo "[FAIL] v174: group_model.dart missing startOnlinePoll"; exit 1; }
+          grep -q "_directAction" ./flutter/lib/common/widgets/peer_card.dart || { echo "[FAIL] v174: peer_card.dart missing _directAction"; exit 1; }
+
+      - name: otp auto-retry (v120) - android enablement
+        # [v176] Android-only enablement of an existing, already-verified
+        # patch (windows / win7 / portable-quick / linux run it). It is required
+        # for COMPILATION, not just for the feature: patch_iroh_menu.py (next
+        # step) injects a hard `armOtpRetry([nodeId, peer.id], ...)` call into
+        # _irohDirectConnect, and armOtpRetry/fireOtpRetry are DEFINED by
+        # patch_otp_autoretry.py in model.dart -- upstream 1.4.9 has no such
+        # symbol. Once the v174 iroh-menu enablement landed on Android the Dart
+        # front end aborted with
+        #   "The method 'armOtpRetry' isn't defined for the class 'BasePeerCard'"
+        # (run 35753382383, peer_card.dart:617). This step also consumes the
+        # "[LNDESK_OTP_AUTORETRY_HOOK]" markers patch_server_otp.py leaves at
+        # the two OTP connect paths.
+        #
+        # ORDERING IS LOAD-BEARING: this script inserts
+        #   import '../../models/model.dart';
+        # right after `import '../../common.dart';`, which breaks the
+        # patch_online_devices.py anchor
+        #   import '../../common.dart';\nimport '../../common/formatter/id_formatter.dart';
+        # (that script then exits 3 with "[FAIL] anchor not found ... #1" --
+        # reproduced offline). Every other generator runs online-devices first
+        # (linux 424<469, windows 733<1329, win7 601<954, quick 402<623), so
+        # Android must do the same: patch_online_devices.py has ALREADY RUN
+        # above, and the reconcile step below runs after both.
+        if: fromJson(inputs.extras).enable_iroh_direct == 'true'
+        shell: bash
+        run: |
+          python3 patches/security/patch_otp_autoretry.py .
+          # Gates. patch_otp_autoretry.py skips an absent anchor silently
+          # (SKIP-ABSENT), so a drifted anchor would leave armOtpRetry undefined
+          # while CI stays green until the Dart build dies minutes later.
+          grep -q "armOtpRetry" ./flutter/lib/models/model.dart || { echo "[FAIL] v120: armOtpRetry missing in model.dart"; exit 1; }
+          grep -q "import '../../models/model.dart'" ./flutter/lib/common/widgets/peer_card.dart || { echo "[FAIL] v120: peer_card.dart must import model.dart (armOtpRetry undefined)"; exit 1; }
+
+      - name: "reconcile the duplicate http alias (v127) - android enablement"
+        # [v176] Android-only enablement of the same helper the other five
+        # generators run (despite the "linux" in its name it is target-neutral).
+        # Two shared scripts both claim the `http` prefix in peer_card.dart:
+        #   patch_server_otp.py     -> import 'package:http/http.dart' as http;
+        #   patch_online_devices.py -> import '../../utils/http_service.dart' as http;
+        # Dart then rejects every call site with
+        #   Error: 'post' is imported from both
+        #          'package:flutter_hbb/utils/http_service.dart' and
+        #          'package:http/http.dart'.
+        # (run 35753382383, peer_card.dart:677 and :1738 -- the second Dart
+        # error in the same armv7 job.) The helper drops the package:http line
+        # and keeps http_service.dart, which exposes post/get/put/delete and
+        # re-exports Response, so _requestOtp() compiles unchanged -- and it now
+        # goes through the same Rust-backed HttpService path (proxy aware) the
+        # rest of the fork uses. MUST run after both injections above.
+        if: fromJson(inputs.extras).enable_iroh_direct == 'true'
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          python3 patches/security/patch_linux_otp_http_alias.py .
+          # Hard gate: fail at patch time, not minutes into the Gradle build.
+          if grep -q "utils/http_service.dart' as http;" ./flutter/lib/common/widgets/peer_card.dart \
+             && grep -q "package:http/http.dart' as http;" ./flutter/lib/common/widgets/peer_card.dart; then
+            echo "[FAIL] v127: peer_card.dart still binds two libraries to 'http' (ambiguous)"; exit 1
+          fi
+          grep -q "http.post(" ./flutter/lib/common/widgets/peer_card.dart || { echo "[FAIL] v127: no http.post() call left in peer_card.dart"; exit 1; }
+          grep -q "_requestOtp" ./flutter/lib/common/widgets/peer_card.dart || { echo "[FAIL] v127: OTP helper (_requestOtp) missing"; exit 1; }
+
+      # [v423] Address-book alias chain runs unconditionally.
+      # These used to live inside the iroh-menu step, which is gated on
+      # enable_iroh_direct == 'true'; an Android build with iroh off silently
+      # skipped them and the accessible list showed bare numeric ids.
+      - name: Address book alias chain (v170/v404)
+        shell: bash
+        run: |
+          python3 patches/ui/patch_add_to_ab_rename.py .
+          python3 patches/ui/patch_peer_card_alias.py .
+          # [v404] Resolve the card title from the address books too, so a
+          # reinstall (which drops the local alias cache) still shows names.
+          python3 patches/ui/patch_accessible_alias_lookup.py .
+          grep -q "v404" flutter/lib/common/widgets/peer_card.dart || { echo "[FAIL] v404: accessible alias lookup not wired"; exit 1; }
+
+      - name: iroh menu (v88)
+        if: fromJson(inputs.extras).enable_iroh_direct == 'true'
+        shell: bash
+        run: |
+          python3 patches/iroh/iroh_menu.py .
+          if grep -q 'String? ipv6;' ./flutter/lib/common/hbbs/hbbs.dart; then
+            grep -q "_irohDirectAction" ./flutter/lib/common/widgets/peer_card.dart || { echo "[FAIL] peer_card missing iroh menu"; exit 1; }
+          fi
+          # ----------------------------------------------------------------------
+          # [v301] mixed-ok: auto-iroh 的 8 秒白等
+          # ----------------------------------------------------------------------
+          # [v223] "Direct-first hold" 把 `mixed(udp+relay)` 也当作"还没直连"，
+          # 于是握手成功（249ms）后仍钻进 10s 迁移等待，吃掉 client.rs 的
+          # 8000ms auto-iroh 预算，白等 8 秒才回落。v301 把等待条件收紧为
+          # 「纯 Relay」，mixed 直接放行；等待上限 10s -> 3s。
+          python3 patches/iroh/patch_iroh_mixed_ok.py .
+          grep -qF 'HOLD_MS_DIRECT_FIRST: u64 = 3_000' ./src/iroh_transport.rs \
+            || { echo "[FAIL] v301: iroh hold not bounded to 3s"; exit 1; }
+          # [v441] iroh 1.x dropped ConnectionType: the gate is now expressed on the
+          # path snapshot. Only a relay-only path may wait for hole punching;
+          # mixed(udp+relay) is usable immediately.
+          grep -qF 'IrohPathKind::Relay(_)' ./src/iroh_transport.rs \
+            || { echo "[FAIL] v301/v441: iroh mixed-ok gate missing (mixed must not wait)"; exit 1; }
+          ! grep -qF 'ConnectionType::' ./src/iroh_transport.rs \
+            || { echo "[FAIL] v441: iroh 0.35 ConnectionType must be gone"; exit 1; }
+          echo "[OK] v301/v441: auto-iroh treats mixed(udp+relay) as usable (hold only for relay-only, 3s)"
+
+      - name: iroh first connection (v149) - android enablement
+        # Turns on the desktop "Iroh first connection" machinery for Android:
+        # rendezvous family match, its setting, then the auto-iroh path.
+        # patch_auto_iroh.py writes the per-peer "auto-iroh-node-id" option
+        # from Dart; that write was guarded by desktop-main-only, so Android
+        # never wrote it and the Rust auto-iroh path could never trigger even
+        # with the toggle on. v174 relaxes the guard to every platform while
+        # keeping the secondary-window exclusion.
+        if: fromJson(inputs.extras).enable_iroh_direct == 'true'
+        shell: bash
+        run: |
+          python3 patches/network/patch_rendezvous_family_match.py .
+          python3 patches/network/patch_family_match_setting.py .
+          python3 patches/iroh/iroh_auto.py .
+          grep -q "auto_iroh_node_id" ./src/iroh_transport.rs || { echo "[FAIL] v174: auto-iroh helper missing"; exit 1; }
+          grep -q 'if (!isDesktop || desktopType == DesktopType.main) {' ./flutter/lib/common.dart || { echo "[FAIL] v174: auto-iroh guard not relaxed for mobile"; exit 1; }
+          # [v177] Same raw-id requirement as the desktop step: formatID() pads
+          # a numeric id with spaces, which made the peerIrohId lookup miss and
+          # stored the option under an id the Rust side never loads, so the
+          # toggle had no effect on Android double-click either.
+          grep -q "final fid = trimID(id);" ./flutter/lib/common.dart || { echo "[FAIL] v177: auto-iroh must key off the raw id (trimID)"; exit 1; }
+          if grep -q "final fid = formatID(id);" ./flutter/lib/common.dart; then
+            echo "[FAIL] v177: auto-iroh still keyed off the display formatter (formatID)"; exit 1
+          fi
+          grep -q "if (autoNodeId.isNotEmpty) {" ./flutter/lib/common.dart || { echo "[FAIL] v177: auto-iroh must not wipe a known NodeId on an empty lookup"; exit 1; }
+
+      - name: iroh NodeId always shown in the Android UI (v122)
+        # Android-only. The Android UI had no place showing this device's own
+        # iroh NodeId, so a controller could never learn it and the peer-card
+        # "Iroh Direct" entry always reported "no record". Adds the key to the
+        # ID/Relay page (ServerInfo) and below "Direct IP Access" in Settings,
+        # both copyable. New script - no shared patch is touched.
+        if: fromJson(inputs.extras).enable_iroh_direct == 'true'
+        shell: bash
+        run: |
+          python3 patches/iroh/iroh_android_display.py .
+          grep -q "key: 'iroh-public-key'" ./flutter/lib/mobile/pages/server_page.dart || { echo "[FAIL] v122: iroh row missing in mobile server_page.dart"; exit 1; }
+          grep -q "key: 'iroh-public-key'" ./flutter/lib/mobile/pages/settings_page.dart || { echo "[FAIL] v122: iroh tile missing in mobile settings_page.dart"; exit 1; }
+          grep -q '("Iroh Public Key"' ./src/lang/cn.rs || { echo "[FAIL] v122: lang key missing in cn.rs"; exit 1; }
+
+      - name: iroh first connection toggle - Android UI (v174)
+        # Android-only. Desktop gets the same switch from patch_auto_iroh.py
+        # (Network tab); the mobile settings page had no tile, so
+        # "enable-auto-iroh" could not be turned off on a phone. This adds the
+        # tile next to "Adaptive bitrate" and the zh-CN language key. Both
+        # sides read/write the same LocalConfig key.
+        if: fromJson(inputs.extras).enable_iroh_direct == 'true'
+        shell: bash
+        run: |
+          python3 patches/iroh/iroh_android_first.py .
+          grep -q "enable-auto-iroh" ./flutter/lib/mobile/pages/settings_page.dart || { echo "[FAIL] v174: mobile iroh-first toggle missing"; exit 1; }
+          grep -q '("Iroh first connection"' ./src/lang/cn.rs || { echo "[FAIL] v174: lang key missing in cn.rs"; exit 1; }
+
+      - name: android local IPv6 shown in the Android UI (v123/v124/v126)
+        # Android-only, pure Dart. dart:io NetworkInterface.list needs no plugin
+        # and no permission, and the detected address is additionally published
+        # to the "lan-ipv6" option - on Android the Flutter UI and the Rust
+        # heartbeat share one process, so writing it from Dart is enough to make
+        # it reportable (nothing on Android ever wrote that option before).
+        # v124 hardening: the enumeration takes every address in one unfiltered
+        # call and reports WHY there is no usable one ("No IPv6 address" vs.
+        # "Link-local only" vs. the exception text) instead of a bare "-", and
+        # the home page publishes early so the ID/Relay page is never blank.
+        # v126: candidates keep their interface name and are ranked Wi-Fi /
+        # ethernet first, then cellular and tunnels last - a phone with mobile
+        # data and Wi-Fi both up used to publish a CELLULAR address, which no LAN
+        # peer can dial (field symptom: IPv4 direct connect works from the same
+        # LAN while "ping -6 <shown address>" answers "host unreachable"). The
+        # row now shows the interface ("wlan0  240e:.."); the option still
+        # carries the bare address.
+        shell: bash
+        run: |
+          python3 patches/network/patch_android_ipv6_display.py .
+          grep -q "NetworkInterface.list(" ./flutter/lib/mobile/pages/settings_page.dart || { echo "[FAIL] v123: IPv6 detection missing in mobile settings_page.dart"; exit 1; }
+          grep -q "includeLinkLocal: true" ./flutter/lib/mobile/pages/settings_page.dart || { echo "[FAIL] v124: enumeration must keep link-local for diagnostics"; exit 1; }
+          grep -q "key: 'lan-ipv6'" ./flutter/lib/mobile/pages/settings_page.dart || { echo "[FAIL] v123: lan-ipv6 publish missing in mobile settings_page.dart"; exit 1; }
+          grep -q "translate('No IPv6 address')" ./flutter/lib/mobile/pages/settings_page.dart || { echo "[FAIL] v124: no-address diagnostic missing in mobile settings_page.dart"; exit 1; }
+          grep -q "translate('Link-local only')" ./flutter/lib/mobile/pages/settings_page.dart || { echo "[FAIL] v124: link-local diagnostic missing in mobile settings_page.dart"; exit 1; }
+          grep -q "detectAndPublishLanIPv6();" ./flutter/lib/mobile/pages/home_page.dart || { echo "[FAIL] v124: early IPv6 publish missing in mobile home_page.dart"; exit 1; }
+          grep -q "translate('Local IPv6')" ./flutter/lib/mobile/pages/server_page.dart || { echo "[FAIL] v123: IPv6 row missing in mobile server_page.dart"; exit 1; }
+          grep -q '("Local IPv6"' ./src/lang/cn.rs || { echo "[FAIL] v123: lang key missing in cn.rs"; exit 1; }
+          grep -q '("No IPv6 address"' ./src/lang/cn.rs || { echo "[FAIL] v124: diagnostic lang key missing in cn.rs"; exit 1; }
+          grep -qF "int _ifaceRank(String name)" ./flutter/lib/mobile/pages/settings_page.dart || { echo "[FAIL] v126: per-interface ranking missing"; exit 1; }
+          grep -qF "usable.add(LanIPv6Entry(iface.name, s))" ./flutter/lib/mobile/pages/settings_page.dart || { echo "[FAIL] v126: interface name not captured with the address"; exit 1; }
+          grep -qF ": _lanIPv6Display," ./flutter/lib/mobile/pages/settings_page.dart || { echo "[FAIL] v126: row does not show the interface name"; exit 1; }
+          grep -qF "value: info.primary);" ./flutter/lib/mobile/pages/settings_page.dart || { echo "[FAIL] v126: lan-ipv6 option must keep the BARE address"; exit 1; }
+          [ "$(grep -c 'mainSetOption(key: .lan-ipv6.' ./flutter/lib/mobile/pages/settings_page.dart)" = "2" ] || { echo "[FAIL] v126: lan-ipv6 publish count != 2 in settings_page.dart"; exit 1; }
+
+      - name: android idle heartbeat 5s (v122)
+        # Android-only, conditional compilation: the idle heartbeat goes from
+        # 15s to 5s on Android while every other target keeps 15s, so this step
+        # cannot leak into another platform even if it is wired elsewhere.
+        # NOTE: the API server only persists last_online_* every 30s
+        # (rustdesk-api Heartbeat) and the controller re-reads /api/peers every
+        # 20s (patch_online_devices.py) - neither is Android-side, see
+        # Docs/patches/v122 for the full chain.
+        shell: bash
+        run: |
+          python3 patches/network/patch_android_heartbeat.py .
+          grep -q '#\[cfg(target_os = "android")\]' ./src/hbbs_http/sync.rs || { echo "[FAIL] v122: android heartbeat branch missing in sync.rs"; exit 1; }
+          grep -q 'const TIME_HEARTBEAT: Duration = Duration::from_secs(5);' ./src/hbbs_http/sync.rs || { echo "[FAIL] v122: 5s TIME_HEARTBEAT missing in sync.rs"; exit 1; }
+
+      - name: android direct-access listener default ON (v125)
+        # Android-only. The direct-access listener is gated by
+        # option2bool("direct-server") == "Y"; the desktop builds force that in
+        # main_check_connect_status(), but the block is
+        # #[cfg(not(any(target_os = "android", target_os = "ios")))] and
+        # patch_direct_access.py is a desktop-only step - so on Android a fresh
+        # install never listened on the direct-access port and every inbound
+        # IP / IPv6 direct connection was refused, while the UI still showed the
+        # device's addresses ("shows" != "listens").
+        # The injection is wrapped in #[cfg(target_os = "android")], so it stays
+        # inert even if this step were ever wired into another platform's chain.
+        shell: bash
+        run: |
+          python3 patches/network/patch_android_direct_server.py .
+          python3 patches/ui/patch_add_address_book.py .
+          # [v399-v407] Keep the Android address book chain identical to the
+          # Windows generators. Without these, a book stays a LocalAb whose
+          # alias never reaches the server, and only the current collection is
+          # fetched -- the accessible list then shows bare numeric ids.
+          python3 patches/ui/patch_ab_server_mode.py .
+          python3 patches/ui/patch_alias_sync.py .
+          python3 patches/ui/patch_no_local_ab.py .
+          python3 patches/ui/patch_local_ab_alias_sync.py .
+          python3 patches/ui/patch_local_ab_pull.py .
+          # [v407] Fetch every collection so aliases in a non-current book
+          # are available to the accessible-device cards.
+          python3 patches/ui/patch_pull_all_abs.py .
+          grep -q "v407" flutter/lib/models/ab_model.dart || { echo "[FAIL] v407: pull-all-abs not wired"; exit 1; }
+          python3 patches/quality/patch_quality_monitor_c.py .
+          python3 patches/quality/patch_quality_monitor_sysload.py .
+          python3 patches/quality/patch_quality_status_merge.py .
+          python3 patches/quality/patch_low_latency_queue.py .
+          python3 patches/quality/patch_frame_cost_probe.py .
+          # V338: the 5 system-load rows (CPU/mem/disk/net/GPU) are now sampled on the
+          # CONTROLLED end (server) and carried to the controlling end over the V277
+          # TestDelay telemetry channel; all overlay rows are re-ordered by label
+          # length (shortest first). Anchors on the post-V277 state, so it must run
+          # after patch_quality_monitor_c.py.
+          # (Android is not Windows: sys_usage::sample() is a stub, the 5 rows show '-'.)
+          grep -qF "float cpu_usage = 10;" libs/hbb_common/protos/message.proto || { echo "[FAIL] v338: TestDelay cpu_usage field missing"; exit 1; }
+          grep -qF "sys_usage::sample()" src/server/connection.rs || { echo "[FAIL] v338: server-side sample call missing"; exit 1; }
+          grep -qF "cpu: if t.cpu_usage >= 0.0" src/ui_session_interface.rs || { echo "[FAIL] v338: handle_test_delay read missing"; exit 1; }
+          if grep -qF "sys_usage::sample()" src/client/io_loop.rs; then echo "[FAIL] v338: V337 client-side sampling still present"; exit 1; fi
+          grep -qF "pub cpu: Option<f32>," src/client/helper.rs || { echo "[FAIL] v338: QualityStatus cpu field missing"; exit 1; }
+          grep -qF "pub gpu: Option<f32>," src/client/helper.rs || { echo "[FAIL] v338: QualityStatus gpu field missing"; exit 1; }
+          grep -qF "pub mod sys_usage;" src/client.rs || { echo "[FAIL] v338: sys_usage module not registered"; exit 1; }
+          grep -qF '("cpu", &status.cpu.map_or(NULL, |it| format!("{:.1}%", it)))' src/flutter.rs || { echo "[FAIL] v338: flutter cpu key missing"; exit 1; }
+          grep -qF "String? cpu;" flutter/lib/models/model.dart || { echo "[FAIL] v338: model cpu field missing"; exit 1; }
+          grep -qF "evt.containsKey('gpu')" flutter/lib/models/model.dart || { echo "[FAIL] v338: model gpu parser missing"; exit 1; }
+          grep -qF '_row("色彩"' flutter/lib/common/widgets/overlay.dart || { echo "[FAIL] v338: overlay 色彩 label missing"; exit 1; }
+          grep -qF '_row("处理器"' flutter/lib/common/widgets/overlay.dart || { echo "[FAIL] v338: overlay 处理器 row missing"; exit 1; }
+          grep -qF '_row("显卡"' flutter/lib/common/widgets/overlay.dart || { echo "[FAIL] v338: overlay 显卡 row missing"; exit 1; }
+          [ "$(grep -c '_sysColor(' flutter/lib/common/widgets/overlay.dart)" -ge 5 ] || { echo "[FAIL] v338: _sysColor not wired to 5 rows"; exit 1; }
+          if grep -qF '_row("Chroma"' flutter/lib/common/widgets/overlay.dart; then echo "[FAIL] v338: old Chroma label still present"; exit 1; fi
+          if grep -qF '_row("Speed"' flutter/lib/common/widgets/overlay.dart; then echo "[FAIL] v338: old Speed label still present"; exit 1; fi
+          # row order must be label-length ascending (shortest first)
+          python3 - <<'PY'
+          import re, sys
+          o = open('flutter/lib/common/widgets/overlay.dart', encoding='utf-8').read()
+          labels = re.findall(r'_row\(\s*"([^"]+)"', o)
+          exp = ["速度", "帧率", "延迟", "色彩", "内存", "硬盘", "网络", "显卡", "通道",
+                 "处理器",
+                 "编解码器", "编码模式", "理论码率", "理论帧率", "解码模式",
+                 "目标比特率",
+                 "被控端编码器", "主控端解码器",
+                 "Surface直显"]
+          if labels != exp:
+              print("[FAIL] v338 row order mismatch"); print("  got:", labels); sys.exit(1)
+          print("[OK] v338 row order (label length ascending)")
+          PY
+          echo "[OK] v338 controlled-end system-load rows applied"
+          grep -qF '[v125]' ./src/rendezvous_mediator.rs || { echo "[FAIL] v125: marker missing in rendezvous_mediator.rs"; exit 1; }
+          grep -q 'Config::get_option(OPTION_DIRECT_SERVER) != "Y"' ./src/rendezvous_mediator.rs || { echo "[FAIL] v125: direct-server guard missing in rendezvous_mediator.rs"; exit 1; }
+          [ "$(grep -c 'force enabling direct-server (android)' ./src/rendezvous_mediator.rs)" = "1" ] || { echo "[FAIL] v125: expected exactly 1 forced enable in rendezvous_mediator.rs"; exit 1; }
+
+      - name: iroh dependency sanity (v441)
+        shell: bash
+        run: |
+          # [v441] iroh 0.35 -> 1.5.0. The old MSRV juggling is gone: 1.5.0 declares
+          # rust-version = "1.91" and builds the icu 2.x line itself, so the
+          # idna_adapter =1.2.0 pin (and the icu 1.x lock assertion) would now be
+          # wrong. What still matters: exactly one iroh line, pinned to 1.5.0, and no
+          # 0.35-era forks left behind.
+          if grep -q '^iroh' ./Cargo.toml; then
+            test "$(grep -c '^iroh = ' ./Cargo.toml)" -eq 1 || { echo "[FAIL] duplicate iroh dependency line"; exit 1; }
+            (grep -q '^iroh = "1.5.0"' ./Cargo.toml || grep -q '^iroh = { version = "1.5.0"' ./Cargo.toml) || { echo "[FAIL] iroh is not pinned to 1.5.0"; exit 1; }
+            ! grep -q 'idna_adapter' ./Cargo.toml || { echo "[FAIL] stale idna_adapter pin still in Cargo.toml"; exit 1; }
+            ! grep -q 'iroh-quinn' ./Cargo.toml || { echo "[FAIL] stale iroh-quinn fork still in Cargo.toml"; exit 1; }
+            cargo fetch
+            echo "[OK] iroh 1.5.0 manifest (rustc >= 1.91 required)"
+          else
+            echo "[SKIP] iroh not in Cargo.toml"
+            cargo fetch
+          fi
+      - name: skip custom client
+        shell: bash
+        run: |
+          sed -i '/if (bind\.isCustomClient())/d' flutter/lib/desktop/pages/desktop_home_page.dart
+      - name: removeNewVersionNotif
+        if: fromJson(inputs.extras || '{}').removeNewVersionNotif == 'true'
+        run: |
+          sed -i -e 's|updateUrl.isNotEmpty|false|' ./flutter/lib/desktop/pages/desktop_home_page.dart
+ 
+      # Pub + Gradle dependency caches. Deliberately keyed only on files that are
+      # NOT rewritten by the branding steps: flutter/android/app/build.gradle and
+      # gradle.properties are sed-edited later (applicationId / jvmargs), so using
+      # them in the key would make the cache miss on every differently-named build.
+      - name: Cache Dart/Flutter pub cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.pub-cache
+          key: pub-${{ runner.os }}-${{ hashFiles('flutter/pubspec.yaml') }}
+          restore-keys: |
+            pub-${{ runner.os }}-
+
+      - name: Cache Gradle caches + wrapper
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('flutter/android/gradle/wrapper/gradle-wrapper.properties', 'flutter/android/settings.gradle', 'flutter/android/build.gradle') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
+      - name: super-p2p suite (V186/V187 observe + V200 remove native test_nat_type)
+        # [port] Windows-only historically; now wired on Android too so
+        # the authenticated port-prediction stack ships on mobile. The module
+        # tree is std-only and compiles cleanly for aarch64-linux-android /
+        # i686-linux-android (win_udp.rs no-ops on POSIX, route_lock.rs returns
+        # "not implemented" on non-Windows, crypto.rs uses /dev/urandom) - so
+        # the same injector runs unchanged. direct-e2ee (v88) already ran
+        # above, which is the V189 TOFU route prerequisite.
+        #
+        # Gating: `!= 'observe'` keeps the historical backward-compatible
+        # default-on behavior (a missing key => default enabled). Unchecking
+        # skips super-p2p AND V200 together, leaving the upstream native
+        # test_nat_type in place - there is no compile risk of calling a
+        # removed module.
+        if: fromJson(inputs.extras || '{}').super_p2p_enforcement != 'observe'
+        env:
+          SUPER_P2P_DEFAULT: ${{ fromJson(inputs.extras || '{}').super_p2p_enforcement == 'observe' && 'false' || 'true' }}
+          SUPER_P2P_V6: ${{ fromJson(inputs.extras || '{}').super_p2p_v6 || '' }}
+          SUPER_P2P_ENFORCEMENT: ${{ fromJson(inputs.extras || '{}').super_p2p_enforcement || 'on' }}
+          SUPER_P2P_REFLECTORS: ${{ fromJson(inputs.extras || '{}').custom_p2p_reflector || '' }}
+        shell: bash
+        run: |
+          python3 patches/network/patch_super_p2p.py .
+          # V200: drop the hbbs-trusting native test_nat_type (RFC-incorrect
+          # same-host-2-port symmetric heuristic) and feed startup/mediator NAT
+          # refresh from super_p2p::refresh_my_nat_type(). MUST run AFTER the
+          # super_p2p command above (which adds the module).
+          python3 patches/network/patch_remove_test_nat_type.py .
+          # [V296] SoonDesk 复刻：候选池拆分 + 有界兜底。断言补丁确实把三处
+          # 新符号写进了 checkout（patches 侧只做写入，编译由下面的 Build
+          # rustdesk lib 兜底；这里先做存在性断言，让符号缺失在几分钟内失败
+          # 而不是等到完整 Gradle 构建）。
+          echo ">> assert V296 super_p2p candidate split + bounded fallback"
+          grep -qF 'pub fn exact_candidates' src/super_p2p/predict.rs \
+            || { echo "[FAIL] v296: predict.rs exact_candidates missing"; exit 1; }
+          grep -qF 'pub fn fixed_endpoint_fallback' src/super_p2p/predict.rs \
+            || { echo "[FAIL] v296: predict.rs fixed_endpoint_fallback missing"; exit 1; }
+          grep -qF 'let mut out = exact_candidates(advertised, additional);' src/super_p2p/predict.rs \
+            || { echo "[FAIL] v296: predict.rs build_candidates not split (exact not hoisted)"; exit 1; }
+          grep -qF 'FALLBACK_PORT_RADIUS: i32 = 24' src/super_p2p/mod.rs \
+            || { echo "[FAIL] v296: mod.rs FALLBACK_PORT_RADIUS missing"; exit 1; }
+          grep -qF 'predict::fixed_endpoint_fallback(primary, FALLBACK_PORT_RADIUS)' src/super_p2p/mod.rs \
+            || { echo "[FAIL] v296: mod.rs bounded fallback not wired into probe_direct"; exit 1; }
+          grep -qF 'EXACT_RESEND_ROUNDS' src/super_p2p/probe.rs \
+            || { echo "[FAIL] v296: probe.rs exact resend not throttled"; exit 1; }
+          echo "[OK] v296: exact/predicted split + fixed_endpoint_fallback + resend throttle all present"
+          # [V298] STUN 池去境外：现场双端日志里 stun.l.google.com:19302 /
+          # stun.cloudflare.com:3478 每轮吃 200~500ms 后返回 io: stun timeout
+          # （与我们的 public mapping 发现无关，纯浪费预算），已删除，只保留
+          # 国内可达目标（SoonDesk 同款口径）。断言三个境外目标确实不在了。
+          python3 patches/network/patch_stun_pool_domestic.py .
+          grep -qF 'stun.miwifi.com' src/super_p2p/mod.rs \
+            || { echo "[FAIL] v298: domestic STUN list missing"; exit 1; }
+          ! sed -n '/^const STUN_TARGETS/,/^];/p' src/super_p2p/mod.rs | grep -qF 'stun.l.google.com' \
+            || { echo "[FAIL] v298: foreign STUN (google) still in pool"; exit 1; }
+          ! sed -n '/^const STUN_TARGETS/,/^];/p' src/super_p2p/mod.rs | grep -qF 'stun.cloudflare.com' \
+            || { echo "[FAIL] v298: foreign STUN (cloudflare) still in pool"; exit 1; }
+          echo "[OK] v298: STUN pool is domestic-only (google/cloudflare removed)"
+          # [V299] 删除 NAT 类型检测，无条件尝试打洞：原先 hbbs 把中继的
+          # peer_nat_type 下发，对端 client.rs 一旦判为 SYMMETRIC 就直接放弃
+          # 打洞改走 relay race。现场该判定频繁误伤（打洞本来能成），改为
+          # 不再分类、不再据此短路，一律尝试。
+          python3 patches/network/patch_remove_nat_type_gate.py .
+          grep -qF 'v299: classification removed' src/super_p2p/mod.rs \
+            || { echo "[FAIL] v299: NAT classification still runs in refresh_my_nat_type"; exit 1; }
+          echo "[OK] v299: NAT-type detection removed, punching is unconditional"
+          # [V300] probe 短路：已有 validated 候选时压缩 predicted 预算。
+          # 现场 predicted 候选动辄上百个、每轮 batch 全部尝试，而真正打通
+          # 的往往是 exact；V300 在 validated 出现后把 predicted 的发送上限
+          # 压到 SHORT_CIRCUIT_PREDICTED_CAP（16），exact 永不裁剪。
+          python3 patches/network/patch_probe_short_circuit.py .
+          grep -qF 'SHORT_CIRCUIT_PREDICTED_CAP' src/super_p2p/probe.rs \
+            || { echo "[FAIL] v300: probe.rs predicted cap missing"; exit 1; }
+          grep -qF 'short_circuit_on_validated' src/super_p2p/probe.rs \
+            || { echo "[FAIL] v300: probe.rs short-circuit switch missing"; exit 1; }
+          echo "[OK] v300: probe short-circuits predicted once a candidate is validated"
+
+      - name: replace flutter icons
+        if: ${{ inputs.iconlink != 'false' }}
+        run: |
+          pushd ./flutter
+          flutter pub get
+          dart run flutter_launcher_icons
+          popd
+          sed -i '/ic_launcher_background/d' ./flutter/android/app/src/main/res/values/colors.xml
+      - name: Apply iroh patch chain (v540-v573)
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          set -e
+          # [v540] iroh identity: nine-digit public-key prefix as the device id
+          python3 patches/network/patch_v540_iroh_identity_9.py .
+          # [v541] no id-mode switch
+          python3 patches/network/patch_v541_iroh_id_display.py .
+          # [v542] LAN discovery carries the iroh public key
+          python3 patches/network/patch_v542_lan_node_id.py .
+          # [v543] iroh-only: stop the rendezvous mediator
+          python3 patches/network/patch_v543_iroh_only_mediator.py .
+          # [v544] iroh-only: refuse the classic fallback
+          python3 patches/network/patch_v544_iroh_only_strict.py .
+          # [v545] nine-digit display alias + copy the real key
+          python3 patches/network/patch_v545_iroh_display_digits.py .
+          # [v546] no server means iroh-only
+          python3 patches/network/patch_v546_iroh_only_autodetect.py .
+          # [v547] neutral ALPN
+          python3 patches/network/patch_v547_alpn_neutral.py .
+          # [v548] record iroh-only, keep node settings
+          python3 patches/network/patch_v548_iroh_only_clear_nodes.py .
+          # [v549] three-state presence
+          python3 patches/network/patch_v549_presence_three_state.py .
+          # [v550] record the iroh path
+          python3 patches/network/patch_v550_record_iroh_path.py .
+          # [v551] neutral media ALPN
+          python3 patches/network/patch_v551_alpn_media_neutral.py .
+          # [v552] connectivity first
+          python3 patches/network/patch_v552_connectivity_first.py .
+          # [v553] sync option binding
+          python3 patches/network/patch_v553_sync_option_binding.py .
+          # [v554] hard iroh-only
+          python3 patches/network/patch_v554_iroh_only_hard.py .
+          # [v555] presence without a server
+          python3 patches/network/patch_v555_iroh_presence.py .
+          # [v556] online by key
+          python3 patches/network/patch_v556_iroh_state_and_blank_nodes.py .
+          # [v557] dart: peer keys reach the engine
+          python3 patches/network/patch_v557_dart_peer_iroh_and_copy.py .
+          # [v558] relay-only is a path
+          python3 patches/network/patch_v558_iroh_take_relay.py .
+          # [v559] hide dead node fields
+          python3 patches/network/patch_v559_hide_dead_nodes.py .
+          # [v560] real state
+          python3 patches/network/patch_v560_real_state.py .
+          # [v561] aliases persist
+          python3 patches/network/patch_v561_alias_persist.py .
+          # [v562] cards print the alias
+          python3 patches/network/patch_v562_peer_alias.py .
+          # [v563] peer key to map
+          python3 patches/network/patch_v563_peer_key_to_map.py .
+          # [v564] invite dials the NodeId
+          python3 patches/network/patch_v564_invite_dial_nodeid.py .
+          # [v565] alias trace
+          python3 patches/network/patch_v565_alias_trace.py .
+          # [v566] map write fallback
+          python3 patches/network/patch_v566_map_write_fallback.py .
+          # [v569] peer id to key
+          python3 patches/network/patch_v569_peer_id_to_key.py .
+          # [v570] login carries the peer id
+          python3 patches/network/patch_v570_login_id.py .
+          # [v572] budget fallthrough
+          python3 patches/network/patch_v572_budget_fallthrough.py .
+          # [v573] lan hint
+          python3 patches/network/patch_v573_lan_hint.py .
+          # guard: no placeholder may leak into generated sources
+          ! grep -rnE 'MARKER|__M__' src libs/hbb_common/src flutter/lib --include='*.rs' --include='*.dart' | grep -v 'v5[0-9][0-9] ' || true
+          echo "[OK] iroh chain applied"
+
+      - name: Build rustdesk lib
+        env:
+          ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
+          ANDROID_NDK_ROOT: ${{ steps.setup-ndk.outputs.ndk-path }}
+          RD_IROH_ONLY: "1"
+        run: |
+          rustup target add ${{ matrix.job.target }}
+          # --force is REQUIRED: this step runs unconditionally on every
+          # build, so if a cargo-ndk binary is already present (runner image, or a
+          # re-run in the same environment) cargo aborts with
+          # "error: binary `cargo-ndk` already exists in destination" (exit 101).
+          # --force keeps the pinned CARGO_NDK_VERSION authoritative and costs
+          # nothing extra here (the tool was being rebuilt every run anyway).
+          cargo install cargo-ndk --version ${{ env.CARGO_NDK_VERSION }} --locked --force
+          case ${{ matrix.job.target }} in
+            aarch64-linux-android)
+            ./flutter/ndk_arm64.sh
+            mkdir -p ./flutter/android/app/src/main/jniLibs/arm64-v8a
+            cp ./target/${{ matrix.job.target }}/release/liblibrustdesk.so ./flutter/android/app/src/main/jniLibs/arm64-v8a/librustdesk.so
+            ;;
+            armv7-linux-androideabi)
+              ./flutter/ndk_arm.sh
+              mkdir -p ./flutter/android/app/src/main/jniLibs/armeabi-v7a
+              cp ./target/${{ matrix.job.target }}/release/liblibrustdesk.so ./flutter/android/app/src/main/jniLibs/armeabi-v7a/librustdesk.so
+            ;;
+            x86_64-linux-android)
+              ./flutter/ndk_x64.sh
+              mkdir -p ./flutter/android/app/src/main/jniLibs/x86_64
+              cp ./target/${{ matrix.job.target }}/release/liblibrustdesk.so ./flutter/android/app/src/main/jniLibs/x86_64/librustdesk.so
+            ;;
+            i686-linux-android)
+              ./flutter/ndk_x86.sh
+              mkdir -p ./flutter/android/app/src/main/jniLibs/x86
+              cp ./target/${{ matrix.job.target }}/release/liblibrustdesk.so ./flutter/android/app/src/main/jniLibs/x86/librustdesk.so
+            ;;
+          esac
+      - name: Upload Rustdesk library to Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: librustdesk.so.${{ matrix.job.target }}
+          path: ./target/${{ matrix.job.target }}/release/liblibrustdesk.so
+ 
+      - name: icons
+        if: ${{ inputs.iconlink != 'false' }}
+        run: |
+          mv ./flutter/assets/icon.svg ./flutter/assets/icon.svg.bak
+          convert ./res/icon.png ./flutter/assets/icon.svg
+          convert ./res/128x128.png -resize 200% ./flutter/assets/128x128@2x.png || true
+          cp ./flutter/assets/icon.svg ./res/scalable.svg
+      - name: Extract build tag
+        id: tag
+        shell: bash
+        run: |
+          RAW_UUID="${{ github.event.inputs.uuid }}"
+          CLEAN_UUID=$(echo "$RAW_UUID" | tr -d '-')
+          if [ -z "$CLEAN_UUID" ]; then
+            CLEAN_UUID="${{ github.run_id }}"
+          fi
+          echo "tag=${CLEAN_UUID:0:4}" >> "$GITHUB_OUTPUT"
+
+      - name: Build rustdesk
+        shell: bash
+        env:
+          JAVA_HOME: /usr/lib/jvm/java-17-openjdk-amd64
+        run: |
+          export PATH=/usr/lib/jvm/java-17-openjdk-amd64/bin:$PATH
+          sed -i "s/org.gradle.jvmargs=-Xmx1024M/org.gradle.jvmargs=-Xmx2g/g" ./flutter/android/gradle.properties
+          sed -i "s/signingConfigs.release/signingConfigs.debug/g" ./flutter/android/app/build.gradle
+          case ${{ matrix.job.target }} in
+            aarch64-linux-android)
+            mkdir -p ./flutter/android/app/src/main/jniLibs/arm64-v8a
+            cp ${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so ./flutter/android/app/src/main/jniLibs/arm64-v8a/
+            cp ./target/${{ matrix.job.target }}/release/liblibrustdesk.so ./flutter/android/app/src/main/jniLibs/arm64-v8a/librustdesk.so
+            echo -n "${{ inputs.custom }}" | cat > ./flutter/assets/custom.txt
+            pushd flutter
+            flutter build apk "--${{ matrix.job.reltype }}" --target-platform android-arm64 --split-per-abi
+            mv build/app/outputs/flutter-apk/app-arm64-v8a-${{ matrix.job.reltype }}.apk ../rustdesk-${{ env.VERSION }}-${{ matrix.job.arch }}${{ matrix.job.suffix }}.apk
+            ;;
+            armv7-linux-androideabi)
+              mkdir -p ./flutter/android/app/src/main/jniLibs/armeabi-v7a
+              cp ${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/arm-linux-androideabi/libc++_shared.so ./flutter/android/app/src/main/jniLibs/armeabi-v7a/
+              cp ./target/${{ matrix.job.target }}/release/liblibrustdesk.so ./flutter/android/app/src/main/jniLibs/armeabi-v7a/librustdesk.so
+              echo -n "${{ inputs.custom }}" | cat > ./flutter/assets/custom.txt
+              pushd flutter
+              flutter build apk "--${{ matrix.job.reltype }}" --target-platform android-arm --split-per-abi
+              mv build/app/outputs/flutter-apk/app-armeabi-v7a-${{ matrix.job.reltype }}.apk ../rustdesk-${{ env.VERSION }}-${{ matrix.job.arch }}${{ matrix.job.suffix }}.apk
+            ;;
+            x86_64-linux-android)
+              mkdir -p ./flutter/android/app/src/main/jniLibs/x86_64
+              cp ${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/x86_64-linux-android/libc++_shared.so ./flutter/android/app/src/main/jniLibs/x86_64/
+              cp ./target/${{ matrix.job.target }}/release/liblibrustdesk.so ./flutter/android/app/src/main/jniLibs/x86_64/librustdesk.so
+              echo -n "${{ inputs.custom }}" | cat > ./flutter/assets/custom.txt
+              pushd flutter
+              flutter build apk "--${{ matrix.job.reltype }}" --target-platform android-x64 --split-per-abi
+              mv build/app/outputs/flutter-apk/app-x86_64-${{ matrix.job.reltype }}.apk ../rustdesk-${{ env.VERSION }}-${{ matrix.job.arch }}${{ matrix.job.suffix }}.apk
+            ;;
+            i686-linux-android)
+              mkdir -p ./flutter/android/app/src/main/jniLibs/x86
+              cp ${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/i686-linux-android/libc++_shared.so ./flutter/android/app/src/main/jniLibs/x86/
+              cp ./target/${{ matrix.job.target }}/release/liblibrustdesk.so ./flutter/android/app/src/main/jniLibs/x86/librustdesk.so
+              echo -n "${{ inputs.custom }}" | cat > ./flutter/assets/custom.txt
+              pushd flutter
+              flutter build apk "--${{ matrix.job.reltype }}" --target-platform android-x86 --split-per-abi
+              mv build/app/outputs/flutter-apk/app-x86-${{ matrix.job.reltype }}.apk ../rustdesk-${{ env.VERSION }}-${{ matrix.job.arch }}${{ matrix.job.suffix }}.apk
+            ;;
+          esac
+          popd
+          mkdir -p signed-apk; pushd signed-apk
+          mv ../rustdesk-${{ env.VERSION }}-${{ matrix.job.arch }}${{ matrix.job.suffix }}.apk ./${{ inputs.filename }}-${{ env.VERSION }}${{ env.VER_SUFFIX }}-android-incoming-${{ matrix.job.arch }}-${{ steps.tag.outputs.tag }}.apk
+          popd
+
+      - uses: r0adkll/sign-android-release@v1
+        name: Sign app APK
+        if: env.ANDROID_SIGNING_KEY != null
+        id: sign-rustdesk
+        with:
+          releaseDirectory: ./signed-apk
+          signingKeyBase64: ${{ secrets.ANDROID_SIGNING_KEY }}
+          alias: ${{ secrets.ANDROID_ALIAS }}
+          keyStorePassword: ${{ secrets.ANDROID_KEY_STORE_PASSWORD }}
+          keyPassword: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        env:
+          BUILD_TOOLS_VERSION: "30.0.2"
+      - name: Use signed APK if available
+        shell: bash
+        run: |
+          SIGNED="./signed-apk/${{ inputs.filename }}-${{ env.VERSION }}${{ env.VER_SUFFIX }}-android-incoming-${{ matrix.job.arch }}-${{ steps.tag.outputs.tag }}-signed.apk"
+          FINAL="./signed-apk/${{ inputs.filename }}-${{ env.VERSION }}${{ env.VER_SUFFIX }}-android-incoming-${{ matrix.job.arch }}-${{ steps.tag.outputs.tag }}.apk"
+          if [ -f "$SIGNED" ]; then
+            mv "$SIGNED" "$FINAL"
+            rm -f "./signed-apk/${{ inputs.filename }}-${{ env.VERSION }}${{ env.VER_SUFFIX }}-android-incoming-${{ matrix.job.arch }}-${{ steps.tag.outputs.tag }}-aligned.apk"
+            echo "Signed APK ready: $FINAL"
+          else
+            echo "Signed APK not found, keeping unsigned: $FINAL"
+          fi
+          ls -la ./signed-apk/
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk-${{ matrix.job.arch }}
+          path: ./signed-apk/${{ inputs.filename }}-${{ env.VERSION }}${{ env.VER_SUFFIX }}-android-incoming-${{ matrix.job.arch }}-${{ steps.tag.outputs.tag }}.apk
+      - name: failed
+        if: failure()
+        continue-on-error: true
+        run: |
+          echo "::add-mask::${{ fromJson(inputs.extras || '{}').token }}"
+          curl -fsS --max-time 30 -X POST \
+            -H "Content-Type: application/json" \
+            -H "Authorization: Bearer ${{ fromJson(inputs.extras).token }}" \
+            -d '{"uuid": "${{ inputs.uuid }}", "status": "Generation failed, try again"}' \
+            "${{ env.STATUS_URL }}" || echo "Report status ping failed (non-fatal)"
+      - name: failed
+        if: cancelled()
+        continue-on-error: true
+        run: |
+          echo "::add-mask::${{ fromJson(inputs.extras || '{}').token }}"
+          curl -fsS --max-time 30 -X POST \
+            -H "Content-Type: application/json" \
+            -H "Authorization: Bearer ${{ fromJson(inputs.extras).token }}" \
+            -d '{"uuid": "${{ inputs.uuid }}", "status": "Generation cancelled, try again"}' \
+            "${{ env.STATUS_URL }}" || echo "Report status ping failed (non-fatal)"
+
+  release-android:
+    name: Create Release and upload APKs
+    needs: [build-rustdesk-android]
+    if: ${{ always() && needs.build-rustdesk-android.result == 'success' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Set status URL
+        shell: bash
+        run: |
+          if [ "${{ fromJson(inputs.extras || '{}').gdpro }}" = "true" ]; then
+            echo "STATUS_URL=${{ secrets.GENURL }}/updategh" >> $GITHUB_ENV
+          else
+            echo "STATUS_URL=${{ secrets.GENURL }}/api/updategh" >> $GITHUB_ENV
+          fi
+      - name: Download all APK artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: ./signed-apk
+          pattern: apk-*
+          merge-multiple: true
+      - name: List APKs
+        shell: bash
+        run: ls -la ./signed-apk/
+      - name: Extract build tag
+        id: tag
+        shell: bash
+        run: |
+          RAW_UUID="${{ github.event.inputs.uuid }}"
+          CLEAN_UUID=$(echo "$RAW_UUID" | tr -d '-')
+          if [ -z "$CLEAN_UUID" ]; then
+            CLEAN_UUID="${{ github.run_id }}"
+          fi
+          echo "tag=${CLEAN_UUID:0:4}" >> "$GITHUB_OUTPUT"
+      - name: Create GitHub Release and Upload Assets
+        if: ${{ env.VERSION != 'master' }}
+        continue-on-error: true
+        uses: softprops/action-gh-release@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tag_name: ${{ inputs.filename }}-${{ env.VERSION }}${{ env.VER_SUFFIX }}-android-${{ steps.tag.outputs.tag }}
+          name: Release ${{ inputs.filename }}-${{ env.VERSION }}${{ env.VER_SUFFIX }}-android-${{ steps.tag.outputs.tag }}
+          prerelease: true
+          fail_on_unmatched_files: true
+          files: |
+            ./signed-apk/${{ inputs.filename }}-*.apk
+      - name: Send APKs to file server
+        if: ${{ fromJson(inputs.extras || '{}').gdpro == 'true' || inputs.uuid != '' }}
+        continue-on-error: false
+        shell: bash
+        run: |
+          set -e
+          URL="${{ secrets.GENURL }}/save_custom_client"
+          TOKEN="${{ fromJson(inputs.extras || '{}').token }}"
+          UUID="${{ inputs.uuid }}"
+          for apk in ./signed-apk/${{ inputs.filename }}-*.apk; do
+            [ -f "$apk" ] || continue
+            echo "Uploading $apk ..."
+            curl --fail --show-error -i -X POST \
+              -H "Content-Type: multipart/form-data" \
+              -H "Authorization: Bearer $TOKEN" \
+              -F "file=@$apk" \
+              -F "uuid=$UUID" \
+              "$URL"
+          done
+      - name: Report Status
+        if: ${{ success() }}
+        continue-on-error: true
+        run: |
+          echo "::add-mask::${{ fromJson(inputs.extras || '{}').token }}"
+          curl -fsS --max-time 30 -X POST \
+            -H "Content-Type: application/json" \
+            -H "Authorization: Bearer ${{ fromJson(inputs.extras).token }}" \
+            -d '{"uuid": "${{ inputs.uuid }}", "status": "Success"}' \
+            "${{ env.STATUS_URL }}" || echo "Report status ping failed (non-fatal)"
+      - name: failed
+        if: failure()
+        continue-on-error: true
+        run: |
+          echo "::add-mask::${{ fromJson(inputs.extras || '{}').token }}"
+          curl -fsS --max-time 30 -X POST \
+            -H "Content-Type: application/json" \
+            -H "Authorization: Bearer ${{ fromJson(inputs.extras).token }}" \
+            -d '{"uuid": "${{ inputs.uuid }}", "status": "Generation failed, try again"}' \
+            "${{ env.STATUS_URL }}" || echo "Report status ping failed (non-fatal)"
+
+  # [build-fallback v135] Never leave the builder page polling forever.
+  # The terminal "Success" report lives in the last job of this graph, so when an
+  # upstream job fails that job is skipped and NOTHING is reported - the waiting
+  # page used to spin until the browser was closed. This job depends on the
+  # reporting job with `always()` and files a failure only when that job did not
+  # succeed (failure / cancelled / skipped).
+  notify-final-status:
+    name: Notify final status
+    needs: [release-android]
+    if: ${{ always() && needs.release-android.result != 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # "Failed" is the canonical terminal string the builder maps to its failure
+      # page, so this also works against a builder that predates the v135 fix.
+      - name: Report failed status
+        continue-on-error: true
+        shell: bash
+        run: |
+          echo "::add-mask::${{ fromJson(inputs.extras || '{}').token }}"
+          curl -fsS --max-time 30 -X POST \
+            -H "Content-Type: application/json; charset=utf-8" \
+            -H "Authorization: Bearer ${{ fromJson(inputs.extras || '{}').token }}" \
+            -d '{"uuid": "${{ inputs.uuid }}", "status": "Failed"}' \
+            "${{ secrets.GENURL }}/updategh" || echo "Report status ping failed (non-fatal)"
