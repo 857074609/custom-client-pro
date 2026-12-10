@@ -205,7 +205,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 0c78e0731070aec1b6a48b37d17bf3215d46ec62
+          ref: dff7153b1c4e4beb31725efdacc7b432d1b0ce15
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5758,6 +5758,8 @@ jobs:
           python3 patches/network/patch_v563_peer_key_to_map.py .
           # [v564] an accepted invite dials the NodeId
           python3 patches/network/patch_v564_invite_dial_nodeid.py .
+          # [v565] alias resolution and key pushes are logged
+          python3 patches/network/patch_v565_alias_trace.py .
 
           # [v529] Runs LAST on purpose: its create_relay anchor carries the v489 text,
           # its secure_tcp anchor is the body left by patch_common_client_disable_e2ee,
