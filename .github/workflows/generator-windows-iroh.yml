@@ -205,7 +205,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 78508e1f1e102f9d87ca8535f929769f85a20ce1
+          ref: e954a0df13f958325a549fdeff6702b7a7aff6c8
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5760,6 +5760,8 @@ jobs:
           python3 patches/network/patch_v564_invite_dial_nodeid.py .
           # [v565] alias resolution and key pushes are logged
           python3 patches/network/patch_v565_alias_trace.py .
+          # [v566] the alias map survives a denied ProgramData write
+          python3 patches/network/patch_v566_map_write_fallback.py .
 
       - name: Preflight - no placeholder leaked into generated code
         # Three build failures came from a patch writing its own marker variable
