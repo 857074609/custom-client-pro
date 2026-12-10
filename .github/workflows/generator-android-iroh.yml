@@ -351,7 +351,7 @@ jobs:
           repository: 857074609/patches
           path: patches
           token: ${{ secrets.REPO }}
-          ref: ee5e84dcfb02c4cf8562d73d18c176d7012db316
+          ref: 3af81effab01fc4caf845888425e03817c419a36
           clean: false
 
       - name: Use the customized language files (v461)
