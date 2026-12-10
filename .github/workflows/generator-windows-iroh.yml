@@ -5761,6 +5761,20 @@ jobs:
           # [v565] alias resolution and key pushes are logged
           python3 patches/network/patch_v565_alias_trace.py .
 
+      - name: Preflight - no placeholder leaked into generated code
+        # Three build failures came from a patch writing its own marker variable
+        # into Rust/Dart source ("[\" + MARKER + \"]"), which only surfaces 20
+        # minutes later as a compile error. Catch it here instead.
+        shell: bash
+        run: |
+          hits=$(grep -rnE 'MARKER|__M__' src libs/hbb_common/src flutter/lib --include='*.rs' --include='*.dart' 2>/dev/null | grep -v 'v5[0-9][0-9] ' || true)
+          if [ -n "$hits" ]; then
+            echo "[FAIL] placeholder leaked into generated source:"
+            printf '%s\n' "$hits" | head -20
+            exit 1
+          fi
+          echo "[OK] no placeholder leaked"
+
           # [v529] Runs LAST on purpose: its create_relay anchor carries the v489 text,
           # its secure_tcp anchor is the body left by patch_common_client_disable_e2ee,
           # and both of those patches apply later than the websocket step.
