@@ -99,7 +99,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras).version }}
-      patches_sha: c8f39a7335f28688e269a38e07a6f104cf6a9230
+      patches_sha: d4c9f9446e3599913fdc257df019cb9d535c21ac
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -4050,6 +4050,15 @@ jobs:
           print("[OK] v338 row order (label length ascending)")
           PY
           echo "[OK] v338 controlled-end system-load rows applied"
+      - name: Apply win7 iroh stubs (super-p2p hand-off)
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          # [win7-stub] Win7 carries no iroh: supply the two symbols super_p2p
+          # calls so the classic punch path compiles and behaves as before.
+          python3 patches/network/patch_win7_iroh_stub.py .
+
       - name: Gate - v469 v6 TCP leg + no runtime-in-runtime call (fail fast)
         shell: bash
         run: |
