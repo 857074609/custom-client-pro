@@ -2280,8 +2280,10 @@ jobs:
           # serverIP/rendezvousNodes on purpose). Twelve later patches still
           # anchor on deploy_nodes_order, so compile the ordering code against a
           # loopback placeholder instead of a real node: the anchor exists, the
-          # package carries no address anyone could dial.
-          NODES="${CUSTOM_RENDEZVOUS_NODES:-127.0.0.1:21116}"
+          # package carries no address anyone could dial. TWO placeholders are
+          # required: patch_deploy_nodes.py no-ops below two nodes, and a no-op
+          # leaves deploy_nodes_order missing.
+          NODES="${CUSTOM_RENDEZVOUS_NODES:-127.0.0.1:21116,127.0.0.2:21116}"
           if [ -z "${CUSTOM_RENDEZVOUS_NODES:-}" ]; then
             echo "[v463-iroh] no node in conf - compiling the ordering code against ${NODES}"
           fi
