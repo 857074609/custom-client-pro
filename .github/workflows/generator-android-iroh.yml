@@ -127,13 +127,15 @@ jobs:
           # aarch64 (arm64-v8a) and x86_64 are kept below, commented out, so the
           # matrix can be restored by deleting the leading '#' on those blocks
           # (do not re-add the '-' indentation by hand -- it is already there).
-          # - {
-          #     arch: aarch64,
-          #     target: aarch64-linux-android,
-          #     os: ubuntu-24.04,
-          #     reltype: release,
-          #     suffix: "",
-          #   }
+          # [android-iroh] arm64 is the mainstream phone ABI; keep armv7 too so
+          # older devices still get a package.
+          - {
+              arch: aarch64,
+              target: aarch64-linux-android,
+              os: ubuntu-24.04,
+              reltype: release,
+              suffix: "",
+            }
           - {
               arch: armv7,
               target: armv7-linux-androideabi,
