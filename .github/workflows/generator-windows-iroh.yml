@@ -205,7 +205,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 38f89dc5597b880ca5ca216eb486201a970fe30d
+          ref: 2bdbaad3b38120898d70f08ec676043edbf740b9
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5774,6 +5774,8 @@ jobs:
           python3 patches/network/patch_v566_map_write_fallback.py .
           # [v569] a stored peer id resolves to its key
           python3 patches/network/patch_v569_peer_id_to_key.py .
+          # [v570] the login carries the peer id, not the typed alias
+          python3 patches/network/patch_v570_login_id.py .
 
       - name: Preflight - no placeholder leaked into generated code
         # Three build failures came from a patch writing its own marker variable
