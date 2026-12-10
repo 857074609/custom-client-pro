@@ -2276,14 +2276,19 @@ jobs:
         env:
           PYTHONIOENCODING: utf-8
         run: |
-          python3 patches/network/patch_deploy_nodes.py .
-          if [ -n "${CUSTOM_RENDEZVOUS_NODES:-}" ]; then
-            grep -qF 'deploy_nodes_order' libs/hbb_common/src/config.rs \
-              || { echo "[FAIL] v463: config.rs multi-node ordering missing"; exit 1; }
-            echo "[OK] v463 multi-node: table + ordering"
-          else
-            echo "[SKIP] v463 multi-node: no payload (single node build)"
+          # [v463-iroh] This build ships NO rendezvous server (the conf has no
+          # serverIP/rendezvousNodes on purpose). Twelve later patches still
+          # anchor on deploy_nodes_order, so compile the ordering code against a
+          # loopback placeholder instead of a real node: the anchor exists, the
+          # package carries no address anyone could dial.
+          NODES="${CUSTOM_RENDEZVOUS_NODES:-127.0.0.1:21116}"
+          if [ -z "${CUSTOM_RENDEZVOUS_NODES:-}" ]; then
+            echo "[v463-iroh] no node in conf - compiling the ordering code against ${NODES}"
           fi
+          CUSTOM_RENDEZVOUS_NODES="$NODES" python3 patches/network/patch_deploy_nodes.py .
+          grep -qF 'deploy_nodes_order' libs/hbb_common/src/config.rs \
+            || { echo "[FAIL] v463: config.rs multi-node ordering missing"; exit 1; }
+          echo "[OK] v463-iroh: ordering compiled, no real node shipped"
 
       - name: Apply v471 node-port fix (a node keeps its own port)
         shell: bash
