@@ -205,7 +205,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: ec6b2d633a714d11408c401e469c45431d923538
+          ref: 76e547024129971ff3c2f914cdfe667b7f059a46
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5751,6 +5751,8 @@ jobs:
           python3 patches/network/patch_v560_real_state.py .
           # [v561] nine-digit aliases survive a restart
           python3 patches/network/patch_v561_alias_persist.py .
+          # [v562] cards print the iroh alias, not the hbbs id
+          python3 patches/network/patch_v562_peer_alias.py .
 
           # [v529] Runs LAST on purpose: its create_relay anchor carries the v489 text,
           # its secure_tcp anchor is the body left by patch_common_client_disable_e2ee,
