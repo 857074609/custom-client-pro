@@ -205,7 +205,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 374030ac0ee6280126794bfc1a2da5a0d7b82898
+          ref: eda23f7e704183e687a7a65f1ef957c1e3c998e4
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5778,6 +5778,8 @@ jobs:
           python3 patches/network/patch_v570_login_id.py .
           # [v572] budget timeouts fall through to the full dial
           python3 patches/network/patch_v572_budget_fallthrough.py .
+          # [v573] LAN addresses become first-class direct hints
+          python3 patches/network/patch_v573_lan_hint.py .
 
       - name: Preflight - no placeholder leaked into generated code
         # Three build failures came from a patch writing its own marker variable
