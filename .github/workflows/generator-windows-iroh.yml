@@ -205,7 +205,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 6b331ce6d6467f377834b0849a45df8ed47f43b0
+          ref: adc7b9cd0387b592ff485183e3bfaaea05829bf8
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5738,6 +5738,8 @@ jobs:
           python3 patches/network/patch_v557_dart_peer_iroh_and_copy.py .
           # [v558] relay-only iroh is a working path, take it
           python3 patches/network/patch_v558_iroh_take_relay.py .
+          # [v559] the UI stops reporting dead node servers
+          python3 patches/network/patch_v559_hide_dead_nodes.py .
 
           # [v529] Runs LAST on purpose: its create_relay anchor carries the v489 text,
           # its secure_tcp anchor is the body left by patch_common_client_disable_e2ee,
