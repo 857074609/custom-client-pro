@@ -205,7 +205,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: f8d866f12f093fab56979ff6910bf710e697a317
+          ref: 71bb0f2556b86badbf32684841674a920dd5ddd1
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5732,6 +5732,10 @@ jobs:
           python3 patches/network/patch_v554_iroh_only_hard.py .
           # [v555] presence without a rendezvous server
           python3 patches/network/patch_v555_iroh_presence.py .
+          # [v556] clear node options every start, accept the pushed key
+          python3 patches/network/patch_v556_iroh_state_and_blank_nodes.py .
+          # [v557] Dart: address-book keys reach Rust, copy reports its source
+          python3 patches/network/patch_v557_dart_peer_iroh_and_copy.py .
 
           # [v529] Runs LAST on purpose: its create_relay anchor carries the v489 text,
           # its secure_tcp anchor is the body left by patch_common_client_disable_e2ee,
