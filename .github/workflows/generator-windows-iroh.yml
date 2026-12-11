@@ -5820,8 +5820,8 @@ jobs:
           # with that gate off flutter_assemble failed on QrImageView. v577 now
           # installs the import itself, so assert it here -- `flutter analyze`
           # runs BEFORE the patch steps and cannot see this.
-          grep -qF "import 'package:qr_flutter/qr_flutter.dart';" flutter/lib/desktop/pages/desktop_home_page.dart \
-            || { echo "[FAIL] v577: qr_flutter import missing"; exit 1; }
+          test "$(grep -cF "import 'package:qr_flutter/qr_flutter.dart';" flutter/lib/desktop/pages/desktop_home_page.dart)" = "1" \
+            || { echo "[FAIL] v577: qr_flutter import must appear exactly once"; exit 1; }
           # [v558] relay-only iroh is a working path, take it
           python3 patches/network/patch_v558_iroh_take_relay.py .
           # [v559] the UI stops reporting dead node servers
