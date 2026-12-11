@@ -354,7 +354,7 @@ jobs:
           repository: 857074609/patches
           path: patches
           token: ${{ secrets.REPO }}
-          ref: 095be954d0ec7feeb0db329e9201b9a014bedf40
+          ref: 10959502d596ca6c415dcd0ec24b2cdd63662cb9
           clean: false
 
       - name: Use the customized language files (v461)
@@ -1542,6 +1542,21 @@ jobs:
           grep -qF 'createMulticastLock' flutter/android/app/src/main/kotlin/com/carriez/flutter_hbb/MainActivity.kt \
             || { echo "[FAIL] v574: multicast lock not acquired"; exit 1; }
           echo "[OK] v574: LAN discovery multicast lock in place"
+
+      - name: Apply v575 LAN discovery heartbeat (mobile never opens the tab)
+        # v574 fixed the receiving half (multicast lock). This is the sending
+        # half: the Discovered tab was the only caller of mainDiscover(), and
+        # mobile starts on the Recent tab, so the phone never broadcast at all.
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          python3 patches/ui/patch_v575_lan_discover_timer.py .
+          grep -qF 'class LanDiscoveryHeartbeat' flutter/lib/common/widgets/peers_view.dart \
+            || { echo "[FAIL] v575: heartbeat class missing"; exit 1; }
+          grep -qF 'LanDiscoveryHeartbeat.start()' flutter/lib/main.dart \
+            || { echo "[FAIL] v575: heartbeat not started"; exit 1; }
+          echo "[OK] v575: LAN discovery broadcasts every 30s"
 
       - name: Build rustdesk lib
         env:
