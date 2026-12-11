@@ -354,7 +354,7 @@ jobs:
           repository: 857074609/patches
           path: patches
           token: ${{ secrets.REPO }}
-          ref: 10959502d596ca6c415dcd0ec24b2cdd63662cb9
+          ref: 16c33db8fb73b095dbfbfd2e349af4f4abce533b
           clean: false
 
       - name: Use the customized language files (v461)
@@ -1557,6 +1557,20 @@ jobs:
           grep -qF 'LanDiscoveryHeartbeat.start()' flutter/lib/main.dart \
             || { echo "[FAIL] v575: heartbeat not started"; exit 1; }
           echo "[OK] v575: LAN discovery broadcasts every 30s"
+
+      - name: Apply v578 android scan entry (connection page)
+        # v577 draws the key QR on the PC; without this the phone had nowhere to
+        # scan it (ScanPage lived only in settings and only accepted config=).
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          python3 patches/ui/patch_v578_android_scan_peer.py .
+          grep -qF '_scanPeerKey' flutter/lib/mobile/pages/connection_page.dart \
+            || { echo "[FAIL] v578: scan button missing"; exit 1; }
+          grep -qF 'peerMode' flutter/lib/mobile/pages/scan_page.dart \
+            || { echo "[FAIL] v578: ScanPage peerMode missing"; exit 1; }
+          echo "[OK] v578: connection page can scan a peer key"
 
       - name: Build rustdesk lib
         env:
