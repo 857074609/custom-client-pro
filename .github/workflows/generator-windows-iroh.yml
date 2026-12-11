@@ -117,7 +117,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 334453b980e0343ec323585835ac7e28744bd078
+      patches_sha: 1100e2eb42cd39b5022f8e9d71185207939b1a0d
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -205,7 +205,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 334453b980e0343ec323585835ac7e28744bd078
+          ref: 1100e2eb42cd39b5022f8e9d71185207939b1a0d
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5867,6 +5867,12 @@ jobs:
           # in-memory map and returned "" for it. Field: 7dc1 kept registering on
           # hbbs every 4s with the numeric id in clear text.
           python3 patches/network/patch_v579_iroh_only_reads_config2.py .
+          # [v580] The _local toml keeps the last rendezvous_server
+          # Config::update_latency() persisted, which names a real server. The
+          # loop is skipped so it is never dialled, but it stays readable on disk.
+          python3 patches/network/patch_v580_iroh_only_scrub_rendezvous.py .
+          grep -qF 'rendezvous_server scrubbed' libs/hbb_common/src/config.rs \
+            || { echo "[FAIL] v580: rendezvous_server scrub not injected"; exit 1; }
           grep -qF 'Config::get_option("iroh-only")' src/iroh_transport.rs \
             || { echo "[FAIL] v579: iroh_only does not read CONFIG2"; exit 1; }
 
