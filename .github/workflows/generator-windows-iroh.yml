@@ -117,7 +117,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: c8f39a7335f28688e269a38e07a6f104cf6a9230
+      patches_sha: 9fd74f305edab971770e4f66845223674e497f5c
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -205,7 +205,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: aa3e094c3a41d826025c3f5c7ce25311406f27d8
+          ref: 9fd74f305edab971770e4f66845223674e497f5c
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5813,6 +5813,13 @@ jobs:
           python3 patches/ui/patch_v577_iroh_key_qr.py .
           grep -qF '_buildIrohKeyQrButton' flutter/lib/desktop/pages/desktop_home_page.dart \
             || { echo "[FAIL] v577: QR button not injected"; exit 1; }
+          # The widget needs qr_flutter. The import used to arrive only via
+          # patch_qr_code.py (v138), which is gated on ui_mode + enableQrCode;
+          # with that gate off flutter_assemble failed on QrImageView. v577 now
+          # installs the import itself, so assert it here -- `flutter analyze`
+          # runs BEFORE the patch steps and cannot see this.
+          grep -qF "import 'package:qr_flutter/qr_flutter.dart';" flutter/lib/desktop/pages/desktop_home_page.dart \
+            || { echo "[FAIL] v577: qr_flutter import missing"; exit 1; }
           # [v558] relay-only iroh is a working path, take it
           python3 patches/network/patch_v558_iroh_take_relay.py .
           # [v559] the UI stops reporting dead node servers
