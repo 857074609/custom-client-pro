@@ -205,7 +205,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: eda23f7e704183e687a7a65f1ef957c1e3c998e4
+          ref: 442cf3dede1b7aa30823cbeb10009df76bb762dd
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -2687,8 +2687,17 @@ jobs:
 
       - name: Apply unlock PIN patch
         shell: bash
+        env:
+          # [force] The NyaTerm-style locked builds want the conf PIN to be
+          # authoritative even on an install that already stored one.
+          UNLOCK_PIN_FORCE: "1"
         run: |
           python3 patches/security/patch_unlock_pin.py
+          if [ -n "${UNLOCK_PIN:-}" ]; then
+            grep -qF 'UNLOCK_PIN_FORCE: bool = true' libs/hbb_common/src/config.rs \
+              || { echo "[FAIL] pin: force flag not compiled in"; exit 1; }
+            echo "[OK] pin: build-time PIN is authoritative"
+          fi
 
       - name: Lock settings without install (unlock PIN gate)
         shell: bash
