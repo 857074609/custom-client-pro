@@ -99,7 +99,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras).version }}
-      patches_sha: f0768427a0bfef972f2c111bd1f0e3bba809143a
+      patches_sha: 060d249d91d4aa22d9ad6e89da9f6f4fe6fb9e97
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -2180,6 +2180,29 @@ jobs:
           else
             echo "[SKIP] v463 multi-node: no payload (single node build)"
           fi
+
+      - name: hot network config + node picker (v454/v487/v518/v523/v526)
+        # The node table compiled above is invisible without this dialog: v463
+        # only writes config.rs, the picker and the five runtime endpoints come
+        # from v454. Win7 used to skip them, so its package looked single-node and
+        # the network page had three rows.
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          python3 patches/network/patch_hot_network_config.py .
+          python3 patches/ui/patch_hot_network_config_ui.py .
+          python3 patches/network/patch_v487_active_node_info.py .
+          python3 patches/ui/patch_v518_dialog_api_follows_stored_pick.py .
+          python3 patches/ui/patch_v523_node_one_writes_pin.py .
+          python3 patches/network/patch_v526_pin_port_normalize.py .
+          grep -qF 'deployNodes' flutter/lib/mobile/widgets/dialog.dart \
+            || { echo "[FAIL] v454: node picker missing"; exit 1; }
+          grep -qF 'irohRelay' flutter/lib/common.dart \
+            || { echo "[FAIL] v454: ServerConfig not extended"; exit 1; }
+          grep -qF 'p2pReflectors' flutter/lib/mobile/widgets/dialog.dart \
+            || { echo "[FAIL] v454: dialog fields missing"; exit 1; }
+          echo "[OK] v454: node picker + runtime endpoints are in the dialog"
 
       - name: Apply hwcodec zerolatency fork patch (v260)
         shell: bash
