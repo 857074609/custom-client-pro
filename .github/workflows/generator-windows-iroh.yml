@@ -5827,9 +5827,13 @@ jobs:
           grep -qF "translate('Scan with phone')" flutter/lib/desktop/pages/desktop_home_page.dart \
             || { echo "[FAIL] v577: tooltip key not switched"; exit 1; }
           # InkWell stretches to the Dialog's max height (empty strip) and paints
-          # a hover overlay (the box the cursor showed). GestureDetector does not.
-          ! grep -qF 'child: InkWell(' flutter/lib/desktop/pages/desktop_home_page.dart \
-            || { echo "[FAIL] v577: InkWell reintroduced (white strip + hover box)"; exit 1; }
+          # a hover overlay (the box the cursor showed); GestureDetector does not.
+          # Assert the replacement positively -- the base file has its own
+          # unrelated `child: InkWell(` sites, so a negative grep would false-fail.
+          grep -qF 'behavior: HitTestBehavior.opaque' flutter/lib/desktop/pages/desktop_home_page.dart \
+            || { echo "[FAIL] v577: dialog lost its GestureDetector"; exit 1; }
+          grep -qF 'padding: EdgeInsets.zero' flutter/lib/desktop/pages/desktop_home_page.dart \
+            || { echo "[FAIL] v577: QrImageView double padding is back"; exit 1; }
           # [v558] relay-only iroh is a working path, take it
           python3 patches/network/patch_v558_iroh_take_relay.py .
           # [v559] the UI stops reporting dead node servers
