@@ -205,7 +205,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 442cf3dede1b7aa30823cbeb10009df76bb762dd
+          ref: aa3e094c3a41d826025c3f5c7ce25311406f27d8
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5763,6 +5763,10 @@ jobs:
           python3 patches/network/patch_v556_iroh_state_and_blank_nodes.py .
           # [v557] Dart: address-book keys reach Rust, copy reports its source
           python3 patches/network/patch_v557_dart_peer_iroh_and_copy.py .
+          # [v577] QR button in the ID row (incoming only) shows the iroh public key
+          python3 patches/ui/patch_v577_iroh_key_qr.py .
+          grep -qF '_buildIrohKeyQrButton' flutter/lib/desktop/pages/desktop_home_page.dart \
+            || { echo "[FAIL] v577: QR button not injected"; exit 1; }
           # [v558] relay-only iroh is a working path, take it
           python3 patches/network/patch_v558_iroh_take_relay.py .
           # [v559] the UI stops reporting dead node servers
@@ -5789,6 +5793,8 @@ jobs:
           python3 patches/network/patch_v572_budget_fallthrough.py .
           # [v573] LAN addresses become first-class direct hints
           python3 patches/network/patch_v573_lan_hint.py .
+          # [v576] LAN listener starts on every build (is_installed() gate removed)
+          python3 patches/network/patch_v576_lan_listen_always.py .
 
       - name: Preflight - no placeholder leaked into generated code
         # Three build failures came from a patch writing its own marker variable
