@@ -2763,6 +2763,52 @@ jobs:
 
 
 
+      # [v577-env] The Flutter SDK cache is evicted regularly (repo cache is LRU
+      # capped at 10GB), and on a cold cache subosito/flutter-action extracts the
+      # SDK with `unzip`, which the windows-2022 runner's Git Bash does not ship:
+      #   setup.sh: line 52: unzip: command not found
+      #   mv: cannot stat '..._unzip_temp/flutter': No such file or directory
+      # The SDK then never lands, and the next step dies on `flutter doctor -v`
+      # ("The term 'flutter' is not recognized"). Make unzip available first.
+      - name: Ensure unzip for the Flutter SDK extraction
+        shell: bash
+        run: |
+          if command -v unzip >/dev/null 2>&1; then
+            echo "unzip already available: $(command -v unzip)"
+            exit 0
+          fi
+          choco install unzip -y --no-progress || echo "::warning::choco unzip failed, falling back to a shim"
+          if command -v unzip >/dev/null 2>&1; then
+            echo "unzip installed via chocolatey: $(command -v unzip)"
+            exit 0
+          fi
+          SHIM_DIR="$RUNNER_TEMP/unzip-shim"
+          mkdir -p "$SHIM_DIR"
+          cat > "$SHIM_DIR/unzip" <<'SHIM'
+          #!/bin/bash
+          # Minimal `unzip -q -o <archive> -d <dir>` for Git Bash.
+          archive=""
+          destdir="."
+          while [ $# -gt 0 ]; do
+            case "$1" in
+              -d) shift; destdir="$1" ;;
+              -*) ;;
+              *) archive="$1" ;;
+            esac
+            shift
+          done
+          [ -n "$archive" ] || { echo "unzip shim: no archive given" >&2; exit 1; }
+          mkdir -p "$destdir"
+          win_archive=$(cygpath -w "$archive")
+          win_dest=$(cygpath -w "$destdir")
+          powershell -NoProfile -NonInteractive -Command \
+            "Expand-Archive -LiteralPath '$win_archive' -DestinationPath '$win_dest' -Force" || exit 1
+          exit 0
+          SHIM
+          chmod +x "$SHIM_DIR/unzip"
+          echo "$SHIM_DIR" >> "$GITHUB_PATH"
+          echo "unzip shim installed: $SHIM_DIR/unzip"
+
       - name: Install flutter
         uses: subosito/flutter-action@v2.12.0 #https://github.com/subosito/flutter-action/issues/277
         with:
