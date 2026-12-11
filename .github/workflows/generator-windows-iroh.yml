@@ -117,7 +117,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 0157e2a969a18c9f9db92c5d41f7b903ab4b9785
+      patches_sha: c042ec01fc97c808add073a39ac7374beb7ab3b4
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -205,7 +205,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 0157e2a969a18c9f9db92c5d41f7b903ab4b9785
+          ref: c042ec01fc97c808add073a39ac7374beb7ab3b4
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5870,9 +5870,13 @@ jobs:
           # [v580] The _local toml keeps the last rendezvous_server
           # Config::update_latency() persisted, which names a real server. The
           # loop is skipped so it is never dialled, but it stays readable on disk.
+          # The field lives on Config2, so the scrub goes in Config2::load().
           python3 patches/network/patch_v580_iroh_only_scrub_rendezvous.py .
           grep -qF 'rendezvous_server scrubbed' libs/hbb_common/src/config.rs \
             || { echo "[FAIL] v580: rendezvous_server scrub not injected"; exit 1; }
+          awk '/impl Config2 \{/,/fn store\(&self\)/' libs/hbb_common/src/config.rs \
+            | grep -qF 'rendezvous_server scrubbed' \
+            || { echo "[FAIL] v580: scrub must sit in Config2::load(), not Config::load()"; exit 1; }
           grep -qF 'Config::get_option("iroh-only")' src/iroh_transport.rs \
             || { echo "[FAIL] v579: iroh_only does not read CONFIG2"; exit 1; }
 
