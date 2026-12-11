@@ -117,7 +117,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 6fd909d6f579661e7c35e57ffd6b22df556e6a6c
+      patches_sha: 334453b980e0343ec323585835ac7e28744bd078
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -205,7 +205,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 6fd909d6f579661e7c35e57ffd6b22df556e6a6c
+          ref: 334453b980e0343ec323585835ac7e28744bd078
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5862,6 +5862,13 @@ jobs:
           python3 patches/network/patch_v573_lan_hint.py .
           # [v576] LAN listener starts on every build (is_installed() gate removed)
           python3 patches/network/patch_v576_lan_listen_always.py .
+          # [v579] iroh_only() must read CONFIG2 (the _local toml) - the installer
+          # writes iroh-only=Y there, while ui_interface::get_option reads the
+          # in-memory map and returned "" for it. Field: 7dc1 kept registering on
+          # hbbs every 4s with the numeric id in clear text.
+          python3 patches/network/patch_v579_iroh_only_reads_config2.py .
+          grep -qF 'Config::get_option("iroh-only")' src/iroh_transport.rs \
+            || { echo "[FAIL] v579: iroh_only does not read CONFIG2"; exit 1; }
 
       - name: Preflight - no placeholder leaked into generated code
         # Three build failures came from a patch writing its own marker variable
