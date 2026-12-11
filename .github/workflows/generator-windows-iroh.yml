@@ -117,7 +117,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 75605ad093238d2f5ecab83183536d185f5d0dcb
+      patches_sha: d9335f2fbbd76c0424236ed8120b89573e710243
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -205,7 +205,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 75605ad093238d2f5ecab83183536d185f5d0dcb
+          ref: d9335f2fbbd76c0424236ed8120b89573e710243
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5878,13 +5878,13 @@ jobs:
           python3 patches/network/patch_v581_iroh_only_scrub_keys_confirmed.py .
           grep -qF 'keys_confirmed cleared' libs/hbb_common/src/config.rs \
             || { echo "[FAIL] v581: keys_confirmed scrub not injected"; exit 1; }
-          # The scrub must sit BEFORE an 'if store { config.store(); }' guard, or the
-          # store=true it sets is dropped. Find the scrub line, then require a guard
-          # after it (there are two such guards in the file - Config2::load and
-          # Config::load - so take the first one following the scrub, not the last).
-          awk '/keys_confirmed cleared/{k=NR} /if store \{/ && k && NR>k && NR-k<20 {s=NR} END{exit !(k>0 && s>k)}' \
+          # The scrub persists with an explicit config.store() rather than by raising
+          # the `store` flag: the flag's guard sits ABOVE this insertion point in the
+          # real tree (v531's block lands right after it), so raising it is dropped.
+          # Assert the explicit store is present inside the scrub block.
+          awk '/keys_confirmed cleared/{k=NR} /config\.store\(\);/{if(k && NR>k && NR-k<15) s=NR} END{exit !(k>0 && s>k)}' \
             libs/hbb_common/src/config.rs \
-            || { echo "[FAIL] v581: scrub must sit BEFORE the if-store guard, else store=true is lost"; exit 1; }
+            || { echo "[FAIL] v581: scrub needs its own config.store(), the store flag guard is above it"; exit 1; }
           grep -qF 'rendezvous_server scrubbed' libs/hbb_common/src/config.rs \
             || { echo "[FAIL] v580: rendezvous_server scrub not injected"; exit 1; }
           awk '/impl Config2 \{/,/fn store\(&self\)/' libs/hbb_common/src/config.rs \
