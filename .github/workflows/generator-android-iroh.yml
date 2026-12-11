@@ -353,7 +353,7 @@ jobs:
           repository: 857074609/patches
           path: patches
           token: ${{ secrets.REPO }}
-          ref: 3af81effab01fc4caf845888425e03817c419a36
+          ref: e47f3eb8ffc0304edfb145ed222b8dd4e86efee8
           clean: false
 
       - name: Use the customized language files (v461)
@@ -1526,6 +1526,21 @@ jobs:
           # guard: no placeholder may leak into generated sources
           ! grep -rnE 'MARKER|__M__' src libs/hbb_common/src flutter/lib --include='*.rs' --include='*.dart' | grep -v 'v5[0-9][0-9] ' || true
           echo "[OK] iroh chain applied"
+
+      - name: Apply v574 android multicast lock (LAN discovery)
+        # [v574] Without a WifiManager.MulticastLock Android drops the LAN
+        # discovery broadcasts, so a phone never learns the NodeId behind a
+        # nine-digit alias and answers "no iroh path". Desktop is untouched.
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          python3 patches/ui/patch_v574_android_multicast_lock.py .
+          grep -qF 'CHANGE_WIFI_MULTICAST_STATE' flutter/android/app/src/main/AndroidManifest.xml \
+            || { echo "[FAIL] v574: multicast permission missing"; exit 1; }
+          grep -qF 'createMulticastLock' flutter/android/app/src/main/kotlin/com/carriez/flutter_hbb/MainActivity.kt \
+            || { echo "[FAIL] v574: multicast lock not acquired"; exit 1; }
+          echo "[OK] v574: LAN discovery multicast lock in place"
 
       - name: Build rustdesk lib
         env:
