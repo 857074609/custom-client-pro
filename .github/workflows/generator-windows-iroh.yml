@@ -117,7 +117,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: b9462f76e104adec28d061d2314f6248168fa09b
+      patches_sha: ab4dfed9f34ab633908f0c2f4e4e351f808f2de5
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -205,7 +205,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: b9462f76e104adec28d061d2314f6248168fa09b
+          ref: ab4dfed9f34ab633908f0c2f4e4e351f808f2de5
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5824,6 +5824,8 @@ jobs:
             || { echo "[FAIL] v577: qr_flutter import must appear exactly once"; exit 1; }
           grep -qF "import 'package:flutter/material.dart' as material;" flutter/lib/desktop/pages/desktop_home_page.dart \
             || { echo "[FAIL] v577: material prefix import missing (Dialog is ambiguous without it)"; exit 1; }
+          grep -qF "translate('Scan with phone')" flutter/lib/desktop/pages/desktop_home_page.dart \
+            || { echo "[FAIL] v577: tooltip key not switched"; exit 1; }
           # [v558] relay-only iroh is a working path, take it
           python3 patches/network/patch_v558_iroh_take_relay.py .
           # [v559] the UI stops reporting dead node servers
