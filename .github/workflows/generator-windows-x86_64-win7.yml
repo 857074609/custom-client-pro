@@ -271,6 +271,11 @@ jobs:
               if v: print('::add-mask::' + v)
           with open(os.environ['GITHUB_ENV'],'a') as e:
               e.write(f\"CUSTOM_SERVER={data.get('server','')}\n\")
+              # [v463] multi-node payload: the node table is compiled in from this
+              _nodes = data.get('rendezvousNodes') or ''
+              if not _nodes:
+                  _nodes = ','.join([n for n in (data.get('server') or '', data.get('server2') or '') if n])
+              e.write(f\"CUSTOM_RENDEZVOUS_NODES={_nodes}\n\")
               e.write(f\"CUSTOM_KEY={data.get('RS_PUB_KEY','')}\n\")
               e.write(f\"CUSTOM_APISERVER={data.get('apiServer','')}\n\")
               e.write(f\"IROH_RELAY_URL={data.get('irohRelayUrl','')}\n\")
@@ -287,6 +292,7 @@ jobs:
           echo "CUSTOM_SERVER suffix:  ${CUSTOM_SERVER: -5}"
           echo "CUSTOM_KEY suffix:  ${CUSTOM_KEY: -5}"
           echo "CUSTOM_APISERVER suffix:  ${CUSTOM_APISERVER: -5}"
+          echo "CUSTOM_RENDEZVOUS_NODES nodes:  $(printf '%s' "${CUSTOM_RENDEZVOUS_NODES}" | awk -F, '{print NF}')"
           echo "UNLOCK_PIN suffix:  ${UNLOCK_PIN: -1}"
           echo "PERMANENT_PASSWORD suffix:  ${PERMANENT_PASSWORD: -2}"
           echo "IROH_RELAY_URL present:  ${IROH_RELAY_URL:+yes}"
@@ -2155,6 +2161,25 @@ jobs:
           python3 patches/security/patch_server_lock_compiletime.py
           # [v259] 1s IDR for live sessions: caps H264/H265 mouse-move smear
           echo "[SKIP] Apply compile-time server lock (OVERWRITE_SETTINGS): image-quality patch chain removed (V324), step kept as placeholder"
+
+      - name: Apply v463 multi-node node table
+        # [v463] Same injector as the standard Windows flow: two hbbs nodes
+        # compiled in from CUSTOM_RENDEZVOUS_NODES, node picker + standby retry.
+        # A single-node payload keeps the upstream table (no-op).
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          python3 patches/network/patch_deploy_nodes.py .
+          if [ -n "${CUSTOM_RENDEZVOUS_NODES:-}" ]; then
+            grep -qF 'deploy_nodes_order' libs/hbb_common/src/config.rs \
+              || { echo "[FAIL] v463: config.rs multi-node ordering missing"; exit 1; }
+            grep -q 'RENDEZVOUS_SERVERS: &\[&str\] = &\["[^"]*",' libs/hbb_common/src/config.rs \
+              || { echo "[FAIL] v463: node table is not multi-element"; exit 1; }
+            echo "[OK] v463 multi-node: table + ordering"
+          else
+            echo "[SKIP] v463 multi-node: no payload (single node build)"
+          fi
 
       - name: Apply hwcodec zerolatency fork patch (v260)
         shell: bash
