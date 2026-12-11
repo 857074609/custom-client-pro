@@ -112,7 +112,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras || '{}').version }}
-      patches_sha: 96cfc960733ca39b6c2cd849c9f33de3d0eb38c8
+      patches_sha: 376f375caea42c8778ad57a377fcd01220f11f74
     secrets:
       REPO: ${{ secrets.REPO }}
   build-rustdesk-android:
@@ -354,7 +354,7 @@ jobs:
           repository: 857074609/patches
           path: patches
           token: ${{ secrets.REPO }}
-          ref: 16c33db8fb73b095dbfbfd2e349af4f4abce533b
+          ref: 376f375caea42c8778ad57a377fcd01220f11f74
           clean: false
 
       - name: Use the customized language files (v461)
@@ -1571,6 +1571,34 @@ jobs:
           grep -qF 'peerMode' flutter/lib/mobile/pages/scan_page.dart \
             || { echo "[FAIL] v578: ScanPage peerMode missing"; exit 1; }
           echo "[OK] v578: connection page can scan a peer key"
+
+      - name: Apply v579-v581 iroh-only scrubs (android)
+        # The android line shares the iroh-only gate with the Windows line, so it
+        # needs the same three fixes. Until now the android workflow stopped at
+        # v578 and pinned patches 16c33db8, so the phone build kept the
+        # iroh-only=Y option unread (v579), the real rendezvous_server in the
+        # _local toml (v580) and the stale [keys_confirmed] map in the primary
+        # config (v581) - all readable on disk.
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          python3 patches/network/patch_v579_iroh_only_reads_config2.py .
+          python3 patches/network/patch_v580_iroh_only_scrub_rendezvous.py .
+          python3 patches/network/patch_v581_iroh_only_scrub_keys_confirmed.py .
+          grep -qF 'keys_confirmed cleared' libs/hbb_common/src/config.rs \
+            || { echo "[FAIL] v581: keys_confirmed scrub not injected"; exit 1; }
+          awk '/keys_confirmed cleared/{k=NR} /config\.store\(\);/{if(k && NR>k && NR-k<15) s=NR} END{exit !(k>0 && s>k)}' \
+            libs/hbb_common/src/config.rs \
+            || { echo "[FAIL] v581: scrub needs its own config.store(), the store flag guard is above it"; exit 1; }
+          grep -qF 'rendezvous_server scrubbed' libs/hbb_common/src/config.rs \
+            || { echo "[FAIL] v580: rendezvous_server scrub not injected"; exit 1; }
+          awk '/impl Config2 \{/,/fn store\(&self\)/' libs/hbb_common/src/config.rs \
+            | grep -qF 'rendezvous_server scrubbed' \
+            || { echo "[FAIL] v580: scrub must sit in Config2::load(), not Config::load()"; exit 1; }
+          grep -qF 'Config::get_option("iroh-only")' src/iroh_transport.rs \
+            || { echo "[FAIL] v579: iroh_only does not read CONFIG2"; exit 1; }
+          echo "[OK] v579-v581: iroh-only scrubs applied"
 
       - name: Build rustdesk lib
         env:
