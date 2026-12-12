@@ -5912,7 +5912,8 @@ jobs:
           # [v585] v584 renamed the dll but not the two places that load it by
           # literal name. The exe then fails LoadLibraryA, returns EXIT_FAILURE
           # before creating a window, and double-click shows nothing at all.
-          RD_IDENTITY_SCRUB: "1"
+          # The env var is on the step's env: block (v537 step), not here - a bare
+          # "NAME: value" line inside run: | is executed by bash and exits 127.
           python3 patches/network/patch_v585_dll_load_sites.py .
           grep -qF 'LoadLibraryA("libcore.dll")' flutter/windows/runner/main.cpp \
             || { echo "[FAIL] v585: main.cpp still loads the old dll name"; exit 1; }

@@ -1622,6 +1622,7 @@ jobs:
         env:
           PYTHONIOENCODING: utf-8
           RD_ANDROID_IDENTITY_SCRUB: "1"
+          RD_IDENTITY_SCRUB: "1"
         run: |
           python3 patches/network/patch_v583_android_identity_scrub.py .
           grep -qF 'name = "libcore"' Cargo.toml \
@@ -1645,7 +1646,8 @@ jobs:
           # [v585] The same loader literals on the desktop side. Android's Kotlin
           # loader is covered by v583; this keeps the .so/.dll literals in one
           # place so a tree that skipped v583 still ends up loadable.
-          RD_IDENTITY_SCRUB: "1"
+          # The env var lives on this step's env: block - a bare "NAME: value"
+          # line inside run: | is executed by bash and exits 127.
           python3 patches/network/patch_v585_dll_load_sites.py .
           grep -qF "DynamicLibrary.open('libcore.so')" flutter/lib/models/native_model.dart \
             || { echo "[FAIL] v585: native_model.dart still opens the old .so"; exit 1; }
