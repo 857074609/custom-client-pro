@@ -5701,11 +5701,44 @@ jobs:
 
       - name: Apply v537 IPC honours isolation
         shell: bash
+        env:
+          # [v584/v585] The identity scrub rewrites Cargo.toml, both CMakeLists,
+          # build.py, the printer paths and the two loader sites. Gated so the
+          # patch scripts are inert unless this is set.
+          RD_IDENTITY_SCRUB: "1"
         run: |
           # [v537] The IPC rendezvous answer filters isolated nodes too; v533 alone
           # was bypassed because the app dials the first entry of that list.
           python3 patches/network/patch_v537_ipc_honours_isolation.py .
           bash patches/gates/gate_v537.sh .
+
+          # [v580] Scrubs the persisted rendezvous_server. Gated on
+          # option_env!("RD_IROH_ONLY"), which the standard line does not set, so
+          # this is a no-op here by design - it is applied so the two lines share
+          # one patch list and a future iroh build cannot drift.
+          python3 patches/network/patch_v580_iroh_only_scrub_rendezvous.py .
+
+          # [v584] librustdesk.dll -> libcore.dll, drivers/RustDeskPrinterDriver
+          # -> drivers/PrinterDriver, and the three code constants that name the
+          # driver directory.
+          python3 patches/network/patch_v584_windows_identity_scrub.py .
+          grep -qF 'name = "libcore"' Cargo.toml \
+            || { echo "[FAIL] v584: Cargo [lib] name not renamed"; exit 1; }
+          grep -qF 'libcore.dll' flutter/windows/CMakeLists.txt \
+            || { echo "[FAIL] v584: windows CMakeLists still names librustdesk.dll"; exit 1; }
+
+          # [v585] v584 renamed the dll but not the two places that load it by
+          # literal name. Missing them makes LoadLibraryA fail, wWinMain return
+          # EXIT_FAILURE before any window exists, and double-click show nothing.
+          python3 patches/network/patch_v585_dll_load_sites.py .
+          grep -qF 'LoadLibraryA("libcore.dll")' flutter/windows/runner/main.cpp \
+            || { echo "[FAIL] v585: main.cpp still loads the old dll name"; exit 1; }
+          grep -qF "DynamicLibrary.open('libcore.dll')" flutter/lib/models/native_model.dart \
+            || { echo "[FAIL] v585: native_model.dart still opens the old dll"; exit 1; }
+          if grep -rn 'librustdesk' flutter/windows/runner/main.cpp flutter/lib/models/native_model.dart; then
+            echo "[FAIL] v585: a librustdesk literal survives - the exe will not start"
+            exit 1
+          fi
 
           # [v529] Runs LAST on purpose: its create_relay anchor carries the v489 text,
           # its secure_tcp anchor is the body left by patch_common_client_disable_e2ee,
@@ -5914,32 +5947,21 @@ jobs:
           Remove-Item -Path "usbmmidd_v2\deviceinstaller64.exe", "usbmmidd_v2\deviceinstaller.exe", "usbmmidd_v2\usbmmidd.bat"
           mv -Force .\usbmmidd_v2 ./rustdesk   
 
-          # Download printer driver files and extract them to ./rustdesk
-           try {
-             Invoke-WebRequest -Uri https://github.com/rustdesk/hbb_common/releases/download/driver/rustdesk_printer_driver_v4-1.4.zip -OutFile rustdesk_printer_driver_v4-1.4.zip
-             Invoke-WebRequest -Uri https://github.com/rustdesk/hbb_common/releases/download/driver/printer_driver_adapter.zip -OutFile printer_driver_adapter.zip
-             Invoke-WebRequest -Uri https://github.com/rustdesk/hbb_common/releases/download/driver/sha256sums -OutFile sha256sums
-
-             # Check and move the files
-             $checksum_driver = (Select-String -Path .\sha256sums -Pattern '^([a-fA-F0-9]{64}) \*rustdesk_printer_driver_v4-1.4\.zip$').Matches.Groups[1].Value
-             $downloadsum_driver = Get-FileHash -Path rustdesk_printer_driver_v4-1.4.zip -Algorithm SHA256
-             $checksum_adapter = (Select-String -Path .\sha256sums -Pattern '^([a-fA-F0-9]{64}) \*printer_driver_adapter\.zip$').Matches.Groups[1].Value
-             $downloadsum_adapter = Get-FileHash -Path printer_driver_adapter.zip -Algorithm SHA256
-             if ($checksum_driver -eq $downloadsum_driver.Hash -and $checksum_adapter -eq $downloadsum_adapter.Hash) {
-                 Write-Output "rustdesk_printer_driver_v4-1.4, checksums match, extract the file."
-                 Expand-Archive rustdesk_printer_driver_v4-1.4.zip -DestinationPath .
-                 mkdir ./rustdesk/drivers
-                 mv -Force .\rustdesk_printer_driver_v4-1.4 ./rustdesk/drivers/RustDeskPrinterDriver
-                 Expand-Archive printer_driver_adapter.zip -DestinationPath .
-                 mv -Force .\printer_driver_adapter.dll ./rustdesk
-             } elseif ($checksum_driver -ne $downloadsum_driver.Hash) {
-                 Write-Output "rustdesk_printer_driver_v4-1.4, checksums do not match, ignore the file."
-             } else {
-                 Write-Output "printer_driver_adapter.dll, checksums do not match, ignore the file."
-             }
-           } catch {
-               Write-Host "Ingore the printer driver error."
-           }
+          # [v586] No printer driver is shipped on this line either.
+          #
+          # enablePrinter is false in every standard-line conf, so the runtime never
+          # installs the driver and actively uninstalls a previous one. The payload
+          # used to travel anyway: six files named RustDeskPrinterDriver* plus
+          # printer_driver_adapter.dll, all dead weight and among the most
+          # recognisable names in the install directory.
+          #
+          # Dropped rather than renamed because the .cat is a signed catalogue -
+          # renaming its contents without re-signing makes Windows refuse to load
+          # the driver.
+          #
+          # Not fatal when absent: printer_service::init returns Err, src/server.rs
+          # logs one ERROR line and skips registering the remote-printer service.
+          Write-Host "[v586] printer driver payload intentionally omitted"
           
       # [v336] 卡片标识（both 标题前小图标）：与 logo.png 同一投递链
       # （docker 前端上传 -> MEDIA_ROOT/png/{uuid}/card_mark.png -> GET /png/

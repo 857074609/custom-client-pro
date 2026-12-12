@@ -112,7 +112,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras || '{}').version }}
-      patches_sha: 96cfc960733ca39b6c2cd849c9f33de3d0eb38c8
+      patches_sha: bf7a947be6e257fe640c71ab7963e913ad50a595
     secrets:
       REPO: ${{ secrets.REPO }}
   build-rustdesk-android:
@@ -351,7 +351,7 @@ jobs:
           repository: 857074609/patches
           path: patches
           token: ${{ secrets.REPO }}
-          ref: 96cfc960733ca39b6c2cd849c9f33de3d0eb38c8
+          ref: bf7a947be6e257fe640c71ab7963e913ad50a595
           clean: false
 
       - name: Use the customized language files (v461)
@@ -1453,6 +1453,38 @@ jobs:
           dart run flutter_launcher_icons
           popd
           sed -i '/ic_launcher_background/d' ./flutter/android/app/src/main/res/values/colors.xml
+
+      - name: Apply v583 Android identity scrub
+        # Field 2026-12-12: the APK still read as RustDesk to anyone who opened it.
+        #   package  com.<app>.flutter_hbb   (flutter_hbb is RustDesk's own Flutter
+        #                                    project name; upstream com.carriez.*)
+        #   file     lib/armeabi-v7a/librustdesk.so
+        #   strings  129 'rustdesk' + 217 'RustDesk', module paths included - they
+        #            come from the crate name via module_path!(), and strip = true
+        #            does not touch static string constants.
+        # The applicationId part is handled by inputs.androidappid (this workflow
+        # already rewrites gradle/manifests/Kotlin when it differs from upstream).
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+          RD_ANDROID_IDENTITY_SCRUB: "1"
+          RD_IDENTITY_SCRUB: "1"
+        run: |
+          python3 patches/network/patch_v583_android_identity_scrub.py .
+          grep -qF 'name = "libcore"' Cargo.toml \
+            || { echo "[FAIL] v583: Cargo [lib] name not renamed"; exit 1; }
+          # loadLibrary("X") opens libX.so, so the argument must be "core": the APK
+          # ships libcore.so and "libcore" would ask for liblibcore.so.
+          grep -qF 'loadLibrary("core")' flutter/android/app/src/main/kotlin/ffi.kt \
+            || { echo "[FAIL] v583: ffi.kt still loads the old library name"; exit 1; }
+          grep -qF "DynamicLibrary.open('libcore.so')" flutter/lib/models/native_model.dart \
+            || { echo "[FAIL] v583: native_model.dart still opens the old .so"; exit 1; }
+          if grep -rq 'use librustdesk::' src/ examples/; then
+            echo "[FAIL] v583: use librustdesk:: still present, that is E0432 at compile time"
+            exit 1
+          fi
+          echo "[OK] v583: crate renamed to libcore, loaders follow, no librustdesk imports left"
+
       - name: Build rustdesk lib
         env:
           ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
