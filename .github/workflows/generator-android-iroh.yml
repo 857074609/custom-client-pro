@@ -112,7 +112,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras || '{}').version }}
-      patches_sha: b554b7fe9e7221572e7450cfe0191ea6e6f3a270
+      patches_sha: 22f617865ec263c2849c0f330b0ee9e8c831a4d1
     secrets:
       REPO: ${{ secrets.REPO }}
   build-rustdesk-android:
@@ -354,7 +354,7 @@ jobs:
           repository: 857074609/patches
           path: patches
           token: ${{ secrets.REPO }}
-          ref: b554b7fe9e7221572e7450cfe0191ea6e6f3a270
+          ref: 22f617865ec263c2849c0f330b0ee9e8c831a4d1
           clean: false
 
       - name: Use the customized language files (v461)
@@ -1605,6 +1605,34 @@ jobs:
           grep -qF 'Config::get_option("iroh-only")' src/iroh_transport.rs \
             || { echo "[FAIL] v579: iroh_only does not read CONFIG2"; exit 1; }
           echo "[OK] v579-v581: iroh-only scrubs applied"
+
+      - name: Apply v583 Android identity scrub
+        # Field 2026-12-12: the APK still read as RustDesk to anyone who opened it.
+        #   package  com.Desk.flutter_hbb   (flutter_hbb is RustDesk's own Flutter
+        #                                    project name; upstream com.carriez.*)
+        #   file     lib/armeabi-v7a/librustdesk.so
+        #   strings  129 'rustdesk' + 217 'RustDesk' in the .so, module paths
+        #            included - they come from the crate name via module_path!(),
+        #            and strip = true does not touch static string constants.
+        # The applicationId part is handled by inputs.androidappid (the workflow
+        # already rewrites gradle/manifests/Kotlin when it differs from upstream);
+        # this step renames the crate, the loadLibrary call, build.py's artifact
+        # references, the three `use librustdesk::` sites and the prose strings.
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+          RD_ANDROID_IDENTITY_SCRUB: "1"
+        run: |
+          python3 patches/network/patch_v583_android_identity_scrub.py .
+          grep -qF 'name = "libcore"' Cargo.toml \
+            || { echo "[FAIL] v583: Cargo [lib] name not renamed"; exit 1; }
+          grep -qF 'loadLibrary("libcore")' flutter/android/app/src/main/kotlin/ffi.kt \
+            || { echo "[FAIL] v583: ffi.kt still loads the old library name"; exit 1; }
+          if grep -rq 'use librustdesk::' src/ examples/; then
+            echo "[FAIL] v583: use librustdesk:: still present, that is E0432 at compile time"
+            exit 1
+          fi
+          echo "[OK] v583: crate renamed to libcore, no librustdesk imports left"
 
       - name: Build rustdesk lib
         env:
