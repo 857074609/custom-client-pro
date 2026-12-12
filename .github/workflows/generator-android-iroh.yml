@@ -112,7 +112,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras || '{}').version }}
-      patches_sha: c1da8cea9d8f1c08a78b2e049d9c2b50c0f2d855
+      patches_sha: 2ce4201873695d30821d5601214756c9f0d72bea
     secrets:
       REPO: ${{ secrets.REPO }}
   build-rustdesk-android:
@@ -354,7 +354,7 @@ jobs:
           repository: 857074609/patches
           path: patches
           token: ${{ secrets.REPO }}
-          ref: c1da8cea9d8f1c08a78b2e049d9c2b50c0f2d855
+          ref: 2ce4201873695d30821d5601214756c9f0d72bea
           clean: false
 
       - name: Use the customized language files (v461)
@@ -1642,6 +1642,15 @@ jobs:
             exit 1
           fi
           echo "[OK] v583: crate renamed to libcore, loaders follow, no librustdesk imports left"
+          # [v585] The same loader literals on the desktop side. Android's Kotlin
+          # loader is covered by v583; this keeps the .so/.dll literals in one
+          # place so a tree that skipped v583 still ends up loadable.
+          RD_IDENTITY_SCRUB: "1"
+          python3 patches/network/patch_v585_dll_load_sites.py .
+          grep -qF "DynamicLibrary.open('libcore.so')" flutter/lib/models/native_model.dart \
+            || { echo "[FAIL] v585: native_model.dart still opens the old .so"; exit 1; }
+          grep -qF 'loadLibrary("core")' flutter/android/app/src/main/kotlin/ffi.kt \
+            || { echo "[FAIL] v585: ffi.kt must pass \"core\", not \"libcore\""; exit 1; }
 
       - name: Build rustdesk lib
         env:
