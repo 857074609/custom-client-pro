@@ -112,7 +112,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras || '{}').version }}
-      patches_sha: 3c6db9bbfdeb67d2ebfe574f8d4f2681934608c1
+      patches_sha: c1da8cea9d8f1c08a78b2e049d9c2b50c0f2d855
     secrets:
       REPO: ${{ secrets.REPO }}
   build-rustdesk-android:
@@ -354,7 +354,7 @@ jobs:
           repository: 857074609/patches
           path: patches
           token: ${{ secrets.REPO }}
-          ref: 3c6db9bbfdeb67d2ebfe574f8d4f2681934608c1
+          ref: c1da8cea9d8f1c08a78b2e049d9c2b50c0f2d855
           clean: false
 
       - name: Use the customized language files (v461)
@@ -1626,13 +1626,22 @@ jobs:
           python3 patches/network/patch_v583_android_identity_scrub.py .
           grep -qF 'name = "libcore"' Cargo.toml \
             || { echo "[FAIL] v583: Cargo [lib] name not renamed"; exit 1; }
-          grep -qF 'loadLibrary("libcore")' flutter/android/app/src/main/kotlin/ffi.kt \
+          # loadLibrary("X") opens libX.so, so the argument must be "core": the
+          # APK ships libcore.so and "libcore" would ask for liblibcore.so.
+          grep -qF 'loadLibrary("core")' flutter/android/app/src/main/kotlin/ffi.kt \
             || { echo "[FAIL] v583: ffi.kt still loads the old library name"; exit 1; }
+          # The Dart side opens the .so by filename and is what runs on Android.
+          grep -qF "DynamicLibrary.open('libcore.so')" flutter/lib/models/native_model.dart \
+            || { echo "[FAIL] v583: native_model.dart still opens librustdesk.so"; exit 1; }
           if grep -rq 'use librustdesk::' src/ examples/; then
             echo "[FAIL] v583: use librustdesk:: still present, that is E0432 at compile time"
             exit 1
           fi
-          echo "[OK] v583: crate renamed to libcore, no librustdesk imports left"
+          if grep -rqE '^\s*\("[^"]*",\s*"[^"]*RustDesk' src/lang/*.rs; then
+            echo "[FAIL] v583: a lang table still DISPLAYS RustDesk"
+            exit 1
+          fi
+          echo "[OK] v583: crate renamed to libcore, loaders follow, no librustdesk imports left"
 
       - name: Build rustdesk lib
         env:
