@@ -1390,6 +1390,15 @@ jobs:
           SUPER_P2P_REFLECTORS: ${{ fromJson(inputs.extras || '{}').custom_p2p_reflector || '' }}
         shell: bash
         run: |
+          # [v508a] MUST run before patch_super_p2p.py: the module it copies
+          # calls crate::common::stun_probe_port(). test_nat_ipv4() uses
+          # select_ok (one answer wins), so the tree never had two mapped ports
+          # to compare; stun_ipv4_test() binds a fresh socket per call, which
+          # makes the NAT port direction measurable. The windows line already
+          # had this step; without it android fails at
+          # `error[E0425]: cannot find function stun_probe_port in module
+          # crate::common` (run 48953443464 step 89).
+          python3 patches/network/patch_v508a_stun_probe_port.py .
           python3 patches/network/patch_super_p2p.py .
           # V200: drop the hbbs-trusting native test_nat_type (RFC-incorrect
           # same-host-2-port symmetric heuristic) and feed startup/mediator NAT
