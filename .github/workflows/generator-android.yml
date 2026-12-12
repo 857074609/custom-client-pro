@@ -112,7 +112,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras || '{}').version }}
-      patches_sha: 41ce5b5e290e75c03a83486e99e56b6bd587c9f3
+      patches_sha: db4a9d49943c517be79750e81d3fe5b4fc20f9bd
     secrets:
       REPO: ${{ secrets.REPO }}
   build-rustdesk-android:
@@ -351,7 +351,7 @@ jobs:
           repository: 857074609/patches
           path: patches
           token: ${{ secrets.REPO }}
-          ref: 41ce5b5e290e75c03a83486e99e56b6bd587c9f3
+          ref: db4a9d49943c517be79750e81d3fe5b4fc20f9bd
           clean: false
 
       - name: Use the customized language files (v461)
@@ -550,6 +550,49 @@ jobs:
         shell: bash
         run: |
           python3 patches/server/set_server.py
+
+      - name: Apply v472 second-API failover
+        # The builder locks api-server + api-server-2 (and key-2). Without this
+        # step the client only ever reads api-server, so the second control plane
+        # is stored and ignored: when the primary API is slow or down, every API
+        # call pays its timeout before failing. All UI API calls funnel through
+        # common::post_request, which is where the retry lives.
+        shell: bash
+        run: |
+          python3 patches/network/patch_v472_api_failover.py .
+          grep -qF 'Config::get_option("api-server-2")' src/common.rs \
+            || { echo "[FAIL] v472: second API server is not read"; exit 1; }
+          grep -qF 'post_request_once(&alt, &body, header).await' src/common.rs \
+            || { echo "[FAIL] v472: no retry on the alternate server"; exit 1; }
+          echo "[OK] v472: api failover wired into post_request"
+
+      - name: Apply v479 GET failover
+        shell: bash
+        run: |
+          # [v479] v472 covered POST only; the WebAuth probe and the GET endpoints
+          # kept hitting a dead primary.
+          python3 patches/network/patch_v479_get_failover.py .
+          grep -qF 'api_alt_url' src/common.rs \
+            || { echo "[FAIL] v479: GET failover helper missing"; exit 1; }
+          echo "[OK] v479: GET path shares the failover"
+
+      - name: Apply v499 no primary ping-pong
+        shell: bash
+        run: |
+          # [v499] A failure on the secondary used to clear the "primary is down"
+          # mark and immediately retry the primary, so every secondary error cost
+          # another primary timeout. Recovery belongs to the 120 s cooldown.
+          python3 patches/network/patch_v499_no_primary_pingpong.py .
+          grep -qF 'api_set_primary_down' src/common.rs \
+            || { echo "[FAIL] v499: primary-down marker missing"; exit 1; }
+          echo "[OK] v499: no ping-pong on secondary failure"
+
+      - name: Apply v501 failover direction
+        shell: bash
+        run: |
+          python3 patches/network/patch_v501_failover_direction.py .
+          echo "[OK] v501: failover direction fixed"
+
       - name: Apply v325 fps fast ramp
         if: fromJson(inputs.extras || '{}').image_quality_opt == 'true'
         shell: bash
