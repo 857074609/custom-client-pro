@@ -5767,6 +5767,8 @@ jobs:
 
       - name: Apply v537 IPC honours isolation
         shell: bash
+        env:
+          RD_IDENTITY_SCRUB: "1"
         run: |
           # [v537] The IPC rendezvous answer filters isolated nodes too; v533 alone
           # was bypassed because the app dials the first entry of that list.
@@ -5896,7 +5898,6 @@ jobs:
           # [v584] The bundle still ships librustdesk.dll and a
           # drivers/RustDeskPrinterDriver directory; both are readable by anyone
           # who opens the install dir.
-          RD_IDENTITY_SCRUB: "1"
           python3 patches/network/patch_v584_windows_identity_scrub.py .
           grep -qF 'name = "libcore"' Cargo.toml \
             || { echo "[FAIL] v584: Cargo [lib] name not renamed"; exit 1; }
