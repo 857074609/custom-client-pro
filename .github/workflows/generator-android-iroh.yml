@@ -1648,30 +1648,44 @@ jobs:
           # --force keeps the pinned CARGO_NDK_VERSION authoritative and costs
           # nothing extra here (the tool was being rebuilt every run anyway).
           cargo install cargo-ndk --version ${{ env.CARGO_NDK_VERSION }} --locked --force
-          # [v583] [lib] name is libcore, so cargo emits liblibcore.so; the APK
-          # must carry it as libcore.so (that is what ffi.kt loads). Resolve once,
-          # accepting either spelling so a rename cannot break the copy.
-          CORE_SO=$(ls ./target/${{ matrix.job.target }}/release/liblibcore.so 2>/dev/null \
-            || ls ./target/${{ matrix.job.target }}/release/libcore.so)
-          echo "v583 artifact: $CORE_SO"
           case ${{ matrix.job.target }} in
             aarch64-linux-android)
             ./flutter/ndk_arm64.sh
+              # [v583] resolve AFTER cargo ndk ran; [lib] name = libcore makes
+              # cargo emit liblibcore.so, the APK needs it as libcore.so.
+              CORE_SO=$(ls ./target/${{ matrix.job.target }}/release/liblibcore.so 2>/dev/null \
+                || ls ./target/${{ matrix.job.target }}/release/libcore.so)
+              echo "v583 artifact: $CORE_SO"
             mkdir -p ./flutter/android/app/src/main/jniLibs/arm64-v8a
             cp "$CORE_SO" ./flutter/android/app/src/main/jniLibs/arm64-v8a/libcore.so
             ;;
             armv7-linux-androideabi)
               ./flutter/ndk_arm.sh
+              # [v583] resolve AFTER cargo ndk ran; [lib] name = libcore makes
+              # cargo emit liblibcore.so, the APK needs it as libcore.so.
+              CORE_SO=$(ls ./target/${{ matrix.job.target }}/release/liblibcore.so 2>/dev/null \
+                || ls ./target/${{ matrix.job.target }}/release/libcore.so)
+              echo "v583 artifact: $CORE_SO"
               mkdir -p ./flutter/android/app/src/main/jniLibs/armeabi-v7a
               cp "$CORE_SO" ./flutter/android/app/src/main/jniLibs/armeabi-v7a/libcore.so
             ;;
             x86_64-linux-android)
               ./flutter/ndk_x64.sh
+              # [v583] resolve AFTER cargo ndk ran; [lib] name = libcore makes
+              # cargo emit liblibcore.so, the APK needs it as libcore.so.
+              CORE_SO=$(ls ./target/${{ matrix.job.target }}/release/liblibcore.so 2>/dev/null \
+                || ls ./target/${{ matrix.job.target }}/release/libcore.so)
+              echo "v583 artifact: $CORE_SO"
               mkdir -p ./flutter/android/app/src/main/jniLibs/x86_64
               cp "$CORE_SO" ./flutter/android/app/src/main/jniLibs/x86_64/libcore.so
             ;;
             i686-linux-android)
               ./flutter/ndk_x86.sh
+              # [v583] resolve AFTER cargo ndk ran; [lib] name = libcore makes
+              # cargo emit liblibcore.so, the APK needs it as libcore.so.
+              CORE_SO=$(ls ./target/${{ matrix.job.target }}/release/liblibcore.so 2>/dev/null \
+                || ls ./target/${{ matrix.job.target }}/release/libcore.so)
+              echo "v583 artifact: $CORE_SO"
               mkdir -p ./flutter/android/app/src/main/jniLibs/x86
               cp "$CORE_SO" ./flutter/android/app/src/main/jniLibs/x86/libcore.so
             ;;
@@ -1711,7 +1725,7 @@ jobs:
           JAVA_HOME: /usr/lib/jvm/java-17-openjdk-amd64
         run: |
           export PATH=/usr/lib/jvm/java-17-openjdk-amd64/bin:$PATH
-          # [v583] same resolution as the build step: liblibcore.so -> libcore.so
+          # [v583] liblibcore.so is already on disk here (the build step produced it).
           CORE_SO=$(ls ./target/${{ matrix.job.target }}/release/liblibcore.so 2>/dev/null \
             || ls ./target/${{ matrix.job.target }}/release/libcore.so)
           echo "v583 artifact: $CORE_SO"
