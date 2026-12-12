@@ -99,7 +99,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras).version }}
-      patches_sha: 253aac8e9f45bf66a7c405d2a0fe6167554e57f6
+      patches_sha: 651a72fa98b4c0d12f1fa9d12dbadcdf070ac73d
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -186,7 +186,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 253aac8e9f45bf66a7c405d2a0fe6167554e57f6
+          ref: 651a72fa98b4c0d12f1fa9d12dbadcdf070ac73d
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -2534,6 +2534,9 @@ jobs:
         shell: bash
         run: |
           python3 patches/ui/patch_invite.py .
+          # [v580-win7] Win7 keeps the classic channel: replace the share link
+          # with the classic form after the module itself is installed.
+          python3 patches/ui/patch_invite_win7.py .
           # patch_invite.py installs the Dart module unconditionally but SKIPS a
           # Rust/Dart anchor that is absent (tolerant), so assert the pieces that
           # must survive -- otherwise the green Invite button silently does
