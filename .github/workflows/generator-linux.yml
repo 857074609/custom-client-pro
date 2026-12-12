@@ -810,7 +810,7 @@ jobs:
           # 8000ms auto-iroh 预算，白等 8 秒才回落。v301 把等待条件收紧为
           # 「纯 Relay」，mixed 直接放行；等待上限 10s -> 3s。
           python3 patches/iroh/patch_iroh_mixed_ok.py .
-          grep -qF 'HOLD_MS_DIRECT_FIRST: u64 = 3_000' ./src/iroh_transport.rs \
+          grep -qE 'HOLD_MS_DIRECT_FIRST: u64 = (3_000|800)' ./src/iroh_transport.rs \
             || { echo "[FAIL] v301: iroh hold not bounded to 3s"; exit 1; }
           # [v441] iroh 1.x dropped ConnectionType: the gate is now expressed on the
           # path snapshot. Only a relay-only path may wait for hole punching;
