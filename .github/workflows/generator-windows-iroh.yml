@@ -117,7 +117,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: e3930f28f246526b472400ad61555bebfdcd1eb1
+      patches_sha: 401a434f44f444499cf96ed7000032b7023667fa
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -205,7 +205,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: e3930f28f246526b472400ad61555bebfdcd1eb1
+          ref: 401a434f44f444499cf96ed7000032b7023667fa
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5907,6 +5907,19 @@ jobs:
             || { echo "[FAIL] v584: printer driver path not renamed"; exit 1; }
           if grep -rq 'use librustdesk::' src/ examples/; then
             echo "[FAIL] v584: use librustdesk:: still present, that is E0432 at compile time"
+            exit 1
+          fi
+          # [v585] v584 renamed the dll but not the two places that load it by
+          # literal name. The exe then fails LoadLibraryA, returns EXIT_FAILURE
+          # before creating a window, and double-click shows nothing at all.
+          RD_IDENTITY_SCRUB: "1"
+          python3 patches/network/patch_v585_dll_load_sites.py .
+          grep -qF 'LoadLibraryA("libcore.dll")' flutter/windows/runner/main.cpp \
+            || { echo "[FAIL] v585: main.cpp still loads the old dll name"; exit 1; }
+          grep -qF "DynamicLibrary.open('libcore.dll')" flutter/lib/models/native_model.dart \
+            || { echo "[FAIL] v585: native_model.dart still opens the old dll"; exit 1; }
+          if grep -rn 'librustdesk' flutter/windows/runner/main.cpp flutter/lib/models/native_model.dart; then
+            echo "[FAIL] v585: a librustdesk literal survives - the exe will not start"
             exit 1
           fi
           grep -qF 'rendezvous_server scrubbed' libs/hbb_common/src/config.rs \
