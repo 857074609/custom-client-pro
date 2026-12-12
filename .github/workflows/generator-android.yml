@@ -112,7 +112,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras || '{}').version }}
-      patches_sha: f796338c09c5f4f604c48b7326901edbd9d1c87c
+      patches_sha: 4abc207a4e22074d1f2d8132672ff1ea3ccb6926
     secrets:
       REPO: ${{ secrets.REPO }}
   build-rustdesk-android:
@@ -351,7 +351,7 @@ jobs:
           repository: 857074609/patches
           path: patches
           token: ${{ secrets.REPO }}
-          ref: f796338c09c5f4f604c48b7326901edbd9d1c87c
+          ref: 4abc207a4e22074d1f2d8132672ff1ea3ccb6926
           clean: false
 
       - name: Use the customized language files (v461)
@@ -1003,16 +1003,6 @@ jobs:
           grep -qF 'const RELAY_ONLINE_WAIT_COLD' ./src/iroh_transport.rs \
             || { echo "[FAIL] v587: cold relay wait missing"; exit 1; }
           echo "[OK] v587: relay warmed at bind, cold budgets split 1500ms/4000ms"
-          # [v588 hold-short] A relay-only dial used to withhold the first frame
-          # for up to 3000 ms to buy a direct path that v443 upgrades on the live
-          # connection anyway (`Prefer` implements iroh's `PathSelector`). 800 ms
-          # still covers an immediately-punchable peer, so the common fast path is
-          # still handed over as direct with no visible switch; anything slower now
-          # shows a picture instead of a spinner and upgrades in the background.
-          python3 patches/network/patch_v588_hold_short.py .
-          grep -qF 'const HOLD_MS_DIRECT_FIRST: u64 = 800;' ./src/iroh_transport.rs \
-            || { echo "[FAIL] v588: direct-first hold not shortened"; exit 1; }
-          echo "[OK] v588: relay session handed over at once, direct upgrade runs in the background"
           # [v454] iroh may carry the path-selector feature set by then:
           # `iroh = { version = "1.5.0", features = [...] }` is the same dep.
           (grep -q '^iroh = "1.5.0"' ./Cargo.toml || grep -q '^iroh = { version = "1.5.0"' ./Cargo.toml) || { echo "[FAIL] Cargo.toml missing iroh 1.5.0 dep"; exit 1; }
