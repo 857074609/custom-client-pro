@@ -112,7 +112,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras || '{}').version }}
-      patches_sha: 376f375caea42c8778ad57a377fcd01220f11f74
+      patches_sha: b554b7fe9e7221572e7450cfe0191ea6e6f3a270
     secrets:
       REPO: ${{ secrets.REPO }}
   build-rustdesk-android:
@@ -354,7 +354,7 @@ jobs:
           repository: 857074609/patches
           path: patches
           token: ${{ secrets.REPO }}
-          ref: 376f375caea42c8778ad57a377fcd01220f11f74
+          ref: b554b7fe9e7221572e7450cfe0191ea6e6f3a270
           clean: false
 
       - name: Use the customized language files (v461)
@@ -1588,6 +1588,12 @@ jobs:
           python3 patches/network/patch_v581_iroh_only_scrub_keys_confirmed.py .
           grep -qF 'keys_confirmed cleared' libs/hbb_common/src/config.rs \
             || { echo "[FAIL] v581: keys_confirmed scrub not injected"; exit 1; }
+          # [v582] force-relay must reach the iroh path too.
+          python3 patches/network/patch_v582_iroh_honours_force_relay.py .
+          grep -qF 'connect_stream_forced' src/iroh_transport.rs \
+            || { echo "[FAIL] v582: connect_stream_forced missing"; exit 1; }
+          grep -qF 'connect_stream_forced(peer, sid, v582_force_relay)' src/client.rs \
+            || { echo "[FAIL] v582: start_iroh does not pass force_relay down"; exit 1; }
           awk '/keys_confirmed cleared/{k=NR} /config\.store\(\);/{if(k && NR>k && NR-k<15) s=NR} END{exit !(k>0 && s>k)}' \
             libs/hbb_common/src/config.rs \
             || { echo "[FAIL] v581: scrub needs its own config.store(), the store flag guard is above it"; exit 1; }

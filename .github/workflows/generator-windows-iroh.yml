@@ -117,7 +117,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: d9335f2fbbd76c0424236ed8120b89573e710243
+      patches_sha: 5ed13e15e0892c9f7e843e92d1cf2831fbd97530
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -205,7 +205,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: d9335f2fbbd76c0424236ed8120b89573e710243
+          ref: 5ed13e15e0892c9f7e843e92d1cf2831fbd97530
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5885,6 +5885,14 @@ jobs:
           awk '/keys_confirmed cleared/{k=NR} /config\.store\(\);/{if(k && NR>k && NR-k<15) s=NR} END{exit !(k>0 && s>k)}' \
             libs/hbb_common/src/config.rs \
             || { echo "[FAIL] v581: scrub needs its own config.store(), the store flag guard is above it"; exit 1; }
+          # [v582] The per-card force-relay switch only ever gated the classic punch;
+          # iroh ignored it and punched anyway, so the session showed as direct
+          # however the card was set.
+          python3 patches/network/patch_v582_iroh_honours_force_relay.py .
+          grep -qF 'connect_stream_forced' src/iroh_transport.rs \
+            || { echo "[FAIL] v582: connect_stream_forced missing"; exit 1; }
+          grep -qF 'connect_stream_forced(peer, sid, v582_force_relay)' src/client.rs \
+            || { echo "[FAIL] v582: start_iroh does not pass force_relay down"; exit 1; }
           grep -qF 'rendezvous_server scrubbed' libs/hbb_common/src/config.rs \
             || { echo "[FAIL] v580: rendezvous_server scrub not injected"; exit 1; }
           awk '/impl Config2 \{/,/fn store\(&self\)/' libs/hbb_common/src/config.rs \
