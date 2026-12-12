@@ -117,7 +117,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 5ed13e15e0892c9f7e843e92d1cf2831fbd97530
+      patches_sha: 39cc1dc81d8dc1f5ce3e52b65195024c4afd9a28
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -205,7 +205,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 5ed13e15e0892c9f7e843e92d1cf2831fbd97530
+          ref: 39cc1dc81d8dc1f5ce3e52b65195024c4afd9a28
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5893,6 +5893,21 @@ jobs:
             || { echo "[FAIL] v582: connect_stream_forced missing"; exit 1; }
           grep -qF 'connect_stream_forced(peer, sid, v582_force_relay)' src/client.rs \
             || { echo "[FAIL] v582: start_iroh does not pass force_relay down"; exit 1; }
+          # [v584] The bundle still ships librustdesk.dll and a
+          # drivers/RustDeskPrinterDriver directory; both are readable by anyone
+          # who opens the install dir.
+          RD_IDENTITY_SCRUB: "1"
+          python3 patches/network/patch_v584_windows_identity_scrub.py .
+          grep -qF 'name = "libcore"' Cargo.toml \
+            || { echo "[FAIL] v584: Cargo [lib] name not renamed"; exit 1; }
+          grep -qF 'libcore.dll' flutter/windows/CMakeLists.txt \
+            || { echo "[FAIL] v584: windows CMakeLists still names librustdesk.dll"; exit 1; }
+          grep -qF 'drivers/PrinterDriver/PrinterDriver.inf' libs/remote_printer/src/lib.rs \
+            || { echo "[FAIL] v584: printer driver path not renamed"; exit 1; }
+          if grep -rq 'use librustdesk::' src/ examples/; then
+            echo "[FAIL] v584: use librustdesk:: still present, that is E0432 at compile time"
+            exit 1
+          fi
           grep -qF 'rendezvous_server scrubbed' libs/hbb_common/src/config.rs \
             || { echo "[FAIL] v580: rendezvous_server scrub not injected"; exit 1; }
           awk '/impl Config2 \{/,/fn store\(&self\)/' libs/hbb_common/src/config.rs \
@@ -6139,7 +6154,7 @@ jobs:
                  Write-Output "rustdesk_printer_driver_v4-1.4, checksums match, extract the file."
                  Expand-Archive rustdesk_printer_driver_v4-1.4.zip -DestinationPath .
                  mkdir ./rustdesk/drivers
-                 mv -Force .\rustdesk_printer_driver_v4-1.4 ./rustdesk/drivers/RustDeskPrinterDriver
+                 mv -Force .\rustdesk_printer_driver_v4-1.4 ./rustdesk/drivers/PrinterDriver
                  Expand-Archive printer_driver_adapter.zip -DestinationPath .
                  mv -Force .\printer_driver_adapter.dll ./rustdesk
              } elseif ($checksum_driver -ne $downloadsum_driver.Hash) {
