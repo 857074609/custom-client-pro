@@ -113,7 +113,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: b9efa18bdebef599a1d3cd9bb672ff8fc144f1f3
+      patches_sha: b5522677321dabd271c4b0137b6d929a71a2d905
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: b9efa18bdebef599a1d3cd9bb672ff8fc144f1f3
+          ref: b5522677321dabd271c4b0137b6d929a71a2d905
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -3365,6 +3365,16 @@ jobs:
           grep -qF 'const RELAY_ONLINE_WAIT_COLD' ./src/iroh_transport.rs \
             || { echo "[FAIL] v587: cold relay wait missing"; exit 1; }
           echo "[OK] v587: relay warmed at bind, cold budgets split 1500ms/4000ms"
+          # [v588 hold-short] A relay-only dial used to withhold the first frame
+          # for up to 3000 ms to buy a direct path that v443 upgrades on the live
+          # connection anyway (`Prefer` implements iroh's `PathSelector`). 800 ms
+          # still covers an immediately-punchable peer, so the common fast path is
+          # still handed over as direct with no visible switch; anything slower now
+          # shows a picture instead of a spinner and upgrades in the background.
+          python3 patches/network/patch_v588_hold_short.py .
+          grep -qF 'const HOLD_MS_DIRECT_FIRST: u64 = 800;' ./src/iroh_transport.rs \
+            || { echo "[FAIL] v588: direct-first hold not shortened"; exit 1; }
+          echo "[OK] v588: relay session handed over at once, direct upgrade runs in the background"
           grep -q "iroh_public_key_for_ui" ./src/flutter_ffi.rs || { echo "[FAIL] flutter_ffi.rs missing iroh node id bridge (IP Direct panel would show no iroh row)"; exit 1; }
           # [v443] the dep now carries the unstable-custom-transports feature, so
           # accept both the bare string form and the table form.
