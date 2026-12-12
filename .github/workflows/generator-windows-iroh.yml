@@ -117,7 +117,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 401a434f44f444499cf96ed7000032b7023667fa
+      patches_sha: b9efa18bdebef599a1d3cd9bb672ff8fc144f1f3
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -205,7 +205,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 401a434f44f444499cf96ed7000032b7023667fa
+          ref: b9efa18bdebef599a1d3cd9bb672ff8fc144f1f3
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -3415,6 +3415,22 @@ jobs:
           grep -q "Prefer::new(" ./src/iroh_transport.rs || { echo "[FAIL] v443: selector not installed in the transport"; exit 1; }
           echo "[OK] v443: iroh path selector installed (off via IROH_PATH_SELECTOR=0)"
           grep -q "pub struct IrohEndpoint" ./src/iroh_transport.rs || { echo "[FAIL] iroh_transport.rs missing"; exit 1; }
+          # [v587 warm-on-bind] `bind()` only binds the local socket; iroh 1.5.0
+          # documents that the endpoint "almost certainly hasn't finished picking a
+          # relay" when it returns. Nothing waited for that, so the FIRST dial of a
+          # cold process raced a relay session that did not exist yet, then paid the
+          # 250 ms prewarm head miss, the 1200 ms relay wait and the 3000 ms direct
+          # promotion window in sequence. Field symptom: the first connection is very
+          # slow and every later one is instant (a desktop, whose process lives for
+          # hours, pays the cost once and never sees it).
+          python3 patches/network/patch_v587_warm_on_bind.py .
+          grep -qF '[v587 warm-on-bind] home relay ready' ./src/iroh_transport.rs \
+            || { echo "[FAIL] v587: relay not warmed at bind"; exit 1; }
+          grep -qF 'const V221_PREWARM_HEAD_MS_COLD' ./src/iroh_transport.rs \
+            || { echo "[FAIL] v587: cold prewarm budget missing"; exit 1; }
+          grep -qF 'const RELAY_ONLINE_WAIT_COLD' ./src/iroh_transport.rs \
+            || { echo "[FAIL] v587: cold relay wait missing"; exit 1; }
+          echo "[OK] v587: relay warmed at bind, cold budgets split 1500ms/4000ms"
           grep -q "iroh_public_key_for_ui" ./src/flutter_ffi.rs || { echo "[FAIL] flutter_ffi.rs missing iroh node id bridge (IP Direct panel would show no iroh row)"; exit 1; }
           # [v443] the dep now carries the unstable-custom-transports feature, so
           # accept both the bare string form and the table form.
