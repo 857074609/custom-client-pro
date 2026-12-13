@@ -276,8 +276,14 @@ jobs:
               # server/server2 and never wrote CUSTOM_APISERVER2, so node 2 was
               # silently compiled as node 1 and share links always pointed at
               # node 1.
-              _srv1 = data.get('server') or data.get('serverIP') or ''
-              _srv2 = data.get('server2') or data.get('serverIP2') or ''
+              _nodes = data.get('rendezvousNodes') or ''
+              _nl = [n.strip() for n in _nodes.split(',') if n.strip()]
+              _srv1 = data.get('server') or data.get('serverIP') or (_nl[0] if _nl else '')
+              _srv2 = data.get('server2') or data.get('serverIP2') or (_nl[1] if len(_nl) > 1 else '')
+              # [win7-node2] A empty CUSTOM_SERVER compiles an empty
+              # rendezvous_server: the mediator then loops on "server restart"
+              # and never prints an address. Never emit empty here.
+              assert _srv1, 'CUSTOM_SERVER resolved empty - check serverIP/rendezvousNodes in conf'
               e.write(f\"CUSTOM_SERVER={_srv1}\n\")
               e.write(f\"CUSTOM_SERVER2={_srv2}\n\")
               # [v463] multi-node payload: the node table is compiled in from this
