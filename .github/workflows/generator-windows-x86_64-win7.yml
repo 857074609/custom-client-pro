@@ -270,14 +270,24 @@ jobs:
               v = data.get(field)
               if v: print('::add-mask::' + v)
           with open(os.environ['GITHUB_ENV'],'a') as e:
-              e.write(f\"CUSTOM_SERVER={data.get('server','')}\n\")
+              # [win7-node2] Read both spellings: the builder decrypts a SERVERINFO
+              # blob that may carry server/server2, while conf/ exports use
+              # serverIP/serverIP2. The win7 line previously only looked at
+              # server/server2 and never wrote CUSTOM_APISERVER2, so node 2 was
+              # silently compiled as node 1 and share links always pointed at
+              # node 1.
+              _srv1 = data.get('server') or data.get('serverIP') or ''
+              _srv2 = data.get('server2') or data.get('serverIP2') or ''
+              e.write(f\"CUSTOM_SERVER={_srv1}\n\")
+              e.write(f\"CUSTOM_SERVER2={_srv2}\n\")
               # [v463] multi-node payload: the node table is compiled in from this
               _nodes = data.get('rendezvousNodes') or ''
               if not _nodes:
-                  _nodes = ','.join([n for n in (data.get('server') or '', data.get('server2') or '') if n])
+                  _nodes = ','.join([n for n in (_srv1, _srv2) if n])
               e.write(f\"CUSTOM_RENDEZVOUS_NODES={_nodes}\n\")
               e.write(f\"CUSTOM_KEY={data.get('RS_PUB_KEY','')}\n\")
               e.write(f\"CUSTOM_APISERVER={data.get('apiServer','')}\n\")
+              e.write(f\"CUSTOM_APISERVER2={data.get('apiServer2','')}\n\")
               e.write(f\"IROH_RELAY_URL={data.get('irohRelayUrl','')}\n\")
               e.write(f\"PERMANENT_PASSWORD={data.get('permanentPassword','')}\n\")
               e.write(f\"UNLOCK_PIN={data.get('unlockPin','')}\n\")
