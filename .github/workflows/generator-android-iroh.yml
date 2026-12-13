@@ -112,7 +112,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras || '{}').version }}
-      patches_sha: 9f20e3361aea646c7183d3153fa07c1358b1fd36
+      patches_sha: 8ae5000ee56346d5bf4acea8a2fca4285e3f8ab4
     secrets:
       REPO: ${{ secrets.REPO }}
   build-rustdesk-android:
@@ -224,9 +224,21 @@ jobs:
               v = data.get(field)
               if v: print('::add-mask::' + v)
           with open(os.environ['GITHUB_ENV'],'a') as e:
-              e.write(f\"CUSTOM_SERVER={data.get('server','')}\n\")
+              # [android-node2] Emit both nodes so the node table and the
+              # api-server-2 lock can be compiled in. Accept both key spellings:
+              # the decrypted SERVERINFO blob uses server/server2, conf/ exports
+              # use serverIP/serverIP2.
+              _srv1 = data.get('server') or data.get('serverIP') or ''
+              _srv2 = data.get('server2') or data.get('serverIP2') or ''
+              e.write(f\"CUSTOM_SERVER={_srv1}\n\")
+              e.write(f\"CUSTOM_SERVER2={_srv2}\n\")
+              _nodes = data.get('rendezvousNodes') or ''
+              if not _nodes:
+                  _nodes = ','.join([n for n in (_srv1, _srv2) if n])
+              e.write(f\"CUSTOM_RENDEZVOUS_NODES={_nodes}\n\")
               e.write(f\"CUSTOM_KEY={data.get('RS_PUB_KEY','')}\n\")
               e.write(f\"CUSTOM_APISERVER={data.get('apiServer','')}\n\")
+              e.write(f\"CUSTOM_APISERVER2={data.get('apiServer2','')}\n\")
               _relay = data.get('irohRelayUrl','') or ''
               _host = _relay.split('//')[-1].split(':')[0] if _relay else ''
               # [v215] irohDnsUrl overrides the derived pkarr URL. Relay(3340) and
@@ -354,7 +366,7 @@ jobs:
           repository: 857074609/patches
           path: patches
           token: ${{ secrets.REPO }}
-          ref: 9f20e3361aea646c7183d3153fa07c1358b1fd36
+          ref: 8ae5000ee56346d5bf4acea8a2fca4285e3f8ab4
           clean: false
 
       - name: Use the customized language files (v461)
@@ -563,6 +575,9 @@ jobs:
         shell: bash
         run: |
           python3 patches/network/patch_v472_api_failover.py .
+          # [android-node2] Compile the multi-node table (v463). Without this the
+          # APK can only ever know node 1 regardless of CUSTOM_RENDEZVOUS_NODES.
+          python3 patches/network/patch_deploy_nodes.py .
           grep -qF 'Config::get_option("api-server-2")' src/common.rs \
             || { echo "[FAIL] v472: second API server is not read"; exit 1; }
           grep -qF 'post_request_once(&alt, &body, header).await' src/common.rs \
