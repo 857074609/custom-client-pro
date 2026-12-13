@@ -2440,6 +2440,30 @@ jobs:
       # https://github.com/flutter/flutter/issues/155685
       - name: Replace engine with rustdesk custom flutter engine
         run: |
+          # [v580g] Self-healing: the dedicated fallback step does not always run
+          # (2026-12-13 runs: flutter-action's setup.sh hit "unzip: command not
+          # found" and the SDK never landed, then this step died on
+          # "'flutter' is not recognized"). Check and install right here so the
+          # engine replacement can never be blocked by a missing SDK again.
+          if (-not (Get-Command flutter -ErrorAction SilentlyContinue)) {
+            $p = "C:\hostedtoolcache\windows\flutter\stable-${{ env.FLUTTER_VERSION }}-x64"
+            if (-not (Test-Path "$p\bin\flutter.bat")) {
+              Write-Host "[v580g] flutter missing, installing to $p"
+              $zip = Join-Path $env:RUNNER_TEMP "flutter_sdk.zip"
+              curl.exe -fsSL --retry 3 -o $zip "https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_${{ env.FLUTTER_VERSION }}-stable.zip"
+              $tmp = Join-Path $env:RUNNER_TEMP "_flutter_sdk"
+              Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
+              New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+              tar.exe -xf $zip -C $tmp
+              if (Test-Path $p) { Remove-Item -Recurse -Force $p }
+              New-Item -ItemType Directory -Force -Path (Split-Path $p) | Out-Null
+              Move-Item "$tmp\flutter" $p
+            }
+            git config --global --add safe.directory $p
+            [IO.File]::AppendAllText($env:GITHUB_PATH, "$p\bin`n")
+            [IO.File]::AppendAllText($env:GITHUB_PATH, "$p\bin\cache\dart-sdk\bin`n")
+            $env:PATH = "$p\bin;$p\bin\cache\dart-sdk\bin;$env:PATH"
+          }
           flutter doctor -v
           flutter precache --windows
           Invoke-WebRequest -Uri https://github.com/rustdesk/engine/releases/download/main/windows-x64-release.zip -OutFile windows-x64-release.zip
