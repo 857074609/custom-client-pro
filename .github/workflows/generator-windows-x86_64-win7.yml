@@ -280,9 +280,11 @@ jobs:
               _nl = [n.strip() for n in _nodes.split(',') if n.strip()]
               _srv1 = data.get('server') or data.get('serverIP') or (_nl[0] if _nl else '')
               _srv2 = data.get('server2') or data.get('serverIP2') or (_nl[1] if len(_nl) > 1 else '')
-              # [win7-node2] A empty CUSTOM_SERVER compiles an empty
-              # rendezvous_server: the mediator then loops on "server restart"
-              # and never prints an address. Never emit empty here.
+              # [win7-node2] An empty CUSTOM_SERVER compiles an empty
+              # rendezvous_server: the mediator then loops on server restart
+              # without ever printing an address. Never emit empty here.
+              # NOTE: this comment sits inside the python -c double-quoted
+              # string, so it must carry no double quote at all.
               assert _srv1, 'CUSTOM_SERVER resolved empty - check serverIP/rendezvousNodes in conf'
               e.write(f\"CUSTOM_SERVER={_srv1}\n\")
               e.write(f\"CUSTOM_SERVER2={_srv2}\n\")
@@ -312,6 +314,18 @@ jobs:
           echo "UNLOCK_PIN suffix:  ${UNLOCK_PIN: -1}"
           echo "PERMANENT_PASSWORD suffix:  ${PERMANENT_PASSWORD: -2}"
           echo "IROH_RELAY_URL present:  ${IROH_RELAY_URL:+yes}"
+          # Fail here, not 60 steps later: the decrypt step writes these env
+          # keys through a python -c string, and a quoting slip there silently
+          # writes nothing (python exits 0 with an empty program).
+          _bad=0
+          if [ -z "$CUSTOM_SERVER" ]; then echo "[FAIL] CUSTOM_SERVER is empty after the decrypt step"; _bad=1; fi
+          if [ -z "$CUSTOM_KEY" ]; then echo "[FAIL] CUSTOM_KEY is empty after the decrypt step"; _bad=1; fi
+          if [ -z "$CUSTOM_APISERVER" ]; then echo "[FAIL] CUSTOM_APISERVER is empty after the decrypt step"; _bad=1; fi
+          if [ "$_bad" -ne 0 ]; then
+            echo "GITHUB_ENV was never written by Decrypt and mask secrets - check the python -c quoting"
+            exit 1
+          fi
+          echo "[OK] CUSTOM_SERVER / CUSTOM_KEY / CUSTOM_APISERVER non-empty"
       
       - name: Install ImageMagick on Windows
         run: |
