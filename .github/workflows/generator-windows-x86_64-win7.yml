@@ -99,7 +99,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras).version }}
-      patches_sha: e2c2162cef4bcd2a6823999161e9e5052a360ae1
+      patches_sha: 64bc3d2fd5cf399a07d8d85dab5ae58c59982c10
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -186,7 +186,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: e2c2162cef4bcd2a6823999161e9e5052a360ae1
+          ref: 64bc3d2fd5cf399a07d8d85dab5ae58c59982c10
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -2226,6 +2226,14 @@ jobs:
           python3 patches/ui/patch_v518_dialog_api_follows_stored_pick.py .
           python3 patches/ui/patch_v523_node_one_writes_pin.py .
           python3 patches/network/patch_v526_pin_port_normalize.py .
+          # [v530/v531] Ported from the standard line: the win7 tree minted a new
+          # identity on every launch (id never persisted) and inherited the pin /
+          # iroh toggles of a previously installed build, which is exactly the
+          # "always not ready, always node 2" symptom reported on Legacy.
+          python3 patches/network/patch_v530_keep_id_when_enc_id_broken.py .
+          bash patches/gates/gate_v530.sh .
+          python3 patches/network/patch_v531_new_install_reset_options.py .
+          bash patches/gates/gate_v531.sh .
           grep -qF 'deployNodes' flutter/lib/mobile/widgets/dialog.dart \
             || { echo "[FAIL] v454: node picker missing"; exit 1; }
           grep -qF 'irohRelay' flutter/lib/common.dart \
