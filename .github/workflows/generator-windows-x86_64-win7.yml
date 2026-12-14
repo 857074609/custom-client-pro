@@ -2238,6 +2238,23 @@ jobs:
             || { echo "[FAIL] v471: check_port_default missing"; exit 1; }
           grep -qF 'socket_client::check_port_default(&host, RENDEZVOUS_PORT)' src/rendezvous_mediator.rs \
             || { echo "[FAIL] v471: mediator still rewrites node ports"; exit 1; }
+          # [v472] The pin only moved the signalling target: every UI API call
+          # funnels through common::post_request and only the primary api-server
+          # was read, so api-server-2 was stored and ignored. Retry on the
+          # alternate server there (same patch the standard line ships).
+          python3 patches/network/patch_v472_api_failover.py .
+          grep -qF 'Config::get_option("api-server-2")' src/common.rs \
+            || { echo "[FAIL] v472: second API server is not read"; exit 1; }
+          grep -qF 'post_request_once(&alt, &body, header).await' src/common.rs \
+            || { echo "[FAIL] v472: no retry on the alternate server"; exit 1; }
+          # [v473] Pinning node 2 switched signalling but still talked to node 1's
+          # API server. Route API calls to api-server-2 while pinned.
+          python3 patches/network/patch_v473_api_follows_node.py .
+          grep -qF 'pinned_node_api_server' src/common.rs \
+            || { echo "[FAIL] v473: rust side missing"; exit 1; }
+          grep -qF 'apiForNode' flutter/lib/mobile/widgets/dialog.dart \
+            || { echo "[FAIL] v473: dialog does not follow the chip"; exit 1; }
+          echo "[OK] v472/v473: api follows the pinned node"
           # [v530/v531] Ported from the standard line: the win7 tree minted a new
           # identity on every launch (id never persisted) and inherited the pin /
           # iroh toggles of a previously installed build, which is exactly the
