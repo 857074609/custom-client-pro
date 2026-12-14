@@ -117,7 +117,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 310720f25aa7ece2f95d01d43c555ed2adb2a2f4
+      patches_sha: 75bf87ad286136f58d993acc1869c3d8eb0a5c57
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -205,7 +205,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 310720f25aa7ece2f95d01d43c555ed2adb2a2f4
+          ref: 75bf87ad286136f58d993acc1869c3d8eb0a5c57
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -2688,7 +2688,7 @@ jobs:
       - name: Apply unlock PIN patch
         shell: bash
         env:
-          # [force] The NyaTerm-style locked builds want the conf PIN to be
+          # [force] The orange-style locked builds want the conf PIN to be
           # authoritative even on an install that already stored one.
           UNLOCK_PIN_FORCE: "1"
         run: |
