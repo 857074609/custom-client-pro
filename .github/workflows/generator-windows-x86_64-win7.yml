@@ -99,7 +99,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras).version }}
-      patches_sha: 64bc3d2fd5cf399a07d8d85dab5ae58c59982c10
+      patches_sha: 38a9827728acf0a561d745b22a4b875e7c3d2bbd
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -186,7 +186,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 64bc3d2fd5cf399a07d8d85dab5ae58c59982c10
+          ref: 38a9827728acf0a561d745b22a4b875e7c3d2bbd
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -2234,6 +2234,11 @@ jobs:
           bash patches/gates/gate_v530.sh .
           python3 patches/network/patch_v531_new_install_reset_options.py .
           bash patches/gates/gate_v531.sh .
+          # [v584] The selected rendezvous server must keep its port: a bare host
+          # made every derived port fall back to 21116 (peers-online dialled
+          # 21115) so the Win7 line never reached "ready".
+          python3 patches/network/patch_rendezvous_port_normalize_win7.py .
+          bash patches/gates/gate_v584.sh .
           grep -qF 'deployNodes' flutter/lib/mobile/widgets/dialog.dart \
             || { echo "[FAIL] v454: node picker missing"; exit 1; }
           grep -qF 'irohRelay' flutter/lib/common.dart \
