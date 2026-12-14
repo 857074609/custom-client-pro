@@ -112,7 +112,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras || '{}').version }}
-      patches_sha: 08cbcaaf882f742bd574d09dd105adff7292fc93
+      patches_sha: 11f028197ef156384c3473de1ddf180c8d6bb664
     secrets:
       REPO: ${{ secrets.REPO }}
   build-rustdesk-android:
@@ -363,7 +363,7 @@ jobs:
           repository: 857074609/patches
           path: patches
           token: ${{ secrets.REPO }}
-          ref: 08cbcaaf882f742bd574d09dd105adff7292fc93
+          ref: 11f028197ef156384c3473de1ddf180c8d6bb664
           clean: false
 
       - name: Use the customized language files (v461)
