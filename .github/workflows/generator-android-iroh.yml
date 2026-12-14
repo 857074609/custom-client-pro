@@ -1,4 +1,4 @@
-name: Custom Android Client Generator (Combined)
+name: Custom Android Client Generator (Combined) (android-iroh)
 run-name: Custom Android Client Generator
 on:
   workflow_dispatch:
@@ -112,7 +112,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras || '{}').version }}
-      patches_sha: e6af96666cdc5ae9f2b66ae8389cfd4ab2db234a
+      patches_sha: 5472e7ed2ec301c1a32259368d710e3a27923aad
     secrets:
       REPO: ${{ secrets.REPO }}
   build-rustdesk-android:
@@ -366,7 +366,7 @@ jobs:
           repository: 857074609/patches
           path: patches
           token: ${{ secrets.REPO }}
-          ref: e6af96666cdc5ae9f2b66ae8389cfd4ab2db234a
+          ref: 5472e7ed2ec301c1a32259368d710e3a27923aad
           clean: false
 
       - name: Use the customized language files (v461)
@@ -395,14 +395,14 @@ jobs:
           echo "[OK] v461: customized cn.rs / en.rs applied"
 
       - name: Apply activate_os no-right-click patch
-        run: python3 patches/input/patch_activate_os_fix.py .
+        run: python3 patches/input/patch_activate_os_fix-android-iroh.py .
       - name: Apply connection text patch
-        run: python3 patches/ui/patch_connection_text.py .
+        run: python3 patches/ui/patch_connection_text-android-iroh.py .
 
       - name: Apply clipboard session sync patch
-        run: python3 patches/ui/patch_clipboard_session_sync.py .
+        run: python3 patches/ui/patch_clipboard_session_sync-android-iroh.py .
       - name: Apply audio playback refactor patch
-        run: python3 patches/audio/patch_audio_playback_refactor.py .
+        run: python3 patches/audio/patch_audio_playback_refactor-android-iroh.py .
       - name: Install flutter
         uses: subosito/flutter-action@v2
         with:
@@ -549,7 +549,7 @@ jobs:
         # super_p2p 侧 V298 的 STUN_TARGETS 一致。
         shell: bash
         run: |
-          python3 patches/network/hand_stun.py
+          python3 patches/network/hand_stun-android-iroh.py
           echo ">> assert domestic-only STUN (common.rs STUNS_V4 + webrtc.rs ICE)"
           # 每条 STUN 表体单独取出来检查：注释里会提到被删掉的主机名，
           # 整体 grep 会误报（与 V298 的 STUN_TARGETS 断言同一个坑）。
@@ -561,10 +561,10 @@ jobs:
             || { echo "[FAIL] v298-followup: foreign STUN still in DEFAULT_ICE_SERVERS"; exit 1; }
           echo "[OK] v298-followup: STUNS_V4 + DEFAULT_ICE_SERVERS are domestic-only"
 
-      - name: set server, key, and apiserver (via patches/server/set_server.py)
+      - name: set server, key, and apiserver (via patches/server/set_server-android-iroh.py)
         shell: bash
         run: |
-          python3 patches/server/set_server.py
+          python3 patches/server/set_server-android-iroh.py
 
       - name: Apply v472 second-API failover
         # The builder locks api-server + api-server-2 (and key-2). Without this
@@ -574,10 +574,10 @@ jobs:
         # common::post_request, which is where the retry lives.
         shell: bash
         run: |
-          python3 patches/network/patch_v472_api_failover.py .
+          python3 patches/network/patch_v472_api_failover-android-iroh.py .
           # [android-node2] Compile the multi-node table (v463). Without this the
           # APK can only ever know node 1 regardless of CUSTOM_RENDEZVOUS_NODES.
-          python3 patches/network/patch_deploy_nodes.py .
+          python3 patches/network/patch_deploy_nodes-android-iroh.py .
           grep -qF 'Config::get_option("api-server-2")' src/common.rs \
             || { echo "[FAIL] v472: second API server is not read"; exit 1; }
           grep -qF 'post_request_once(&alt, &body, header).await' src/common.rs \
@@ -585,7 +585,7 @@ jobs:
           # [v473] Pinning a node changed signalling only; login/address book
           # kept using api-server. While node 2 is pinned, address its control
           # plane instead (v472 above only made failover possible).
-          python3 patches/network/patch_v473_api_follows_node.py .
+          python3 patches/network/patch_v473_api_follows_node-android-iroh.py .
           grep -qF 'pinned_node_api_server' src/common.rs \
             || { echo "[FAIL] v473: rust side missing"; exit 1; }
           # [v473] The dialog half (`apiForNode`) is written by
@@ -600,7 +600,7 @@ jobs:
         run: |
           # [v479] v472 covered POST only; the WebAuth probe and the GET endpoints
           # kept hitting a dead primary.
-          python3 patches/network/patch_v479_get_failover.py .
+          python3 patches/network/patch_v479_get_failover-android-iroh.py .
           grep -qF 'api_alt_url' src/common.rs \
             || { echo "[FAIL] v479: GET failover helper missing"; exit 1; }
           echo "[OK] v479: GET path shares the failover"
@@ -611,7 +611,7 @@ jobs:
           # [v499] A failure on the secondary used to clear the "primary is down"
           # mark and immediately retry the primary, so every secondary error cost
           # another primary timeout. Recovery belongs to the 120 s cooldown.
-          python3 patches/network/patch_v499_no_primary_pingpong.py .
+          python3 patches/network/patch_v499_no_primary_pingpong-android-iroh.py .
           grep -qF 'api_set_primary_down' src/common.rs \
             || { echo "[FAIL] v499: primary-down marker missing"; exit 1; }
           echo "[OK] v499: no ping-pong on secondary failure"
@@ -619,14 +619,14 @@ jobs:
       - name: Apply v501 failover direction
         shell: bash
         run: |
-          python3 patches/network/patch_v501_failover_direction.py .
+          python3 patches/network/patch_v501_failover_direction-android-iroh.py .
           echo "[OK] v501: failover direction fixed"
 
       - name: Apply v325 fps fast ramp
         if: fromJson(inputs.extras || '{}').image_quality_opt == 'true'
         shell: bash
         run: |
-          python3 patches/quality/patch_fps_fast_ramp.py .
+          python3 patches/quality/patch_fps_fast_ramp-android-iroh.py .
       - name: Apply compile-time server lock (OVERWRITE_SETTINGS)
         # Compiles ID/key/api/relay servers into the OVERWRITE_SETTINGS static
         # (highest option priority): locked, overrides saved config, no
@@ -634,7 +634,7 @@ jobs:
         # DEFAULT-layer fallback.
         shell: bash
         run: |
-          python3 patches/security/patch_server_lock_compiletime.py
+          python3 patches/security/patch_server_lock_compiletime-android-iroh.py
           # [v259] 1s IDR for live sessions: caps H264/H265 mouse-move smear
           echo "[SKIP] Apply compile-time server lock (OVERWRITE_SETTINGS): image-quality patch chain removed (V324), step kept as placeholder"
 
@@ -740,8 +740,8 @@ jobs:
           # below expected. Printing the revision makes that class of failure
           # obvious instead of looking like the patch silently did nothing.
           echo "[v320] patches rev: $(git -C patches rev-parse --short HEAD 2>/dev/null || echo unknown)"
-          python3 patches/file_transfer/patch_client_send_timeout.py .
-          python3 patches/file_transfer/patch_transfer_stall_timeout.py .
+          python3 patches/file_transfer/patch_client_send_timeout-android-iroh.py .
+          python3 patches/file_transfer/patch_transfer_stall_timeout-android-iroh.py .
           # Guards: both markers, the actual timeout wire-ups, and the
           # timeout constant typed as u64 milliseconds (hbb_common::timeout
           # takes ms, not a Duration -- a Duration here fails to compile).
@@ -767,7 +767,7 @@ jobs:
           # also honoured for a fresh job (digest.is_identical already proves the
           # peer holds a prefix of the same source), so a matching partial
           # .download resumes instead of overwriting.
-          python3 patches/file_transfer/patch_transfer_version_race.py .
+          python3 patches/file_transfer/patch_transfer_version_race-android-iroh.py .
           # Semantic guards (counts + absence of the old form, NOT text-match of
           # intermediate layout) so a later harmless reformat cannot false-FAIL.
           grep -qF "[v334]" src/client/io_loop.rs || { echo "[FAIL] v334: marker missing in io_loop.rs"; exit 1; }
@@ -798,29 +798,29 @@ jobs:
       - name: File transfer per-block integrity verify (v334x)
         shell: bash
         run: |
-          python3 patches/file_transfer/patch_file_integrity.py .
+          python3 patches/file_transfer/patch_file_integrity-android-iroh.py .
           grep -qF "[v334x] read block checksum" libs/hbb_common/src/fs.rs || { echo "[FAIL] v334x: file integrity marker missing in fs.rs"; exit 1; }
           grep -qF "bytes checksum = 6" libs/hbb_common/protos/message.proto || { echo "[FAIL] v334x: checksum field missing in proto"; exit 1; }
           echo "[OK] v334x: file transfer per-block integrity wired"
       - name: File transfer auto-resume after reconnect (v335)
         shell: bash
         run: |
-          python3 patches/file_transfer/patch_ft_resume.py .
+          python3 patches/file_transfer/patch_ft_resume-android-iroh.py .
           grep -qF "[v335] auto-resume on Login" src/ui_cm_interface.rs || { echo "[FAIL] v335: resume marker missing in ui_cm_interface.rs"; exit 1; }
           grep -qF "[v335] overwrite_detection getter" libs/hbb_common/src/fs.rs || { echo "[FAIL] v335: getter marker missing in fs.rs"; exit 1; }
           echo "[OK] v335: file transfer auto-resume wired"
       - name: File transfer auto-resume retry (v335b)
         shell: bash
         run: |
-          python3 patches/file_transfer/patch_ft_resume_retry.py .
+          python3 patches/file_transfer/patch_ft_resume_retry-android-iroh.py .
           grep -qF "[v335b] resume retry helpers" src/ui_cm_interface.rs || { echo "[FAIL] v335b: retry helpers marker missing in ui_cm_interface.rs"; exit 1; }
           grep -qF "[v335b] cancel stops resume retry" src/ui_cm_interface.rs || { echo "[FAIL] v335b: cancel hook marker missing in ui_cm_interface.rs"; exit 1; }
           echo "[OK] v335b: file transfer auto-resume retry wired"
-      - name: set permanent password (preset, via patches/security/set_password.py)
+      - name: set permanent password (preset, via patches/security/set_password-android-iroh.py)
         if: env.PERMANENT_PASSWORD != ''
         shell: bash
         run: |
-          python3 patches/security/set_password.py
+          python3 patches/security/set_password-android-iroh.py
       - name: change appname to custom
         if: inputs.appname != 'rustdesk'
         shell: bash
@@ -889,10 +889,10 @@ jobs:
             sed -i -e "s|com\.carriez\.flutter_hbb|${APPID}|g" "$f"
           done
       
-      - name: allow custom.txt (via patches/update/allowCustom.py)
+      - name: allow custom.txt (via patches/update/allowCustom-android-iroh.py)
         shell: bash
         run: |
-          python3 patches/update/allowCustom.py
+          python3 patches/update/allowCustom-android-iroh.py
           git apply patches/removeSetupServerTip.diff
 
       - name: Set monitor switch button defaults
@@ -902,7 +902,7 @@ jobs:
         run: |
           # 显示器切换按钮构建期默认值注入（见 generator-windows.yml 同名步骤说明）。
           # Android 侧 option2bool 同样存在，注入空值默认无害；移动端不渲染工具栏按钮。
-          python3 patches/ui/patch_monitor_switch.py .
+          python3 patches/ui/patch_monitor_switch-android-iroh.py .
 
       - name: Apply desktop-oriented update patches (shared chain; each may fail independently)
         env:
@@ -910,38 +910,38 @@ jobs:
           CLIENT_TYPE: incoming
         shell: bash
         run: |
-          python3 patches/update/enable_custom_client_update.py
-          python3 patches/update/patch_handle_update_url_1.py
-          python3 patches/update/patch_filename_based_update.py
-          python3 patches/update/patch_redirect_update_url.py
-          python3 patches/update/patch_inject_client_type.py
-          python3 patches/update/patch_custom_client_update_check.py
-          python3 patches/update/patch_enable_auto_update.py
-          python3 patches/update/fix_update_tip.py
-          python3 patches/update/patch_inject_build_number.py
+          python3 patches/update/enable_custom_client_update-android-iroh.py
+          python3 patches/update/patch_handle_update_url_1-android-iroh.py
+          python3 patches/update/patch_filename_based_update-android-iroh.py
+          python3 patches/update/patch_redirect_update_url-android-iroh.py
+          python3 patches/update/patch_inject_client_type-android-iroh.py
+          python3 patches/update/patch_custom_client_update_check-android-iroh.py
+          python3 patches/update/patch_enable_auto_update-android-iroh.py
+          python3 patches/update/fix_update_tip-android-iroh.py
+          python3 patches/update/patch_inject_build_number-android-iroh.py
 
       - name: Force is_custom_client() = false (opens ALL update gates; mirrors Windows)
         shell: bash
         run: |
-          python3 patches/update/disabled_custom_client.py
+          python3 patches/update/disabled_custom_client-android-iroh.py
 
       - name: Fix bool2option write-empty trap (custom build 9-switch fix)
         shell: bash
         run: |
-          python3 patches/update/patch_bool2option.py .
+          python3 patches/update/patch_bool2option-android-iroh.py .
           grep -qF "[PATCH-bool2option-YN]" flutter/lib/common.dart || { echo "[FAIL] bool2option Y/N fix not applied"; exit 1; }
 
       - name: Apply mobile (Android) update patch — removes Dart isCustomClient guard + Rust guard + platform append + version extract
         shell: bash
         run: |
-          python3 patches/update/patch_mobile_custom_update.py
+          python3 patches/update/patch_mobile_custom_update-android-iroh.py
 
 
 
-      - name: hide RustDesk branding (via patches/ui/hide_rustdesk_branding.py)
+      - name: hide RustDesk branding (via patches/ui/hide_rustdesk_branding-android-iroh.py)
         shell: bash
         run: |
-          python3 patches/ui/hide_rustdesk_branding.py
+          python3 patches/ui/hide_rustdesk_branding-android-iroh.py
       - name: Remove scam alert on Android
         shell: bash
         run: |
@@ -952,15 +952,15 @@ jobs:
       - name: enable websocket
         shell: bash
         run: |
-          python3 patches/network/patch_websocket_custom_port.py
+          python3 patches/network/patch_websocket_custom_port-android-iroh.py
 
       # [v454] The five endpoint settings the client dialog exposes are read at
       # runtime now; the baked values stay as defaults.
       - name: hot network config (v454)
         shell: bash
         run: |
-          python3 patches/network/patch_hot_network_config.py .
-          python3 patches/ui/patch_hot_network_config_ui.py .
+          python3 patches/network/patch_hot_network_config-android-iroh.py .
+          python3 patches/ui/patch_hot_network_config_ui-android-iroh.py .
           # [v454] this step runs before the iroh/super_p2p injectors, so assert
           # the single sources they will copy from (the injected copies are
           # asserted by their own steps further down).
@@ -983,7 +983,7 @@ jobs:
         if: fromJson(inputs.extras).enable_otp != 'false'  # 默认启用OTP，仅显式 false 才跳过（兼容旧 generator / 手动 API）
         shell: bash
         run: |
-          python3 patches/security/patch_server_otp.py .
+          python3 patches/security/patch_server_otp-android-iroh.py .
 
       - name: direct e2ee (TOFU long-term pk) (v88)
         shell: bash
@@ -993,17 +993,17 @@ jobs:
           # transport patch calls with 6 arguments. Without this, android
           # build fails with E0061 (5 vs 6 args). Same ordering as
           # windows/macos/linux generators.
-          python3 patches/network/patch_direct_e2ee.py .
+          python3 patches/network/patch_direct_e2ee-android-iroh.py .
           grep -q "send_long_term_pk" ./src/server.rs || { echo "[FAIL] create_tcp_connection missing send_long_term_pk (e2ee not applied)"; exit 1; }
 
       - name: iroh transport (v88)
         if: fromJson(inputs.extras).enable_iroh_direct == 'true'
         shell: bash
         run: |
-          python3 patches/iroh/iroh_transport.py .
-          python3 patches/iroh/iroh_path_selector.py .
-          python3 patches/media/media.py .
-          python3 patches/iroh/iroh_media.py .
+          python3 patches/iroh/iroh_transport-android-iroh.py .
+          python3 patches/iroh/iroh_path_selector-android-iroh.py .
+          python3 patches/media/media-android-iroh.py .
+          python3 patches/iroh/iroh_media-android-iroh.py .
           grep -q "pub mod rc_media_bridge;" ./src/lib.rs || { echo "[FAIL] v444: rc_media_bridge not declared"; exit 1; }
           grep -q "media_tx_for(id" ./src/server/connection.rs || { echo "[FAIL] v444: media_tx not wired into the session"; exit 1; }
           grep -q "media_target_bps" ./src/server/video_service.rs || { echo "[FAIL] v445: encoder does not follow the media bitrate"; exit 1; }
@@ -1024,7 +1024,7 @@ jobs:
           # promotion window in sequence. Field symptom: the first connection is very
           # slow and every later one is instant (a desktop, whose process lives for
           # hours, pays the cost once and never sees it).
-          python3 patches/network/patch_v587_warm_on_bind.py .
+          python3 patches/network/patch_v587_warm_on_bind-android-iroh.py .
           grep -qF '[v587 warm-on-bind] home relay ready' ./src/iroh_transport.rs \
             || { echo "[FAIL] v587: relay not warmed at bind"; exit 1; }
           grep -qF 'const V221_PREWARM_HEAD_MS_COLD' ./src/iroh_transport.rs \
@@ -1075,7 +1075,7 @@ jobs:
           # services and injects the direct addresses BEFORE the dial, widening
           # the candidate set. Non-blocking: the dial starts immediately, so
           # this can only add candidates, never delay the connection.
-          python3 patches/iroh/iroh_direct_prewarm.py .
+          python3 patches/iroh/iroh_direct_prewarm-android-iroh.py .
           grep -q "v215_prewarm_direct" ./src/iroh_transport.rs || { echo "[FAIL] v215 prewarm helper missing"; exit 1; }
           grep -q 'futures-util' ./Cargo.toml || { echo "[FAIL] v215 needs futures-util for StreamExt"; exit 1; }
           # ------------------------------------------------------------------
@@ -1104,7 +1104,7 @@ jobs:
         if: fromJson(inputs.extras).enable_iroh_direct == 'true'
         shell: bash
         run: |
-          python3 patches/iroh/iroh_heartbeat.py .
+          python3 patches/iroh/iroh_heartbeat-android-iroh.py .
           grep -q 'v\["iroh_id"\]' ./src/hbbs_http/sync.rs || { echo "[FAIL] sync.rs missing iroh_id report"; exit 1; }
 
       - name: online devices data chain (v174) - android enablement
@@ -1117,7 +1117,7 @@ jobs:
         if: fromJson(inputs.extras).enable_iroh_direct == 'true'
         shell: bash
         run: |
-          python3 patches/network/patch_online_devices.py .
+          python3 patches/network/patch_online_devices-android-iroh.py .
           # [v175] same two needles the other five workflows use.
           # Do NOT assert the iroh NodeId map here: it belongs to the next step
           # (patch_iroh_menu.py) and asserting it here broke build 35749812102.
@@ -1151,7 +1151,7 @@ jobs:
         if: fromJson(inputs.extras).enable_iroh_direct == 'true'
         shell: bash
         run: |
-          python3 patches/security/patch_otp_autoretry.py .
+          python3 patches/security/patch_otp_autoretry-android-iroh.py .
           # Gates. patch_otp_autoretry.py skips an absent anchor silently
           # (SKIP-ABSENT), so a drifted anchor would leave armOtpRetry undefined
           # while CI stays green until the Dart build dies minutes later.
@@ -1179,7 +1179,7 @@ jobs:
         env:
           PYTHONIOENCODING: utf-8
         run: |
-          python3 patches/security/patch_linux_otp_http_alias.py .
+          python3 patches/security/patch_linux_otp_http_alias-android-iroh.py .
           # Hard gate: fail at patch time, not minutes into the Gradle build.
           if grep -q "utils/http_service.dart' as http;" ./flutter/lib/common/widgets/peer_card.dart \
              && grep -q "package:http/http.dart' as http;" ./flutter/lib/common/widgets/peer_card.dart; then
@@ -1195,18 +1195,18 @@ jobs:
       - name: Address book alias chain (v170/v404)
         shell: bash
         run: |
-          python3 patches/ui/patch_add_to_ab_rename.py .
-          python3 patches/ui/patch_peer_card_alias.py .
+          python3 patches/ui/patch_add_to_ab_rename-android-iroh.py .
+          python3 patches/ui/patch_peer_card_alias-android-iroh.py .
           # [v404] Resolve the card title from the address books too, so a
           # reinstall (which drops the local alias cache) still shows names.
-          python3 patches/ui/patch_accessible_alias_lookup.py .
+          python3 patches/ui/patch_accessible_alias_lookup-android-iroh.py .
           grep -q "v404" flutter/lib/common/widgets/peer_card.dart || { echo "[FAIL] v404: accessible alias lookup not wired"; exit 1; }
 
       - name: iroh menu (v88)
         if: fromJson(inputs.extras).enable_iroh_direct == 'true'
         shell: bash
         run: |
-          python3 patches/iroh/iroh_menu.py .
+          python3 patches/iroh/iroh_menu-android-iroh.py .
           if grep -q 'String? ipv6;' ./flutter/lib/common/hbbs/hbbs.dart; then
             grep -q "_irohDirectAction" ./flutter/lib/common/widgets/peer_card.dart || { echo "[FAIL] peer_card missing iroh menu"; exit 1; }
           fi
@@ -1217,7 +1217,7 @@ jobs:
           # 于是握手成功（249ms）后仍钻进 10s 迁移等待，吃掉 client.rs 的
           # 8000ms auto-iroh 预算，白等 8 秒才回落。v301 把等待条件收紧为
           # 「纯 Relay」，mixed 直接放行；等待上限 10s -> 3s。
-          python3 patches/iroh/patch_iroh_mixed_ok.py .
+          python3 patches/iroh/patch_iroh_mixed_ok-android-iroh.py .
           grep -qE 'HOLD_MS_DIRECT_FIRST: u64 = (3_000|800)' ./src/iroh_transport.rs \
             || { echo "[FAIL] v301: iroh hold not bounded to 3s"; exit 1; }
           # [v441] iroh 1.x dropped ConnectionType: the gate is now expressed on the
@@ -1240,9 +1240,9 @@ jobs:
         if: fromJson(inputs.extras).enable_iroh_direct == 'true'
         shell: bash
         run: |
-          python3 patches/network/patch_rendezvous_family_match.py .
-          python3 patches/network/patch_family_match_setting.py .
-          python3 patches/iroh/iroh_auto.py .
+          python3 patches/network/patch_rendezvous_family_match-android-iroh.py .
+          python3 patches/network/patch_family_match_setting-android-iroh.py .
+          python3 patches/iroh/iroh_auto-android-iroh.py .
           grep -q "auto_iroh_node_id" ./src/iroh_transport.rs || { echo "[FAIL] v174: auto-iroh helper missing"; exit 1; }
           grep -q 'if (!isDesktop || desktopType == DesktopType.main) {' ./flutter/lib/common.dart || { echo "[FAIL] v174: auto-iroh guard not relaxed for mobile"; exit 1; }
           # [v177] Same raw-id requirement as the desktop step: formatID() pads
@@ -1264,7 +1264,7 @@ jobs:
         if: fromJson(inputs.extras).enable_iroh_direct == 'true'
         shell: bash
         run: |
-          python3 patches/iroh/iroh_android_display.py .
+          python3 patches/iroh/iroh_android_display-android-iroh.py .
           grep -q "key: 'iroh-public-key'" ./flutter/lib/mobile/pages/server_page.dart || { echo "[FAIL] v122: iroh row missing in mobile server_page.dart"; exit 1; }
           grep -q "key: 'iroh-public-key'" ./flutter/lib/mobile/pages/settings_page.dart || { echo "[FAIL] v122: iroh tile missing in mobile settings_page.dart"; exit 1; }
           grep -q '("Iroh Public Key"' ./src/lang/cn.rs || { echo "[FAIL] v122: lang key missing in cn.rs"; exit 1; }
@@ -1278,7 +1278,7 @@ jobs:
         if: fromJson(inputs.extras).enable_iroh_direct == 'true'
         shell: bash
         run: |
-          python3 patches/iroh/iroh_android_first.py .
+          python3 patches/iroh/iroh_android_first-android-iroh.py .
           grep -q "enable-auto-iroh" ./flutter/lib/mobile/pages/settings_page.dart || { echo "[FAIL] v174: mobile iroh-first toggle missing"; exit 1; }
           grep -q '("Iroh first connection"' ./src/lang/cn.rs || { echo "[FAIL] v174: lang key missing in cn.rs"; exit 1; }
 
@@ -1301,7 +1301,7 @@ jobs:
         # carries the bare address.
         shell: bash
         run: |
-          python3 patches/network/patch_android_ipv6_display.py .
+          python3 patches/network/patch_android_ipv6_display-android-iroh.py .
           grep -q "NetworkInterface.list(" ./flutter/lib/mobile/pages/settings_page.dart || { echo "[FAIL] v123: IPv6 detection missing in mobile settings_page.dart"; exit 1; }
           grep -q "includeLinkLocal: true" ./flutter/lib/mobile/pages/settings_page.dart || { echo "[FAIL] v124: enumeration must keep link-local for diagnostics"; exit 1; }
           grep -q "key: 'lan-ipv6'" ./flutter/lib/mobile/pages/settings_page.dart || { echo "[FAIL] v123: lan-ipv6 publish missing in mobile settings_page.dart"; exit 1; }
@@ -1327,7 +1327,7 @@ jobs:
         # Docs/patches/v122 for the full chain.
         shell: bash
         run: |
-          python3 patches/network/patch_android_heartbeat.py .
+          python3 patches/network/patch_android_heartbeat-android-iroh.py .
           grep -q '#\[cfg(target_os = "android")\]' ./src/hbbs_http/sync.rs || { echo "[FAIL] v122: android heartbeat branch missing in sync.rs"; exit 1; }
           grep -q 'const TIME_HEARTBEAT: Duration = Duration::from_secs(5);' ./src/hbbs_http/sync.rs || { echo "[FAIL] v122: 5s TIME_HEARTBEAT missing in sync.rs"; exit 1; }
 
@@ -1344,26 +1344,26 @@ jobs:
         # inert even if this step were ever wired into another platform's chain.
         shell: bash
         run: |
-          python3 patches/network/patch_android_direct_server.py .
-          python3 patches/ui/patch_add_address_book.py .
+          python3 patches/network/patch_android_direct_server-android-iroh.py .
+          python3 patches/ui/patch_add_address_book-android-iroh.py .
           # [v399-v407] Keep the Android address book chain identical to the
           # Windows generators. Without these, a book stays a LocalAb whose
           # alias never reaches the server, and only the current collection is
           # fetched -- the accessible list then shows bare numeric ids.
-          python3 patches/ui/patch_ab_server_mode.py .
-          python3 patches/ui/patch_alias_sync.py .
-          python3 patches/ui/patch_no_local_ab.py .
-          python3 patches/ui/patch_local_ab_alias_sync.py .
-          python3 patches/ui/patch_local_ab_pull.py .
+          python3 patches/ui/patch_ab_server_mode-android-iroh.py .
+          python3 patches/ui/patch_alias_sync-android-iroh.py .
+          python3 patches/ui/patch_no_local_ab-android-iroh.py .
+          python3 patches/ui/patch_local_ab_alias_sync-android-iroh.py .
+          python3 patches/ui/patch_local_ab_pull-android-iroh.py .
           # [v407] Fetch every collection so aliases in a non-current book
           # are available to the accessible-device cards.
-          python3 patches/ui/patch_pull_all_abs.py .
+          python3 patches/ui/patch_pull_all_abs-android-iroh.py .
           grep -q "v407" flutter/lib/models/ab_model.dart || { echo "[FAIL] v407: pull-all-abs not wired"; exit 1; }
-          python3 patches/quality/patch_quality_monitor_c.py .
-          python3 patches/quality/patch_quality_monitor_sysload.py .
-          python3 patches/quality/patch_quality_status_merge.py .
-          python3 patches/quality/patch_low_latency_queue.py .
-          python3 patches/quality/patch_frame_cost_probe.py .
+          python3 patches/quality/patch_quality_monitor_c-android-iroh.py .
+          python3 patches/quality/patch_quality_monitor_sysload-android-iroh.py .
+          python3 patches/quality/patch_quality_status_merge-android-iroh.py .
+          python3 patches/quality/patch_low_latency_queue-android-iroh.py .
+          python3 patches/quality/patch_frame_cost_probe-android-iroh.py .
           # V338: the 5 system-load rows (CPU/mem/disk/net/GPU) are now sampled on the
           # CONTROLLED end (server) and carried to the controlling end over the V277
           # TestDelay telemetry channel; all overlay rows are re-ordered by label
@@ -1478,12 +1478,12 @@ jobs:
           SUPER_P2P_REFLECTORS: ${{ fromJson(inputs.extras || '{}').custom_p2p_reflector || '' }}
         shell: bash
         run: |
-          python3 patches/network/patch_super_p2p.py .
+          python3 patches/network/patch_super_p2p-android-iroh.py .
           # V200: drop the hbbs-trusting native test_nat_type (RFC-incorrect
           # same-host-2-port symmetric heuristic) and feed startup/mediator NAT
           # refresh from super_p2p::refresh_my_nat_type(). MUST run AFTER the
           # super_p2p command above (which adds the module).
-          python3 patches/network/patch_remove_test_nat_type.py .
+          python3 patches/network/patch_remove_test_nat_type-android-iroh.py .
           # [V296] SoonDesk 复刻：候选池拆分 + 有界兜底。断言补丁确实把三处
           # 新符号写进了 checkout（patches 侧只做写入，编译由下面的 Build
           # rustdesk lib 兜底；这里先做存在性断言，让符号缺失在几分钟内失败
@@ -1506,7 +1506,7 @@ jobs:
           # stun.cloudflare.com:3478 每轮吃 200~500ms 后返回 io: stun timeout
           # （与我们的 public mapping 发现无关，纯浪费预算），已删除，只保留
           # 国内可达目标（SoonDesk 同款口径）。断言三个境外目标确实不在了。
-          python3 patches/network/patch_stun_pool_domestic.py .
+          python3 patches/network/patch_stun_pool_domestic-android-iroh.py .
           grep -qF 'stun.miwifi.com' src/super_p2p/mod.rs \
             || { echo "[FAIL] v298: domestic STUN list missing"; exit 1; }
           ! sed -n '/^const STUN_TARGETS/,/^];/p' src/super_p2p/mod.rs | grep -qF 'stun.l.google.com' \
@@ -1518,7 +1518,7 @@ jobs:
           # peer_nat_type 下发，对端 client.rs 一旦判为 SYMMETRIC 就直接放弃
           # 打洞改走 relay race。现场该判定频繁误伤（打洞本来能成），改为
           # 不再分类、不再据此短路，一律尝试。
-          python3 patches/network/patch_remove_nat_type_gate.py .
+          python3 patches/network/patch_remove_nat_type_gate-android-iroh.py .
           grep -qF 'v299: classification removed' src/super_p2p/mod.rs \
             || { echo "[FAIL] v299: NAT classification still runs in refresh_my_nat_type"; exit 1; }
           echo "[OK] v299: NAT-type detection removed, punching is unconditional"
@@ -1526,7 +1526,7 @@ jobs:
           # 现场 predicted 候选动辄上百个、每轮 batch 全部尝试，而真正打通
           # 的往往是 exact；V300 在 validated 出现后把 predicted 的发送上限
           # 压到 SHORT_CIRCUIT_PREDICTED_CAP（16），exact 永不裁剪。
-          python3 patches/network/patch_probe_short_circuit.py .
+          python3 patches/network/patch_probe_short_circuit-android-iroh.py .
           grep -qF 'SHORT_CIRCUIT_PREDICTED_CAP' src/super_p2p/probe.rs \
             || { echo "[FAIL] v300: probe.rs predicted cap missing"; exit 1; }
           grep -qF 'short_circuit_on_validated' src/super_p2p/probe.rs \
@@ -1548,67 +1548,67 @@ jobs:
         run: |
           set -e
           # [v540] iroh identity: nine-digit public-key prefix as the device id
-          python3 patches/network/patch_v540_iroh_identity_9.py .
+          python3 patches/network/patch_v540_iroh_identity_9-android-iroh.py .
           # [v541] no id-mode switch
-          python3 patches/network/patch_v541_iroh_id_display.py .
+          python3 patches/network/patch_v541_iroh_id_display-android-iroh.py .
           # [v542] LAN discovery carries the iroh public key
-          python3 patches/network/patch_v542_lan_node_id.py .
+          python3 patches/network/patch_v542_lan_node_id-android-iroh.py .
           # [v543] iroh-only: stop the rendezvous mediator
-          python3 patches/network/patch_v543_iroh_only_mediator.py .
+          python3 patches/network/patch_v543_iroh_only_mediator-android-iroh.py .
           # [v544] iroh-only: refuse the classic fallback
-          python3 patches/network/patch_v544_iroh_only_strict.py .
+          python3 patches/network/patch_v544_iroh_only_strict-android-iroh.py .
           # [v545] nine-digit display alias + copy the real key
-          python3 patches/network/patch_v545_iroh_display_digits.py .
+          python3 patches/network/patch_v545_iroh_display_digits-android-iroh.py .
           # [v546] no server means iroh-only
-          python3 patches/network/patch_v546_iroh_only_autodetect.py .
+          python3 patches/network/patch_v546_iroh_only_autodetect-android-iroh.py .
           # [v547] neutral ALPN
-          python3 patches/network/patch_v547_alpn_neutral.py .
+          python3 patches/network/patch_v547_alpn_neutral-android-iroh.py .
           # [v548] record iroh-only, keep node settings
-          python3 patches/network/patch_v548_iroh_only_clear_nodes.py .
+          python3 patches/network/patch_v548_iroh_only_clear_nodes-android-iroh.py .
           # [v549] three-state presence
-          python3 patches/network/patch_v549_presence_three_state.py .
+          python3 patches/network/patch_v549_presence_three_state-android-iroh.py .
           # [v550] record the iroh path
-          python3 patches/network/patch_v550_record_iroh_path.py .
+          python3 patches/network/patch_v550_record_iroh_path-android-iroh.py .
           # [v551] neutral media ALPN
-          python3 patches/network/patch_v551_alpn_media_neutral.py .
+          python3 patches/network/patch_v551_alpn_media_neutral-android-iroh.py .
           # [v552] connectivity first
-          python3 patches/network/patch_v552_connectivity_first.py .
+          python3 patches/network/patch_v552_connectivity_first-android-iroh.py .
           # [v553] sync option binding
-          python3 patches/network/patch_v553_sync_option_binding.py .
+          python3 patches/network/patch_v553_sync_option_binding-android-iroh.py .
           # [v554] hard iroh-only
-          python3 patches/network/patch_v554_iroh_only_hard.py .
+          python3 patches/network/patch_v554_iroh_only_hard-android-iroh.py .
           # [v555] presence without a server
-          python3 patches/network/patch_v555_iroh_presence.py .
+          python3 patches/network/patch_v555_iroh_presence-android-iroh.py .
           # [v556] online by key
-          python3 patches/network/patch_v556_iroh_state_and_blank_nodes.py .
+          python3 patches/network/patch_v556_iroh_state_and_blank_nodes-android-iroh.py .
           # [v557] dart: peer keys reach the engine
-          python3 patches/network/patch_v557_dart_peer_iroh_and_copy.py .
+          python3 patches/network/patch_v557_dart_peer_iroh_and_copy-android-iroh.py .
           # [v558] relay-only is a path
-          python3 patches/network/patch_v558_iroh_take_relay.py .
+          python3 patches/network/patch_v558_iroh_take_relay-android-iroh.py .
           # [v559] hide dead node fields
-          python3 patches/network/patch_v559_hide_dead_nodes.py .
+          python3 patches/network/patch_v559_hide_dead_nodes-android-iroh.py .
           # [v560] real state
-          python3 patches/network/patch_v560_real_state.py .
+          python3 patches/network/patch_v560_real_state-android-iroh.py .
           # [v561] aliases persist
-          python3 patches/network/patch_v561_alias_persist.py .
+          python3 patches/network/patch_v561_alias_persist-android-iroh.py .
           # [v562] cards print the alias
-          python3 patches/network/patch_v562_peer_alias.py .
+          python3 patches/network/patch_v562_peer_alias-android-iroh.py .
           # [v563] peer key to map
-          python3 patches/network/patch_v563_peer_key_to_map.py .
+          python3 patches/network/patch_v563_peer_key_to_map-android-iroh.py .
           # [v564] invite dials the NodeId
-          python3 patches/network/patch_v564_invite_dial_nodeid.py .
+          python3 patches/network/patch_v564_invite_dial_nodeid-android-iroh.py .
           # [v565] alias trace
-          python3 patches/network/patch_v565_alias_trace.py .
+          python3 patches/network/patch_v565_alias_trace-android-iroh.py .
           # [v566] map write fallback
-          python3 patches/network/patch_v566_map_write_fallback.py .
+          python3 patches/network/patch_v566_map_write_fallback-android-iroh.py .
           # [v569] peer id to key
-          python3 patches/network/patch_v569_peer_id_to_key.py .
+          python3 patches/network/patch_v569_peer_id_to_key-android-iroh.py .
           # [v570] login carries the peer id
-          python3 patches/network/patch_v570_login_id.py .
+          python3 patches/network/patch_v570_login_id-android-iroh.py .
           # [v572] budget fallthrough
-          python3 patches/network/patch_v572_budget_fallthrough.py .
+          python3 patches/network/patch_v572_budget_fallthrough-android-iroh.py .
           # [v573] lan hint
-          python3 patches/network/patch_v573_lan_hint.py .
+          python3 patches/network/patch_v573_lan_hint-android-iroh.py .
           # guard: no placeholder may leak into generated sources
           ! grep -rnE 'MARKER|__M__' src libs/hbb_common/src flutter/lib --include='*.rs' --include='*.dart' | grep -v 'v5[0-9][0-9] ' || true
           echo "[OK] iroh chain applied"
@@ -1621,7 +1621,7 @@ jobs:
         env:
           PYTHONIOENCODING: utf-8
         run: |
-          python3 patches/ui/patch_v574_android_multicast_lock.py .
+          python3 patches/ui/patch_v574_android_multicast_lock-android-iroh.py .
           grep -qF 'CHANGE_WIFI_MULTICAST_STATE' flutter/android/app/src/main/AndroidManifest.xml \
             || { echo "[FAIL] v574: multicast permission missing"; exit 1; }
           grep -qF 'createMulticastLock' flutter/android/app/src/main/kotlin/com/carriez/flutter_hbb/MainActivity.kt \
@@ -1636,7 +1636,7 @@ jobs:
         env:
           PYTHONIOENCODING: utf-8
         run: |
-          python3 patches/ui/patch_v575_lan_discover_timer.py .
+          python3 patches/ui/patch_v575_lan_discover_timer-android-iroh.py .
           grep -qF 'class LanDiscoveryHeartbeat' flutter/lib/common/widgets/peers_view.dart \
             || { echo "[FAIL] v575: heartbeat class missing"; exit 1; }
           grep -qF 'LanDiscoveryHeartbeat.start()' flutter/lib/main.dart \
@@ -1650,7 +1650,7 @@ jobs:
         env:
           PYTHONIOENCODING: utf-8
         run: |
-          python3 patches/ui/patch_v578_android_scan_peer.py .
+          python3 patches/ui/patch_v578_android_scan_peer-android-iroh.py .
           grep -qF '_scanPeerKey' flutter/lib/mobile/pages/connection_page.dart \
             || { echo "[FAIL] v578: scan button missing"; exit 1; }
           grep -qF 'peerMode' flutter/lib/mobile/pages/scan_page.dart \
@@ -1668,9 +1668,9 @@ jobs:
         env:
           PYTHONIOENCODING: utf-8
         run: |
-          python3 patches/network/patch_v579_iroh_only_reads_config2.py .
-          python3 patches/network/patch_v580_iroh_only_scrub_rendezvous.py .
-          python3 patches/network/patch_v581_iroh_only_scrub_keys_confirmed.py .
+          python3 patches/network/patch_v579_iroh_only_reads_config2-android-iroh.py .
+          python3 patches/network/patch_v580_iroh_only_scrub_rendezvous-android-iroh.py .
+          python3 patches/network/patch_v581_iroh_only_scrub_keys_confirmed-android-iroh.py .
           # [v590] dropped on this line: its anchor is v477's rewrite of
           # get_tcp_proxy_addr, which the iroh tree does not carry, and applying
           # v477 here broke `Build rustdesk lib` (main-line patch, wrong tree).
@@ -1679,7 +1679,7 @@ jobs:
           grep -qF 'keys_confirmed cleared' libs/hbb_common/src/config.rs \
             || { echo "[FAIL] v581: keys_confirmed scrub not injected"; exit 1; }
           # [v582] force-relay must reach the iroh path too.
-          python3 patches/network/patch_v582_iroh_honours_force_relay.py .
+          python3 patches/network/patch_v582_iroh_honours_force_relay-android-iroh.py .
           grep -qF 'connect_stream_forced' src/iroh_transport.rs \
             || { echo "[FAIL] v582: connect_stream_forced missing"; exit 1; }
           grep -qF 'connect_stream_forced(peer, sid, v582_force_relay)' src/client.rs \
@@ -1714,7 +1714,7 @@ jobs:
           RD_ANDROID_IDENTITY_SCRUB: "1"
           RD_IDENTITY_SCRUB: "1"
         run: |
-          python3 patches/network/patch_v583_android_identity_scrub.py .
+          python3 patches/network/patch_v583_android_identity_scrub-android-iroh.py .
           grep -qF 'name = "libcore"' Cargo.toml \
             || { echo "[FAIL] v583: Cargo [lib] name not renamed"; exit 1; }
           # loadLibrary("X") opens libX.so, so the argument must be "core": the
@@ -1738,7 +1738,7 @@ jobs:
           # place so a tree that skipped v583 still ends up loadable.
           # The env var lives on this step's env: block - a bare "NAME: value"
           # line inside run: | is executed by bash and exits 127.
-          python3 patches/network/patch_v585_dll_load_sites.py .
+          python3 patches/network/patch_v585_dll_load_sites-android-iroh.py .
           grep -qF "DynamicLibrary.open('libcore.so')" flutter/lib/models/native_model.dart \
             || { echo "[FAIL] v585: native_model.dart still opens the old .so"; exit 1; }
           grep -qF 'loadLibrary("core")' flutter/android/app/src/main/kotlin/ffi.kt \

@@ -1,4 +1,4 @@
-name: Custom macOS Client Generator
+name: Custom macOS Client Generator (macos)
 run-name: Custom macOS Client Generator
 on: 
   workflow_dispatch:
@@ -112,7 +112,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras).version }}
-      patches_sha: 197dc28f0afdf7f790df463a306527c8762f2776
+      patches_sha: b0ee3d48df150c4d557a6db7fb11b99118901679
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -849,10 +849,10 @@ jobs:
         if: fromJson(inputs.extras).enable_iroh_direct == 'true'
         shell: bash
         run: |
-          python3 patches/iroh/iroh_transport.py .
-          python3 patches/iroh/iroh_path_selector.py .
-          python3 patches/media/media.py .
-          python3 patches/iroh/iroh_media.py .
+          python3 patches/iroh/iroh_transport-macos.py .
+          python3 patches/iroh/iroh_path_selector-macos.py .
+          python3 patches/media/media-macos.py .
+          python3 patches/iroh/iroh_media-macos.py .
           grep -q "pub mod rc_media_bridge;" ./src/lib.rs || { echo "[FAIL] v444: rc_media_bridge not declared"; exit 1; }
           grep -q "media_tx_for(id" ./src/server/connection.rs || { echo "[FAIL] v444: media_tx not wired into the session"; exit 1; }
           grep -q "media_target_bps" ./src/server/video_service.rs || { echo "[FAIL] v445: encoder does not follow the media bitrate"; exit 1; }
@@ -896,7 +896,7 @@ jobs:
           # services and injects the direct addresses BEFORE the dial, widening
           # the candidate set. Non-blocking: the dial starts immediately, so
           # this can only add candidates, never delay the connection.
-          python3 patches/iroh/iroh_direct_prewarm.py .
+          python3 patches/iroh/iroh_direct_prewarm-macos.py .
           grep -q "v215_prewarm_direct" ./src/iroh_transport.rs || { echo "[FAIL] v215 prewarm helper missing"; exit 1; }
           grep -q 'futures-util' ./Cargo.toml || { echo "[FAIL] v215 needs futures-util for StreamExt"; exit 1; }
           # ------------------------------------------------------------------
@@ -925,14 +925,14 @@ jobs:
         if: fromJson(inputs.extras).enable_iroh_direct == 'true'
         shell: bash
         run: |
-          python3 patches/iroh/iroh_heartbeat.py .
+          python3 patches/iroh/iroh_heartbeat-macos.py .
           grep -q 'v\["iroh_id"\]' ./src/hbbs_http/sync.rs || { echo "[FAIL] sync.rs missing iroh_id report"; exit 1; }
 
       - name: iroh menu (v88)
         if: fromJson(inputs.extras).enable_iroh_direct == 'true'
         shell: bash
         run: |
-          python3 patches/iroh/iroh_menu.py .
+          python3 patches/iroh/iroh_menu-macos.py .
           if grep -q 'String? ipv6;' ./flutter/lib/common/hbbs/hbbs.dart; then
             grep -q "_irohDirectAction" ./flutter/lib/common/widgets/peer_card.dart || { echo "[FAIL] peer_card missing iroh menu"; exit 1; }
           fi
@@ -1302,7 +1302,7 @@ jobs:
           python3 patches/patch_peer_card_alias.py .
           python3 patches/patch_desktop_toolbar_toggles.py .
           python3 patches/patch_add_address_book.py .
-          python3 patches/iroh/iroh_badge.py .
+          python3 patches/iroh/iroh_badge-macos.py .
       - name: Build rustdesk
         run: |
           if [ "${{ matrix.job.target }}" = "aarch64-apple-darwin" ]; then

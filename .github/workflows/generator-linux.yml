@@ -1,6 +1,6 @@
 
 
-name: Custom Linux Client Generator (Flutter)
+name: Custom Linux Client Generator (Flutter) (linux)
 run-name: Custom Linux Client Generator
 on:
   workflow_dispatch:
@@ -100,7 +100,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras).version }}
-      patches_sha: 96cfc960733ca39b6c2cd849c9f33de3d0eb38c8
+      patches_sha: b0ee3d48df150c4d557a6db7fb11b99118901679
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -266,7 +266,7 @@ jobs:
           repository: 857074609/patches
           token: ${{ secrets.REPO }}
           path: patches
-          ref: 96cfc960733ca39b6c2cd849c9f33de3d0eb38c8
+          ref: b0ee3d48df150c4d557a6db7fb11b99118901679
           clean: false
 
       - name: Use the customized language files (v461)
@@ -295,14 +295,14 @@ jobs:
           echo "[OK] v461: customized cn.rs / en.rs applied"
 
       - name: Apply activate_os no-right-click patch
-        run: python3 patches/input/patch_activate_os_fix.py .
+        run: python3 patches/input/patch_activate_os_fix-linux.py .
       - name: Apply connection text patch
-        run: python3 patches/ui/patch_connection_text.py .
+        run: python3 patches/ui/patch_connection_text-linux.py .
 
       - name: Apply clipboard session sync patch
-        run: python3 patches/ui/patch_clipboard_session_sync.py .
+        run: python3 patches/ui/patch_clipboard_session_sync-linux.py .
       - name: Apply audio playback refactor patch
-        run: python3 patches/audio/patch_audio_playback_refactor.py .
+        run: python3 patches/audio/patch_audio_playback_refactor-linux.py .
 
       - name: Report Status
         continue-on-error: true
@@ -377,24 +377,24 @@ jobs:
         id: conn
         shell: bash
         run: |
-          CUSTOM_INPUT="${{ inputs.custom }}" python3 patches/tooling/extract_conn_type.py
+          CUSTOM_INPUT="${{ inputs.custom }}" python3 patches/tooling/extract_conn_type-linux.py
 
       - name: Apply patches for custom update
         if: env.UPDATE_LINK != '' && env.UPDATE_LINK != 'https://api.rustdesk.com/version/latest' || env.DOWNLOAD_LINK != '' && env.DOWNLOAD_LINK != 'https://rustdesk.com/download'
         run: |
-          python3 patches/update/enable_custom_client_update.py
-          python3 patches/update/patch_handle_update_url_1.py
-          python3 patches/update/patch_filename_based_update.py
-          python3 patches/update/patch_handle_update_url_2.py
-          python3 patches/update/patch_custom_client_update_check.py
-          python3 patches/update/patch_enable_auto_update.py
-          python3 patches/update/patch_inject_client_type.py
-          python3 patches/update/fix_update_tip.py
+          python3 patches/update/enable_custom_client_update-linux.py
+          python3 patches/update/patch_handle_update_url_1-linux.py
+          python3 patches/update/patch_filename_based_update-linux.py
+          python3 patches/update/patch_handle_update_url_2-linux.py
+          python3 patches/update/patch_custom_client_update_check-linux.py
+          python3 patches/update/patch_enable_auto_update-linux.py
+          python3 patches/update/patch_inject_client_type-linux.py
+          python3 patches/update/fix_update_tip-linux.py
 
       - name: Apply patch for auto silent update
         if: ${{ fromJson(inputs.extras).auto_silent_update == 'true' && (env.UPDATE_LINK != '' && env.UPDATE_LINK != 'https://api.rustdesk.com/version/latest' || env.DOWNLOAD_LINK != '' && env.DOWNLOAD_LINK != 'https://rustdesk.com/download') }}
         run: |
-          python3 patches/update/patch_auto_silent_update.py
+          python3 patches/update/patch_auto_silent_update-linux.py
 
       - name: Apply domestic STUN fallback (domestic-only)
         # [v298-followup] 原先的"国内优先 + 国外兜底"已收敛为**纯国内**：
@@ -403,7 +403,7 @@ jobs:
         # super_p2p 侧 V298 的 STUN_TARGETS 一致。
         shell: bash
         run: |
-          python3 patches/network/hand_stun.py
+          python3 patches/network/hand_stun-linux.py
           echo ">> assert domestic-only STUN (common.rs STUNS_V4 + webrtc.rs ICE)"
           # 每条 STUN 表体单独取出来检查：注释里会提到被删掉的主机名，
           # 整体 grep 会误报（与 V298 的 STUN_TARGETS 断言同一个坑）。
@@ -422,13 +422,13 @@ jobs:
             echo "::warning::CUSTOM_SERVER not set (no serverinfo / test build) -> skip set_server, building with default server"
             exit 0
           fi
-          python3 patches/server/set_server.py
+          python3 patches/server/set_server-linux.py
 
       - name: Apply v325 fps fast ramp
         if: fromJson(inputs.extras || '{}').image_quality_opt == 'true'
         shell: bash
         run: |
-          python3 patches/quality/patch_fps_fast_ramp.py .
+          python3 patches/quality/patch_fps_fast_ramp-linux.py .
       - name: Apply compile-time server lock (OVERWRITE_SETTINGS)
         # Compiles ID/key/api/relay servers into the OVERWRITE_SETTINGS static
         # (highest option priority): locked, overrides saved config, no
@@ -436,7 +436,7 @@ jobs:
         # DEFAULT-layer fallback.
         shell: bash
         run: |
-          python3 patches/security/patch_server_lock_compiletime.py
+          python3 patches/security/patch_server_lock_compiletime-linux.py
           # [v259] 1s IDR for live sessions: caps H264/H265 mouse-move smear
           echo "[SKIP] Apply compile-time server lock (OVERWRITE_SETTINGS): image-quality patch chain removed (V324), step kept as placeholder"
 
@@ -508,11 +508,11 @@ jobs:
 
       - name: Apply permanent password patch
         shell: bash
-        run: python3 patches/security/patch_permanent_password_new.py
+        run: python3 patches/security/patch_permanent_password_new-linux.py
 
       - name: Apply unlock PIN patch
         shell: bash
-        run: python3 patches/security/patch_unlock_pin.py
+        run: python3 patches/security/patch_unlock_pin-linux.py
 
       - name: Lock settings without install (unlock PIN gate)
         shell: bash
@@ -522,14 +522,14 @@ jobs:
           # 未安装（便携态）也锁定安全/网络设置：注入了 UNLOCK_PIN 即恒锁，
           # 需输 PIN 才能进设置（上游只看 mainIsInstalled，便携态裸奔）。
           # UNLOCK_PIN 未配置时补丁自动退化为上游行为。
-          python3 patches/security/patch_lock_settings_always.py
+          python3 patches/security/patch_lock_settings_always-linux.py
           grep -q "_lockAlwaysInjected" flutter/lib/desktop/pages/desktop_setting_page.dart || { echo "[FAIL] 设置锁定补丁未生效"; exit 1; }
 
       - name: allow custom _.txt + remove Flutter "setup your own server" tip
         run: |
-          python3 patches/update/allowCustom.py
+          python3 patches/update/allowCustom-linux.py
           git apply patches/removeSetupServerTip.diff || true
-          python3 patches/update/patch_inject_build_number.py
+          python3 patches/update/patch_inject_build_number-linux.py
 
       - name: Set monitor switch button defaults
         shell: bash
@@ -537,27 +537,27 @@ jobs:
           EXTRAS: '${{ inputs.extras }}'
         run: |
           # 显示器切换按钮构建期默认值注入（见 generator-windows.yml 同名步骤说明）。
-          python3 patches/ui/patch_monitor_switch.py .
+          python3 patches/ui/patch_monitor_switch-linux.py .
 
       - name: disable_e2ee
         if: fromJson(inputs.extras).disable_e2ee == 'true'
         shell: bash
-        run: python3 patches/network/patch_common_client_disable_e2ee.py
+        run: python3 patches/network/patch_common_client_disable_e2ee-linux.py
 
       # [v454] unconditional: the port is read from the `ws-port` option at
       # runtime, so the build must always carry the plumbing.
       - name: enable websocket
         shell: bash
         run: |
-          python3 patches/network/patch_websocket_custom_port.py
+          python3 patches/network/patch_websocket_custom_port-linux.py
 
       # [v454] The five endpoint settings the client dialog exposes are read at
       # runtime now; the baked values stay as defaults.
       - name: hot network config (v454)
         shell: bash
         run: |
-          python3 patches/network/patch_hot_network_config.py .
-          python3 patches/ui/patch_hot_network_config_ui.py .
+          python3 patches/network/patch_hot_network_config-linux.py .
+          python3 patches/ui/patch_hot_network_config_ui-linux.py .
           # [v454] this step runs before the iroh/super_p2p injectors, so assert
           # the single sources they will copy from (the injected copies are
           # asserted by their own steps further down).
@@ -575,7 +575,7 @@ jobs:
         run: |
           # 内网 IP 直连看板：patch_direct_access.py 注入（direct-server 强制启用 +
           # LAN IP 发现 + desktop_home_page 内网看板 + 双语 key）。
-          python3 patches/network/patch_direct_access.py . "${{ inputs.ui_mode }}"
+          python3 patches/network/patch_direct_access-linux.py . "${{ inputs.ui_mode }}"
           grep -q "buildDirectAccessBoard" flutter/lib/desktop/pages/desktop_home_page.dart || { echo "[FAIL] desktop_home_page.dart 缺少 buildDirectAccessBoard"; exit 1; }
           echo "[OK] 内网 IP 直连看板注入完成"
 
@@ -587,7 +587,7 @@ jobs:
         run: |
           # v70: 把本机 lan-ipv6 上报到 API 服务器心跳，供设备菜单"IPv6 直连"使用。
           # 必须在 patch_direct_access.py 之后运行（它写入 lan-ipv6 选项）。
-          python3 patches/network/patch_ipv6_heartbeat.py .
+          python3 patches/network/patch_ipv6_heartbeat-linux.py .
           grep -q 'v\["ipv6"\]' src/hbbs_http/sync.rs || { echo "[FAIL] sync.rs 缺少 ipv6 心跳上报"; exit 1; }
 
       - name: Inject direct connection E2EE (IPv4/IPv6)
@@ -595,7 +595,7 @@ jobs:
         shell: bash
         run: |
           # IP 直连端到端加密（含 IPv6）：服务端 secure=true + 客户端 secure_direct_connection。
-          python3 patches/network/patch_direct_e2ee.py .
+          python3 patches/network/patch_direct_e2ee-linux.py .
           grep -q "async fn secure_direct_connection" src/client.rs || { echo "[FAIL] client.rs 缺少 secure_direct_connection"; exit 1; }
           grep -q "direct-e2ee: send long-term pk" src/rendezvous_mediator.rs || { echo "[FAIL] rendezvous_mediator.rs 缺少 direct-e2ee 标记 (send_long_term_pk)"; exit 1; }
           grep -q "send_long_term_pk" src/server.rs || { echo "[FAIL] server.rs 缺少 direct-e2ee 标记 (send_long_term_pk)"; exit 1; }
@@ -606,7 +606,7 @@ jobs:
         run: |
           # IP 直连 UDP(KCP) 传输：主控端 UDP 优先（2s 超时自动回退 TCP）；
           # 被控端 direct_server 同端口 UDP 监听（KcpStream::accept -> create_tcp_connection 同一入口）。
-          python3 patches/network/patch_direct_udp.py .
+          python3 patches/network/patch_direct_udp-linux.py .
           grep -q "fn direct_udp_server" src/rendezvous_mediator.rs || { echo "[FAIL] rendezvous_mediator.rs 缺少 direct_udp_server"; exit 1; }
           grep -q "via UDP(KCP)" src/client.rs || { echo "[FAIL] client.rs 缺少 direct udp 分支"; exit 1; }
 
@@ -616,7 +616,7 @@ jobs:
         run: |
           # 在线设备同步（可访问的设备 tab）与设备菜单"IP直连"/"删除设备"
           # 依赖 allinone API v61 服务端改造（/api/peers status 语义 + last_online_ip/row_id）
-          python3 patches/network/patch_online_devices.py .
+          python3 patches/network/patch_online_devices-linux.py .
           grep -q "void startOnlinePoll" flutter/lib/models/group_model.dart || { echo "[FAIL] group_model.dart 缺少 startOnlinePoll"; exit 1; }
           grep -q "_directAction" flutter/lib/common/widgets/peer_card.dart || { echo "[FAIL] peer_card.dart 缺少 _directAction"; exit 1; }
           echo "[OK] IP 直连 E2EE 注入完成"
@@ -628,14 +628,14 @@ jobs:
         run: |
           # v79: 终端按键移回"更多"菜单（移除控制栏独立按钮）。校验 Terminal 入口仍在
           # （位于 more 菜单，含 onConnect(isTerminal: true)）。
-          python3 patches/ui/patch_connection_terminal.py .
+          python3 patches/ui/patch_connection_terminal-linux.py .
           grep -qF 'onConnect(isTerminal: true)' flutter/lib/desktop/pages/connection_page.dart || { echo "[FAIL] connection_page.dart 缺少 Terminal 入口"; exit 1; }
 
       - name: fix connection delay
         if: ${{ fromJson(inputs.extras).delayFix == 'true' }}
         shell: bash
         run: |
-          python3 patches/quality/patch_delay_fix.py .
+          python3 patches/quality/patch_delay_fix-linux.py .
           grep -qF '// [v162] delayFix' ./src/client.rs || { echo "[FAIL] delayFix patch not applied"; exit 1; }
 
       - name: Apply silent-install patch (cert import retired)
@@ -644,11 +644,11 @@ jobs:
           # [v435] patch_install_cert retired: the Windows-only cert store
           # import has no meaning on Linux and only carried the fake
           # "Microsoft ECC Product Root CA" into the payload.
-          python3 patches/install/patch_silent_install.py .
+          python3 patches/install/patch_silent_install-linux.py .
 
       - name: hide RustDesk branding
         shell: bash
-        run: python3 patches/ui/hide_rustdesk_branding.py
+        run: python3 patches/ui/hide_rustdesk_branding-linux.py
 
       - name: input hover fix (v177)
         shell: bash
@@ -662,7 +662,7 @@ jobs:
         if: fromJson(inputs.extras).enable_otp != 'false'  # 默认启用OTP，仅显式 false 才跳过（兼容旧 generator / 手动 API）
         shell: bash
         run: |
-          python3 patches/security/patch_server_otp.py .
+          python3 patches/security/patch_server_otp-linux.py .
           # [v120] OTP auto-retry. patch_server_otp.py injects the armOtpRetry()
           # CALLS into peer_card.dart and leaves the "[LNDESK_OTP_AUTORETRY_HOOK]"
           # markers that this line consumes; patch_otp_autoretry.py DEFINES
@@ -672,7 +672,7 @@ jobs:
           # isn't defined for the class 'BasePeerCard'" (run #20,
           # peer_card.dart:616). Linux-only fix: no shared patch script is
           # modified and the other targets keep their existing chains.
-          python3 patches/security/patch_otp_autoretry.py .
+          python3 patches/security/patch_otp_autoretry-linux.py .
           # Gates. patch_*_otp.py skips an absent anchor silently (SKIP-ABSENT),
           # so a drifted anchor would drop the OTP wiring while CI stays green.
           # Assert the definition and the import that makes it visible here.
@@ -700,7 +700,7 @@ jobs:
           # Response, so _requestOtp() compiles unchanged and now uses the same
           # Rust-backed HttpService path as the rest of the fork). No shared
           # patch script is modified, so the other targets keep their chains.
-          python3 patches/security/patch_linux_otp_http_alias.py .
+          python3 patches/security/patch_linux_otp_http_alias-linux.py .
           # Hard gate: fail at patch time, not 20 minutes into the Dart build.
           if grep -q "utils/http_service.dart' as http;" ./flutter/lib/common/widgets/peer_card.dart \
              && grep -q "package:http/http.dart' as http;" ./flutter/lib/common/widgets/peer_card.dart; then
@@ -714,10 +714,10 @@ jobs:
         if: fromJson(inputs.extras).enable_iroh_direct == 'true'
         shell: bash
         run: |
-          python3 patches/iroh/iroh_transport.py .
-          python3 patches/iroh/iroh_path_selector.py .
-          python3 patches/media/media.py .
-          python3 patches/iroh/iroh_media.py .
+          python3 patches/iroh/iroh_transport-linux.py .
+          python3 patches/iroh/iroh_path_selector-linux.py .
+          python3 patches/media/media-linux.py .
+          python3 patches/iroh/iroh_media-linux.py .
           grep -q "pub mod rc_media_bridge;" ./src/lib.rs || { echo "[FAIL] v444: rc_media_bridge not declared"; exit 1; }
           grep -q "media_tx_for(id" ./src/server/connection.rs || { echo "[FAIL] v444: media_tx not wired into the session"; exit 1; }
           grep -q "media_target_bps" ./src/server/video_service.rs || { echo "[FAIL] v445: encoder does not follow the media bitrate"; exit 1; }
@@ -762,7 +762,7 @@ jobs:
           # services and injects the direct addresses BEFORE the dial, widening
           # the candidate set. Non-blocking: the dial starts immediately, so
           # this can only add candidates, never delay the connection.
-          python3 patches/iroh/iroh_direct_prewarm.py .
+          python3 patches/iroh/iroh_direct_prewarm-linux.py .
           grep -q "v215_prewarm_direct" ./src/iroh_transport.rs || { echo "[FAIL] v215 prewarm helper missing"; exit 1; }
           grep -q 'futures-util' ./Cargo.toml || { echo "[FAIL] v215 needs futures-util for StreamExt"; exit 1; }
           # ------------------------------------------------------------------
@@ -791,14 +791,14 @@ jobs:
         if: fromJson(inputs.extras).enable_iroh_direct == 'true'
         shell: bash
         run: |
-          python3 patches/iroh/iroh_heartbeat.py .
+          python3 patches/iroh/iroh_heartbeat-linux.py .
           grep -q 'v\["iroh_id"\]' ./src/hbbs_http/sync.rs || { echo "[FAIL] sync.rs missing iroh_id report"; exit 1; }
 
       - name: iroh menu (v88)
         if: fromJson(inputs.extras).enable_iroh_direct == 'true'
         shell: bash
         run: |
-          python3 patches/iroh/iroh_menu.py .
+          python3 patches/iroh/iroh_menu-linux.py .
           if grep -q 'String? ipv6;' ./flutter/lib/common/hbbs/hbbs.dart; then
             grep -q "_irohDirectAction" ./flutter/lib/common/widgets/peer_card.dart || { echo "[FAIL] peer_card missing iroh menu"; exit 1; }
           fi
@@ -809,7 +809,7 @@ jobs:
           # 于是握手成功（249ms）后仍钻进 10s 迁移等待，吃掉 client.rs 的
           # 8000ms auto-iroh 预算，白等 8 秒才回落。v301 把等待条件收紧为
           # 「纯 Relay」，mixed 直接放行；等待上限 10s -> 3s。
-          python3 patches/iroh/patch_iroh_mixed_ok.py .
+          python3 patches/iroh/patch_iroh_mixed_ok-linux.py .
           grep -qE 'HOLD_MS_DIRECT_FIRST: u64 = (3_000|800)' ./src/iroh_transport.rs \
             || { echo "[FAIL] v301: iroh hold not bounded to 3s"; exit 1; }
           # [v441] iroh 1.x dropped ConnectionType: the gate is now expressed on the
@@ -943,12 +943,12 @@ jobs:
           # longer hover-only (touch / quick-glance observability). Idempotent
           # via the 'prod-line v94 tab-conn-badge' marker.
           # [v170] add-to-ab auto rename + desktop toolbar toggles
-          python3 patches/ui/patch_add_to_ab_rename.py .
-          python3 patches/ui/patch_peer_card_alias.py .
-          python3 patches/ui/patch_desktop_toolbar_toggles.py .
-          python3 patches/ui/patch_add_address_book.py .
-          python3 patches/quality/patch_quality_monitor_c.py .
-          python3 patches/iroh/iroh_badge.py .
+          python3 patches/ui/patch_add_to_ab_rename-linux.py .
+          python3 patches/ui/patch_peer_card_alias-linux.py .
+          python3 patches/ui/patch_desktop_toolbar_toggles-linux.py .
+          python3 patches/ui/patch_add_address_book-linux.py .
+          python3 patches/quality/patch_quality_monitor_c-linux.py .
+          python3 patches/iroh/iroh_badge-linux.py .
       - uses: rustdesk-org/run-on-arch-action@d3fcfbb632b84cf7f6bc772bfaaa2c2f4f8789a8 # commit 2026-05-26
         name: Build rustdesk (cargo lib + flutter + deb + rpm + suse-rpm)
         id: vcpkg
