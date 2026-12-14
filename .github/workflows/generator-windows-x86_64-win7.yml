@@ -4576,32 +4576,19 @@ jobs:
           Remove-Item -Path "usbmmidd_v2\deviceinstaller64.exe", "usbmmidd_v2\deviceinstaller.exe", "usbmmidd_v2\usbmmidd.bat"
           mv -Force .\usbmmidd_v2 ./rustdesk   
 
-          # Download printer driver files and extract them to ./rustdesk
-           try {
-             Invoke-WebRequest -Uri https://github.com/rustdesk/hbb_common/releases/download/driver/rustdesk_printer_driver_v4-1.4.zip -OutFile rustdesk_printer_driver_v4-1.4.zip
-             Invoke-WebRequest -Uri https://github.com/rustdesk/hbb_common/releases/download/driver/printer_driver_adapter.zip -OutFile printer_driver_adapter.zip
-             Invoke-WebRequest -Uri https://github.com/rustdesk/hbb_common/releases/download/driver/sha256sums -OutFile sha256sums
-
-             # Check and move the files
-             $checksum_driver = (Select-String -Path .\sha256sums -Pattern '^([a-fA-F0-9]{64}) \*rustdesk_printer_driver_v4-1.4\.zip$').Matches.Groups[1].Value
-             $downloadsum_driver = Get-FileHash -Path rustdesk_printer_driver_v4-1.4.zip -Algorithm SHA256
-             $checksum_adapter = (Select-String -Path .\sha256sums -Pattern '^([a-fA-F0-9]{64}) \*printer_driver_adapter\.zip$').Matches.Groups[1].Value
-             $downloadsum_adapter = Get-FileHash -Path printer_driver_adapter.zip -Algorithm SHA256
-             if ($checksum_driver -eq $downloadsum_driver.Hash -and $checksum_adapter -eq $downloadsum_adapter.Hash) {
-                 Write-Output "rustdesk_printer_driver_v4-1.4, checksums match, extract the file."
-                 Expand-Archive rustdesk_printer_driver_v4-1.4.zip -DestinationPath .
-                 mkdir ./rustdesk/drivers
-                 mv -Force .\rustdesk_printer_driver_v4-1.4 ./rustdesk/drivers/RustDeskPrinterDriver
-                 Expand-Archive printer_driver_adapter.zip -DestinationPath .
-                 mv -Force .\printer_driver_adapter.dll ./rustdesk
-             } elseif ($checksum_driver -ne $downloadsum_driver.Hash) {
-                 Write-Output "rustdesk_printer_driver_v4-1.4, checksums do not match, ignore the file."
-             } else {
-                 Write-Output "printer_driver_adapter.dll, checksums do not match, ignore the file."
-             }
-           } catch {
-               Write-Host "Ingore the printer driver error."
-           }
+          # [v586] No printer driver is shipped on this line either.
+          #
+          # Same omission the standard line took: enablePrinter is false in every
+          # conf, so the runtime never installs the driver and actively uninstalls
+          # a previous one - yet the payload travelled anyway: six files named
+          # RustDeskPrinterDriver* plus printer_driver_adapter.dll.
+          #
+          # Dropped rather than renamed: the .cat is a signed catalogue and renaming
+          # its contents without re-signing makes Windows refuse to load the driver.
+          #
+          # Not fatal when absent: printer_service::init returns Err, src/server.rs
+          # logs one ERROR line and skips registering the remote-printer service.
+          Write-Host "[v586] printer driver payload intentionally omitted"
           
       # [v389] The "icon stuff" step is gone. It renamed the upstream icon.svg
       # to icon.svg.bak and rasterised the customer PNG over the original, which
