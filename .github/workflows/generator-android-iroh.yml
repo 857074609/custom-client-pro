@@ -112,7 +112,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras || '{}').version }}
-      patches_sha: 9f7657c00b8048514222c1e06ce3b2532727b8bb
+      patches_sha: 8101395e4ace71375ce8cd2cce910b0ee2981035
     secrets:
       REPO: ${{ secrets.REPO }}
   build-rustdesk-android:
@@ -366,7 +366,7 @@ jobs:
           repository: 857074609/patches
           path: patches
           token: ${{ secrets.REPO }}
-          ref: 9f7657c00b8048514222c1e06ce3b2532727b8bb
+          ref: 8101395e4ace71375ce8cd2cce910b0ee2981035
           clean: false
 
       - name: Use the customized language files (v461)
@@ -1662,6 +1662,12 @@ jobs:
           python3 patches/network/patch_v581_iroh_only_scrub_keys_confirmed.py .
           # [v590] iroh-only: skip the dead loopback TCP-proxy fallback so a
           # timed-out API fails over to the alternate server without a 2.3s stall.
+          # [v477] v590 anchors on v477's check_port_default form of
+          # get_tcp_proxy_addr; this line never applied v477, so the v590 gate
+          # failed with "anchor count=0". Apply it first.
+          python3 patches/network/patch_v477_api_5xx_failover.py .
+          grep -qF 'check_port_default(' src/common.rs \
+            || { echo "[FAIL] v477: get_tcp_proxy_addr not rewritten"; exit 1; }
           python3 patches/network/patch_v590_iroh_no_tcp_proxy.py .
           grep -qF 'An iroh-only build has no classic hbbs' src/common.rs \
             || { echo "[FAIL] v590: iroh TCP-proxy skip not injected"; exit 1; }
