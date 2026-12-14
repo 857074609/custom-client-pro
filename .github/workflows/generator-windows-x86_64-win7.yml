@@ -99,7 +99,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras).version }}
-      patches_sha: bb641161fbf98bdf40b3465145609a54a4263848
+      patches_sha: 7253f16277715e91c432a24c1d7510602dcdc32d
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -186,7 +186,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: bb641161fbf98bdf40b3465145609a54a4263848
+          ref: 7253f16277715e91c432a24c1d7510602dcdc32d
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -2244,6 +2244,11 @@ jobs:
           # and kept falling back to 21115/21116. Normalise at the source.
           python3 patches/network/patch_rendezvous_port_in_config_win7.py .
           bash patches/gates/gate_v586.sh .
+          # [v587] The mediator iterates Config::get_rendezvous_servers()
+          # (plural); a port-less entry there dialled 21116 on this line even
+          # though both profiles store :21126.
+          python3 patches/network/patch_rendezvous_list_port_win7.py .
+          bash patches/gates/gate_v587.sh .
           grep -qF 'deployNodes' flutter/lib/mobile/widgets/dialog.dart \
             || { echo "[FAIL] v454: node picker missing"; exit 1; }
           grep -qF 'irohRelay' flutter/lib/common.dart \
