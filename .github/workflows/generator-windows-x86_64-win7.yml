@@ -2255,6 +2255,25 @@ jobs:
           grep -qF 'apiForNode' flutter/lib/mobile/widgets/dialog.dart \
             || { echo "[FAIL] v473: dialog does not follow the chip"; exit 1; }
           echo "[OK] v472/v473: api follows the pinned node"
+
+      - name: Apply no-printer-driver strip (win7)
+        # The standard line ships ui/patch_strip_rust_printer.py (its docstring:
+        # "physically remove the remote_printer workspace crate"); the win7
+        # workflow never called it, so this line still bundled the driver and
+        # could offer to download/install it. Strip it here: crate, Cargo
+        # members, the --install-remote-printer CLI branches, the is-printer
+        # FFI and the silent-install "printer" option.
+        shell: bash
+        run: |
+          python3 patches/ui/patch_strip_rust_printer.py .
+          grep -qF '[prod-line strip-rust-printer]' Cargo.toml \
+            || { echo "[FAIL] strip-printer: Cargo.toml not touched"; exit 1; }
+          grep -qF '[prod-line strip-rust-printer]' src/platform/windows.rs \
+            || { echo "[FAIL] strip-printer: windows installer branches kept"; exit 1; }
+          rm -rf libs/remote_printer
+          test ! -d libs/remote_printer \
+            || { echo "[FAIL] strip-printer: crate dir still present"; exit 1; }
+          echo "[OK] strip-printer: remote printer driver removed from the package"
           # [v530/v531] Ported from the standard line: the win7 tree minted a new
           # identity on every launch (id never persisted) and inherited the pin /
           # iroh toggles of a previously installed build, which is exactly the
