@@ -5954,7 +5954,7 @@ jobs:
           # TCP-proxy fallback so a timed-out API fails straight over to the
           # alternate HTTPS server instead of eating 2.3s on 127.0.0.1:21126.
           python3 patches/network/patch_v590_iroh_no_tcp_proxy.py .
-          grep -qF 'iroh-only skips the dead loopback TCP proxy' src/common.rs \
+          grep -qF 'An iroh-only build has no classic hbbs' src/common.rs \
             || { echo "[FAIL] v590: iroh TCP-proxy skip not injected"; exit 1; }
           grep -qF 'keys_confirmed cleared' libs/hbb_common/src/config.rs \
             || { echo "[FAIL] v581: keys_confirmed scrub not injected"; exit 1; }

@@ -1663,7 +1663,7 @@ jobs:
           # [v590] iroh-only: skip the dead loopback TCP-proxy fallback so a
           # timed-out API fails over to the alternate server without a 2.3s stall.
           python3 patches/network/patch_v590_iroh_no_tcp_proxy.py .
-          grep -qF 'iroh-only skips the dead loopback TCP proxy' src/common.rs \
+          grep -qF 'An iroh-only build has no classic hbbs' src/common.rs \
             || { echo "[FAIL] v590: iroh TCP-proxy skip not injected"; exit 1; }
           grep -qF 'keys_confirmed cleared' libs/hbb_common/src/config.rs \
             || { echo "[FAIL] v581: keys_confirmed scrub not injected"; exit 1; }
