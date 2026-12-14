@@ -588,8 +588,11 @@ jobs:
           python3 patches/network/patch_v473_api_follows_node.py .
           grep -qF 'pinned_node_api_server' src/common.rs \
             || { echo "[FAIL] v473: rust side missing"; exit 1; }
-          grep -qF 'apiForNode' flutter/lib/mobile/widgets/dialog.dart \
-            || { echo "[FAIL] v473: dialog does not follow the chip"; exit 1; }
+          # [v473] The dialog half (`apiForNode`) is written by
+          # patch_hot_network_config_ui.py in the v454 step (line ~960), which
+          # runs AFTER this step. Asserting it here used to fail deterministically
+          # (field run 49355288600). The dialog is covered by v454's own gate;
+          # the Rust side is asserted above.
           echo "[OK] v472: api failover wired into post_request"
 
       - name: Apply v479 GET failover
