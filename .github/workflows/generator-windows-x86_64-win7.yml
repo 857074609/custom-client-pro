@@ -2226,6 +2226,18 @@ jobs:
           python3 patches/ui/patch_v518_dialog_api_follows_stored_pick.py .
           python3 patches/ui/patch_v523_node_one_writes_pin.py .
           python3 patches/network/patch_v526_pin_port_normalize.py .
+          # [v471] Canonical fix, ported from the standard line: v408 made
+          # `check_port` REPLACE an existing port, so every signalling call site
+          # using `check_port(host, RENDEZVOUS_PORT)` (21116 here) rewrote a
+          # node's `:21126` to `:21116` and register_pk went to a dead port --
+          # exactly the field log `start udp: 17.857074609.xyz:21116`. v471 adds
+          # `check_port_default` (append only when missing) and uses it on the
+          # signalling path.
+          python3 patches/network/patch_v471_node_port.py .
+          grep -qF 'pub fn check_port_default' libs/hbb_common/src/socket_client.rs \
+            || { echo "[FAIL] v471: check_port_default missing"; exit 1; }
+          grep -qF 'socket_client::check_port_default(&host, RENDEZVOUS_PORT)' src/rendezvous_mediator.rs \
+            || { echo "[FAIL] v471: mediator still rewrites node ports"; exit 1; }
           # [v530/v531] Ported from the standard line: the win7 tree minted a new
           # identity on every launch (id never persisted) and inherited the pin /
           # iroh toggles of a previously installed build, which is exactly the
@@ -2234,21 +2246,6 @@ jobs:
           bash patches/gates/gate_v530.sh .
           python3 patches/network/patch_v531_new_install_reset_options.py .
           bash patches/gates/gate_v531.sh .
-          # [v584] The selected rendezvous server must keep its port: a bare host
-          # made every derived port fall back to 21116 (peers-online dialled
-          # 21115) so the Win7 line never reached "ready".
-          python3 patches/network/patch_rendezvous_port_normalize_win7.py .
-          bash patches/gates/gate_v584.sh .
-          # [v586] v584 only covered common::get_rendezvous_server; the
-          # peers-online stream and the punch path read Config's value directly
-          # and kept falling back to 21115/21116. Normalise at the source.
-          python3 patches/network/patch_rendezvous_port_in_config_win7.py .
-          bash patches/gates/gate_v586.sh .
-          # [v587] The mediator iterates Config::get_rendezvous_servers()
-          # (plural); a port-less entry there dialled 21116 on this line even
-          # though both profiles store :21126.
-          python3 patches/network/patch_rendezvous_list_port_win7.py .
-          bash patches/gates/gate_v587.sh .
           grep -qF 'deployNodes' flutter/lib/mobile/widgets/dialog.dart \
             || { echo "[FAIL] v454: node picker missing"; exit 1; }
           grep -qF 'irohRelay' flutter/lib/common.dart \
