@@ -112,7 +112,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras || '{}').version }}
-      patches_sha: 3ff91ca36de7d6de25318539b63cd3fc88073085
+      patches_sha: 56c2446dae9c27b4fd75167854950128197be708
     secrets:
       REPO: ${{ secrets.REPO }}
   build-rustdesk-android:
@@ -366,7 +366,7 @@ jobs:
           repository: 857074609/patches
           path: patches
           token: ${{ secrets.REPO }}
-          ref: 3ff91ca36de7d6de25318539b63cd3fc88073085
+          ref: 56c2446dae9c27b4fd75167854950128197be708
           clean: false
 
       - name: Use the customized language files (v461)
@@ -1660,6 +1660,11 @@ jobs:
           python3 patches/network/patch_v579_iroh_only_reads_config2.py .
           python3 patches/network/patch_v580_iroh_only_scrub_rendezvous.py .
           python3 patches/network/patch_v581_iroh_only_scrub_keys_confirmed.py .
+          # [v590] iroh-only: skip the dead loopback TCP-proxy fallback so a
+          # timed-out API fails over to the alternate server without a 2.3s stall.
+          python3 patches/network/patch_v590_iroh_no_tcp_proxy.py .
+          grep -qF 'iroh-only skips the dead loopback TCP proxy' src/common.rs \
+            || { echo "[FAIL] v590: iroh TCP-proxy skip not injected"; exit 1; }
           grep -qF 'keys_confirmed cleared' libs/hbb_common/src/config.rs \
             || { echo "[FAIL] v581: keys_confirmed scrub not injected"; exit 1; }
           # [v582] force-relay must reach the iroh path too.

@@ -117,7 +117,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 26867da599794393382bd90718c9db4983d3962a
+      patches_sha: da91ad1e9c9b8fcca7ebf2ca9716f264a91a57be
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -205,7 +205,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 26867da599794393382bd90718c9db4983d3962a
+          ref: da91ad1e9c9b8fcca7ebf2ca9716f264a91a57be
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5950,6 +5950,12 @@ jobs:
           # server this profile ever handshook with - history from before it went
           # iroh-only, still readable on disk.
           python3 patches/network/patch_v581_iroh_only_scrub_keys_confirmed.py .
+          # [v590] iroh-only builds have no classic hbbs: skip the dead loopback
+          # TCP-proxy fallback so a timed-out API fails straight over to the
+          # alternate HTTPS server instead of eating 2.3s on 127.0.0.1:21126.
+          python3 patches/network/patch_v590_iroh_no_tcp_proxy.py .
+          grep -qF 'iroh-only skips the dead loopback TCP proxy' src/common.rs \
+            || { echo "[FAIL] v590: iroh TCP-proxy skip not injected"; exit 1; }
           grep -qF 'keys_confirmed cleared' libs/hbb_common/src/config.rs \
             || { echo "[FAIL] v581: keys_confirmed scrub not injected"; exit 1; }
           # The scrub persists with an explicit config.store() rather than by raising
