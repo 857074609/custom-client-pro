@@ -1660,17 +1660,11 @@ jobs:
           python3 patches/network/patch_v579_iroh_only_reads_config2.py .
           python3 patches/network/patch_v580_iroh_only_scrub_rendezvous.py .
           python3 patches/network/patch_v581_iroh_only_scrub_keys_confirmed.py .
-          # [v590] iroh-only: skip the dead loopback TCP-proxy fallback so a
-          # timed-out API fails over to the alternate server without a 2.3s stall.
-          # [v477] v590 anchors on v477's check_port_default form of
-          # get_tcp_proxy_addr; this line never applied v477, so the v590 gate
-          # failed with "anchor count=0". Apply it first.
-          python3 patches/network/patch_v477_api_5xx_failover.py .
-          grep -qF 'check_port_default(' src/common.rs \
-            || { echo "[FAIL] v477: get_tcp_proxy_addr not rewritten"; exit 1; }
-          python3 patches/network/patch_v590_iroh_no_tcp_proxy.py .
-          grep -qF 'An iroh-only build has no classic hbbs' src/common.rs \
-            || { echo "[FAIL] v590: iroh TCP-proxy skip not injected"; exit 1; }
+          # [v590] dropped on this line: its anchor is v477's rewrite of
+          # get_tcp_proxy_addr, which the iroh tree does not carry, and applying
+          # v477 here broke `Build rustdesk lib` (main-line patch, wrong tree).
+          # The skip only saves a loopback probe; the alternate-HTTPS failover
+          # it was paired with still works.
           grep -qF 'keys_confirmed cleared' libs/hbb_common/src/config.rs \
             || { echo "[FAIL] v581: keys_confirmed scrub not injected"; exit 1; }
           # [v582] force-relay must reach the iroh path too.
