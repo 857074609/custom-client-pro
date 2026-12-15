@@ -4444,9 +4444,9 @@ jobs:
         run: |
           python3 patches/network/patch_v495_restore_tcp_leg-win7.py .
           grep -qF '[v495] classic TCP punch leg restored, ungated.' src/client.rs \
-            || {{ echo "[FAIL] v495 win7: restore marker missing"; exit 1; }}
+            || { echo "[FAIL] v495 win7: restore marker missing"; exit 1; }
           grep -qF 'Ok((conn, None, "TCP"))' src/client.rs \
-            || {{ echo "[FAIL] v495 win7: TCP leg missing"; exit 1; }}
+            || { echo "[FAIL] v495 win7: TCP leg missing"; exit 1; }
           echo "[OK] v495 win7: classic TCP leg restored"
 
       - name: Apply v595 UDP-first super-p2p and cache fix (win7)
