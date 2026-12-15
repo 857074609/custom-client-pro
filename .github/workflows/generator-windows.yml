@@ -113,7 +113,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: a04d9f97a25264acf42c44705f71a89d32647b85
+      patches_sha: 359c150debbfb8410c4ced1d1c6b1a6e2940ea0c
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: a04d9f97a25264acf42c44705f71a89d32647b85
+          ref: 359c150debbfb8410c4ced1d1c6b1a6e2940ea0c
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5851,6 +5851,20 @@ jobs:
           grep -qF 'fn v592_filters_non_routable_and_fake_candidates' src/super_p2p/mod.rs \
             || { echo "[FAIL] v592: candidate filter marker missing"; exit 1; }
           echo "[OK] v592 super-p2p optimization applied"
+
+      - name: Apply v594 super-p2p wire fields and probe-state isolation (standard)
+        shell: bash
+        run: |
+          python3 patches/network/patch_v594_super_p2p_fixes-standard.py .
+          grep -qF 'probe session reset skipped (sibling probe active)' src/super_p2p/mod.rs \
+            || { echo "[FAIL] v594: sibling probe reset guard missing"; exit 1; }
+          grep -qF 'sibling probe socket already claimed' src/super_p2p/mod.rs \
+            || { echo "[FAIL] v594: duplicate probe socket guard missing"; exit 1; }
+          grep -qF 'controller_probe_addr = 11' libs/hbb_common/protos/rendezvous.proto \
+            || { echo "[FAIL] v594: PunchHole.controller_probe_addr missing"; exit 1; }
+          grep -qF 'peer_observed_addr = 10' libs/hbb_common/protos/rendezvous.proto \
+            || { echo "[FAIL] v594: PunchHoleSent.peer_observed_addr missing"; exit 1; }
+          echo "[OK] v594 super-p2p fields + probe-state isolation applied"
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}

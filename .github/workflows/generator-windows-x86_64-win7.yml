@@ -99,7 +99,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras).version }}
-      patches_sha: b97bd5ff81b0df839a1650fd2bd193e811e259dc
+      patches_sha: 023ddc9ffa7f2e3cac88e09ef7abf4cfbbfbf370
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -186,7 +186,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: b97bd5ff81b0df839a1650fd2bd193e811e259dc
+          ref: 023ddc9ffa7f2e3cac88e09ef7abf4cfbbfbf370
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -4424,6 +4424,20 @@ jobs:
           grep -qF 'fn v592_filters_non_routable_and_fake_candidates' src/super_p2p/mod.rs \
             || { echo "[FAIL] v592: candidate filter marker missing"; exit 1; }
           echo "[OK] v592 super-p2p optimization applied"
+
+      - name: Apply v594 super-p2p wire fields and probe-state isolation (win7)
+        shell: bash
+        run: |
+          python3 patches/network/patch_v594_super_p2p_fixes-win7.py .
+          grep -qF 'probe session reset skipped (sibling probe active)' src/super_p2p/mod.rs \
+            || { echo "[FAIL] v594: sibling probe reset guard missing"; exit 1; }
+          grep -qF 'sibling probe socket already claimed' src/super_p2p/mod.rs \
+            || { echo "[FAIL] v594: duplicate probe socket guard missing"; exit 1; }
+          grep -qF 'controller_probe_addr = 11' libs/hbb_common/protos/rendezvous.proto \
+            || { echo "[FAIL] v594: PunchHole.controller_probe_addr missing"; exit 1; }
+          grep -qF 'peer_observed_addr = 10' libs/hbb_common/protos/rendezvous.proto \
+            || { echo "[FAIL] v594: PunchHoleSent.peer_observed_addr missing"; exit 1; }
+          echo "[OK] v594 super-p2p fields + probe-state isolation applied"
 
       - name: Apply v489 relay port and v593 relay display (win7)
         shell: bash
