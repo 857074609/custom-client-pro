@@ -99,7 +99,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras).version }}
-      patches_sha: e8020cfbf38475bb1dd43ed432b169c6414cac28
+      patches_sha: b97bd5ff81b0df839a1650fd2bd193e811e259dc
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -186,7 +186,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: e8020cfbf38475bb1dd43ed432b169c6414cac28
+          ref: b97bd5ff81b0df839a1650fd2bd193e811e259dc
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -4424,6 +4424,18 @@ jobs:
           grep -qF 'fn v592_filters_non_routable_and_fake_candidates' src/super_p2p/mod.rs \
             || { echo "[FAIL] v592: candidate filter marker missing"; exit 1; }
           echo "[OK] v592 super-p2p optimization applied"
+
+      - name: Apply v489 relay port and v593 relay display (win7)
+        shell: bash
+        run: |
+          python3 patches/network/patch_v489_relay_port-win7.py .
+          bash patches/gates/gate_v489.sh .
+          python3 patches/ui/patch_v593_relay_display-win7.py .
+          grep -qF '[v593] relay hint' flutter/lib/mobile/widgets/dialog.dart \
+            || { echo "[FAIL] v593: relay hint marker missing"; exit 1; }
+          grep -qF 'relayForNode' flutter/lib/mobile/widgets/dialog.dart \
+            || { echo "[FAIL] v593: relay display helper missing"; exit 1; }
+          echo "[OK] v489 relay port + v593 relay display applied"
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
