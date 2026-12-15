@@ -99,7 +99,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras).version }}
-      patches_sha: 023ddc9ffa7f2e3cac88e09ef7abf4cfbbfbf370
+      patches_sha: 4aef05f5cda5722362171f539663d14f062d6eb4
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -186,7 +186,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 023ddc9ffa7f2e3cac88e09ef7abf4cfbbfbf370
+          ref: 4aef05f5cda5722362171f539663d14f062d6eb4
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -4438,6 +4438,28 @@ jobs:
           grep -qF 'peer_observed_addr = 10' libs/hbb_common/protos/rendezvous.proto \
             || { echo "[FAIL] v594: PunchHoleSent.peer_observed_addr missing"; exit 1; }
           echo "[OK] v594 super-p2p fields + probe-state isolation applied"
+
+      - name: Apply v495 classic TCP punch leg restoration (win7)
+        shell: bash
+        run: |
+          python3 patches/network/patch_v495_restore_tcp_leg-win7.py .
+          grep -qF '[v495] classic TCP punch leg restored, ungated.' src/client.rs \
+            || {{ echo "[FAIL] v495 win7: restore marker missing"; exit 1; }}
+          grep -qF 'Ok((conn, None, "TCP"))' src/client.rs \
+            || {{ echo "[FAIL] v495 win7: TCP leg missing"; exit 1; }}
+          echo "[OK] v495 win7: classic TCP leg restored"
+
+      - name: Apply v595 UDP-first super-p2p and cache fix (win7)
+        shell: bash
+        run: |
+          python3 patches/network/patch_v595_super_p2p_udp_priority-win7.py .
+          grep -qF '[v595] UDP-first cache/address repair' src/super_p2p/mod.rs \
+            || { echo "[FAIL] v595: cache/address repair missing"; exit 1; }
+          grep -qF 'v595_tcp_delay_ms' src/client.rs \
+            || { echo "[FAIL] v595: UDP head-start delay missing"; exit 1; }
+          grep -qF '[v595] UDP/KCP priority over classic TCP' src/client.rs \
+            || { echo "[FAIL] v595: UDP priority marker missing"; exit 1; }
+          echo "[OK] v595 UDP-first super-p2p + cache fix applied"
 
       - name: Apply v489 relay port and v593 relay display (win7)
         shell: bash
