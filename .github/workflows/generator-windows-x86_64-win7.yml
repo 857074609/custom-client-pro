@@ -99,7 +99,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras).version }}
-      patches_sha: c265ce30c1e223affec45050e094ccf8dd3757f8
+      patches_sha: bad2bf2c227e4c56e9cd5f806a03bdb8c51cbf36
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -186,7 +186,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: c265ce30c1e223affec45050e094ccf8dd3757f8
+          ref: bad2bf2c227e4c56e9cd5f806a03bdb8c51cbf36
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -4449,6 +4449,11 @@ jobs:
             || { echo "[FAIL] v495 win7: TCP leg missing"; exit 1; }
           echo "[OK] v495 win7: classic TCP leg restored"
 
+      - name: Apply v496 cache SCM self-service probe (win7)
+        shell: bash
+        run: |
+          python3 patches/network/patch_v496_cache_service_probe-win7.py .
+          bash patches/gates/gate_v496.sh .
       - name: Apply v595 UDP-first super-p2p and cache fix (win7)
         shell: bash
         run: |
