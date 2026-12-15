@@ -99,7 +99,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras).version }}
-      patches_sha: e63b007ecf5b9ed45256c1e1818a09d6bb997eb8
+      patches_sha: e8020cfbf38475bb1dd43ed432b169c6414cac28
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -186,7 +186,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: e63b007ecf5b9ed45256c1e1818a09d6bb997eb8
+          ref: e8020cfbf38475bb1dd43ed432b169c6414cac28
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -4408,6 +4408,22 @@ jobs:
           grep -qF '[v591] kx-v1 classic-client' src/client.rs \
             || { echo "[FAIL] V591 KX v1: classic handshake not patched"; exit 1; }
           echo "[OK] V591 KX v1 + InputGate + video backpressure applied"
+
+      - name: Apply v592 super-p2p optimization (win7)
+        shell: bash
+        run: |
+          python3 patches/network/patch_v592_super_p2p_opt-win7.py .
+          grep -qF '[v592] warm probe reused' src/super_p2p/mod.rs \
+            || { echo "[FAIL] v592: warm probe marker missing"; exit 1; }
+          grep -qF '[v592] local NAT policy=' src/super_p2p/mod.rs \
+            || { echo "[FAIL] v592: local NAT policy marker missing"; exit 1; }
+          grep -qF 'pub fn relay_wait_release' src/super_p2p/mod.rs \
+            || { echo "[FAIL] v592: adaptive relay marker missing"; exit 1; }
+          grep -qF 'crate::super_p2p::relay_wait_release(peer_id)' src/client.rs \
+            || { echo "[FAIL] v592: relay hook missing"; exit 1; }
+          grep -qF 'fn v592_filters_non_routable_and_fake_candidates' src/super_p2p/mod.rs \
+            || { echo "[FAIL] v592: candidate filter marker missing"; exit 1; }
+          echo "[OK] v592 super-p2p optimization applied"
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}

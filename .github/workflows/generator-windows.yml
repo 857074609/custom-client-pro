@@ -113,7 +113,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 85338f3f6c88e4d19e7b9b14b0e16818b5a4ac46
+      patches_sha: a04d9f97a25264acf42c44705f71a89d32647b85
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 85338f3f6c88e4d19e7b9b14b0e16818b5a4ac46
+          ref: a04d9f97a25264acf42c44705f71a89d32647b85
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5835,6 +5835,22 @@ jobs:
           grep -qF '[v591] kx-v1 classic-client' src/client.rs \
             || { echo "[FAIL] V591 KX v1: classic handshake not patched"; exit 1; }
           echo "[OK] V591 KX v1 + InputGate + video backpressure applied"
+
+      - name: Apply v592 super-p2p optimization (standard)
+        shell: bash
+        run: |
+          python3 patches/network/patch_v592_super_p2p_opt-standard.py .
+          grep -qF '[v592] warm probe reused' src/super_p2p/mod.rs \
+            || { echo "[FAIL] v592: warm probe marker missing"; exit 1; }
+          grep -qF '[v592] local NAT policy=' src/super_p2p/mod.rs \
+            || { echo "[FAIL] v592: local NAT policy marker missing"; exit 1; }
+          grep -qF 'pub fn relay_wait_release' src/super_p2p/mod.rs \
+            || { echo "[FAIL] v592: adaptive relay marker missing"; exit 1; }
+          grep -qF 'crate::super_p2p::relay_wait_release(peer_id)' src/client.rs \
+            || { echo "[FAIL] v592: relay hook missing"; exit 1; }
+          grep -qF 'fn v592_filters_non_routable_and_fake_candidates' src/super_p2p/mod.rs \
+            || { echo "[FAIL] v592: candidate filter marker missing"; exit 1; }
+          echo "[OK] v592 super-p2p optimization applied"
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
