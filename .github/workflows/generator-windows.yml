@@ -113,7 +113,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 749ea847fda162c6f1f3c67bda3896c6fd372211
+      patches_sha: a3d1789d15afe01f8eba9e64b74d5ae4bcb40a9f
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 749ea847fda162c6f1f3c67bda3896c6fd372211
+          ref: a3d1789d15afe01f8eba9e64b74d5ae4bcb40a9f
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5877,6 +5877,20 @@ jobs:
           grep -qF '[v595] UDP/KCP priority over classic TCP' src/client.rs \
             || { echo "[FAIL] v595: UDP priority marker missing"; exit 1; }
           echo "[OK] v595 UDP-first super-p2p + cache fix applied"
+      - name: Apply v596 virtual-display stale-while-revalidate (standard)
+        shell: bash
+        run: |
+          python3 patches/network/patch_v596_vdm_swr-standard.py .
+          grep -qF '[v596] Never block a logon' src/virtual_display_manager.rs \
+            || { echo "[FAIL] v596: SWR marker missing"; exit 1; }
+          echo "[OK] v596 virtual-display SWR applied (standard)"
+      - name: Apply v597 dynamic P2P priority and TCP cancellation (standard)
+        shell: bash
+        run: |
+          python3 patches/network/patch_v597_p2p_dynamic_priority-standard.py .
+          grep -qF '[v597] State-aware UDP/KCP priority' src/client.rs \
+            || { echo "[FAIL] v597: dynamic P2P marker missing"; exit 1; }
+          echo "[OK] v597 dynamic P2P priority applied (standard)"
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}

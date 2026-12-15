@@ -99,7 +99,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras).version }}
-      patches_sha: afd66df50570da1d7e124e3103d41d1fc7a50c84
+      patches_sha: 9b9c20f63f6e82882828192cfdd2a2a2b090d724
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -186,7 +186,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: afd66df50570da1d7e124e3103d41d1fc7a50c84
+          ref: 9b9c20f63f6e82882828192cfdd2a2a2b090d724
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -4464,6 +4464,11 @@ jobs:
         run: |
           python3 patches/network/patch_v505_installed_once-win7.py .
           bash patches/gates/gate_v505.sh .
+      - name: Apply v509 NAT test wait window (win7)
+        shell: bash
+        run: |
+          python3 patches/network/patch_v509_nat_test_window-win7.py .
+          bash patches/gates/gate_v509.sh .
       - name: Apply v595 UDP-first super-p2p and cache fix (win7)
         shell: bash
         run: |
@@ -4475,6 +4480,20 @@ jobs:
           grep -qF '[v595] UDP/KCP priority over classic TCP' src/client.rs \
             || { echo "[FAIL] v595: UDP priority marker missing"; exit 1; }
           echo "[OK] v595 UDP-first super-p2p + cache fix applied"
+      - name: Apply v596 virtual-display stale-while-revalidate (win7)
+        shell: bash
+        run: |
+          python3 patches/network/patch_v596_vdm_swr-win7.py .
+          grep -qF '[v596] Never block a logon' src/virtual_display_manager.rs \
+            || { echo "[FAIL] v596: SWR marker missing"; exit 1; }
+          echo "[OK] v596 virtual-display SWR applied (win7)"
+      - name: Apply v597 dynamic P2P priority and TCP cancellation (win7)
+        shell: bash
+        run: |
+          python3 patches/network/patch_v597_p2p_dynamic_priority-win7.py .
+          grep -qF '[v597] State-aware UDP/KCP priority' src/client.rs \
+            || { echo "[FAIL] v597: dynamic P2P marker missing"; exit 1; }
+          echo "[OK] v597 dynamic P2P priority applied (win7)"
 
       - name: Apply v489 relay port and v593 relay display (win7)
         shell: bash

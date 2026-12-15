@@ -113,7 +113,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 749ea847fda162c6f1f3c67bda3896c6fd372211
+      patches_sha: a3d1789d15afe01f8eba9e64b74d5ae4bcb40a9f
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 749ea847fda162c6f1f3c67bda3896c6fd372211
+          ref: a3d1789d15afe01f8eba9e64b74d5ae4bcb40a9f
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -215,21 +215,21 @@ jobs:
           # 因此 startInviteWatcher() 永不触发；邀请功能仍由 addinvite 复选框独占控制。
           APPNAME="${{ inputs.appname }}"
           if [ -z "$APPNAME" ] || [ "$APPNAME" = "rustdesk" ]; then APPNAME="RustDesk"; fi
-          python3 patches/ui/patch_invite_module-standard.py . "$APPNAME"
+          python3 patches/ui/patch_invite_module-legacy-iroh.py . "$APPNAME"
           test -f flutter/lib/common/invite.dart || { echo "[FAIL] invite.dart not installed"; exit 1; }
           test -f flutter/lib/common/brand.dart  || { echo "[FAIL] brand.dart not installed"; exit 1; }
           grep -q "kBrandAppName" flutter/lib/common/invite.dart || { echo "[FAIL] invite.dart lost the kBrandAppName reference"; exit 1; }
           echo "[OK] invite Dart module + brand.dart installed (watcher not started)"
 
       - name: Apply activate_os no-right-click patch
-        run: python3 patches/input/patch_activate_os_fix-standard.py .
+        run: python3 patches/input/patch_activate_os_fix-legacy-iroh.py .
       - name: Apply connection text patch
-        run: python3 patches/ui/patch_connection_text-standard.py .
+        run: python3 patches/ui/patch_connection_text-legacy-iroh.py .
 
       - name: Apply clipboard session sync patch
-        run: python3 patches/ui/patch_clipboard_session_sync-standard.py .
+        run: python3 patches/ui/patch_clipboard_session_sync-legacy-iroh.py .
       - name: Apply audio playback refactor patch
-        run: python3 patches/audio/patch_audio_playback_refactor-standard.py .
+        run: python3 patches/audio/patch_audio_playback_refactor-legacy-iroh.py .
       
       - name: Report Status
         continue-on-error: true
@@ -481,7 +481,7 @@ jobs:
           # [v166] Runs FIRST: it creates the shared Row that the invite
           # and copy scripts append themselves to, in that order
           # (Share -> Invite -> Copy -- same order as the custom home page).
-          python3 patches/ui/patch_share_button_uimode_false-standard.py .
+          python3 patches/ui/patch_share_button_uimode_false-legacy-iroh.py .
           grep -qF "[share button]" flutter/lib/desktop/pages/desktop_home_page.dart || { echo "[FAIL] v152: upstream share button not injected"; exit 1; }
           grep -qF '("Share", "分享")' src/lang/cn.rs || { echo "[FAIL] v152: cn.rs lacks the Share key"; exit 1; }
           echo "[OK] v152: upstream share button applied"
@@ -490,7 +490,7 @@ jobs:
         if: fromJson(inputs.extras).addinvite == 'true' && env.UI_VARIANT == 'upstream' && env.CLIENT_TYPE == 'incoming'
         shell: bash
         run: |
-          python3 patches/ui/patch_invite_button_uimode_false-standard.py .
+          python3 patches/ui/patch_invite_button_uimode_false-legacy-iroh.py .
           grep -qF "[invite button]" flutter/lib/desktop/pages/desktop_home_page.dart || { echo "[FAIL] v152: upstream invite button not injected"; exit 1; }
           grep -qF '("Invite", "邀请")' src/lang/cn.rs || { echo "[FAIL] v152: cn.rs lacks the Invite key"; exit 1; }
           echo "[OK] v152: upstream invite button applied"
@@ -504,7 +504,7 @@ jobs:
           # (Share -> Invite -> Copy), and each script appends itself at the
           # previous script's end marker. The upstream page has no
           # COPY_BUTTON_CONTROL marker, so a script (not sed) injects it.
-          python3 patches/ui/patch_add_copy_button_uimode_false-standard.py .
+          python3 patches/ui/patch_add_copy_button_uimode_false-legacy-iroh.py .
           grep -qF "[copy button]" flutter/lib/desktop/pages/desktop_home_page.dart || { echo "[FAIL] v166: upstream copy button not injected"; exit 1; }
           grep -qF '("Copy ID & Password"' src/lang/cn.rs || { echo "[FAIL] v166: cn.rs lacks the Copy ID & Password key"; exit 1; }
           echo "[OK] v166: upstream copy button applied (one click copies ID + password + IP + iroh)"
@@ -516,7 +516,7 @@ jobs:
           # [v152] ported from desktop_home_page_quick.dart: keep the
           # settings tab from being squeezed back to the home auto-fit size
           # after a theme/language tree rebuild.
-          python3 patches/ui/patch_window_size_guard_uimode_false-standard.py .
+          python3 patches/ui/patch_window_size_guard_uimode_false-legacy-iroh.py .
           grep -qF "[window size guard]" flutter/lib/desktop/pages/desktop_home_page.dart || { echo "[FAIL] v152: window size guard not injected"; exit 1; }
           echo "[OK] v152: window size guard applied"
 
@@ -586,7 +586,7 @@ jobs:
         run: |
           # 主界面安全锁：打开需 PIN；无远程会话且本地键鼠空闲 3 分钟自动锁定；密码复用 PIN。
           # 仅 both/outgoing（主控型）的 windows/win7 生效；PIN 未设置时注入的闸门自动失效。
-          python3 patches/ui/patch_home_lock-standard.py .
+          python3 patches/ui/patch_home_lock-legacy-iroh.py .
           grep -q "prod-line home-lock" flutter/lib/desktop/pages/desktop_home_page.dart || { echo "[FAIL] home-lock: gate was not injected"; exit 1; }
           grep -q "_HomeLockGate" flutter/lib/desktop/pages/desktop_home_page.dart || { echo "[FAIL] home-lock: _HomeLockGate missing"; exit 1; }
           echo "[OK] home-lock applied"
@@ -604,10 +604,10 @@ jobs:
           # 2) patch_dns_cache.py：hbbs 域名解析结果缓存 300s + 多地址轮询回退，
           #    全部失败时自动清缓存强制重解析。
           # 二者均锚定上游 1.4.9 原始状态，必须先于其他补丁运行；锚点缺失即构建失败。
-          python3 patches/network/patch_tcp_keepalive-standard.py .
+          python3 patches/network/patch_tcp_keepalive-legacy-iroh.py .
           grep -q "pub fn set_tcp_keepalive" libs/hbb_common/src/socket_client.rs || { echo "[FAIL] socket_client.rs 缺少 set_tcp_keepalive"; exit 1; }
           grep -q "prod-line keepalive" libs/hbb_common/src/tcp.rs || { echo "[FAIL] tcp.rs 缺少 keepalive 标记"; exit 1; }
-          python3 patches/network/patch_dns_cache-standard.py .
+          python3 patches/network/patch_dns_cache-legacy-iroh.py .
           grep -q "pub async fn resolve_cached" libs/hbb_common/src/socket_client.rs || { echo "[FAIL] socket_client.rs 缺少 resolve_cached"; exit 1; }
           grep -q "prod-line dns-cache" libs/hbb_common/src/socket_client.rs || { echo "[FAIL] socket_client.rs 缺少 dns-cache 标记"; exit 1; }
           echo "[OK] v98 TCP keepalive + DNS cache 注入完成"
@@ -624,7 +624,7 @@ jobs:
           # 锚定上游 1.4.9 原始状态，标记缺失即构建失败。
           # 注意：当前 connect_tcp_local 仍逐个传单 IP 给 FramedStream::new，
           # 故 race 退化为单次 connect（V102 会把 race 上提到 connect_tcp_local 层）。
-          python3 patches/network/patch_FramedStream_happy_eyeballs-standard.py .
+          python3 patches/network/patch_FramedStream_happy_eyeballs-legacy-iroh.py .
           grep -q "race_connect_all" libs/hbb_common/src/tcp.rs || { echo "[FAIL] tcp.rs missing race_connect_all"; exit 1; }
           grep -q "prod-line v101 happy-eyeballs" libs/hbb_common/src/tcp.rs || { echo "[FAIL] tcp.rs missing v101 marker"; exit 1; }
           echo "[OK] V101 happy-eyeballs concurrent connect injected"
@@ -640,7 +640,7 @@ jobs:
           # log DNS-resolve time and connect-race time separately for diagnosis.
           # Requires V101 already injected (FramedStream::new present). Anchors are
           # unique single-occurrence strings; marker missing -> build fails.
-          python3 patches/network/patch_V102_happy_eyeballs_lift-standard.py .
+          python3 patches/network/patch_V102_happy_eyeballs_lift-legacy-iroh.py .
           grep -q "prod-line v102 happy-eyeballs-lift" libs/hbb_common/src/socket_client.rs || { echo "[FAIL] socket_client.rs missing v102 marker"; exit 1; }
           grep -q "DNS_LOOKUP_TIMEOUT_SEC" libs/hbb_common/src/socket_client.rs || { echo "[FAIL] socket_client.rs missing DNS_LOOKUP_TIMEOUT_SEC"; exit 1; }
           # [dns-flush] A DDNS host that moved to a new IP stays pinned inside
@@ -669,7 +669,7 @@ jobs:
           # （Screen Wall 等 23 组，已存在自动跳过）——勾选"开启屏幕墙"时，
           # 客户端中文环境显示"屏幕墙"、英文环境显示 "Screen Wall"。
           # 任一锚点缺失/歧义即报错退出，构建显式失败。
-          python3 patches/ui/patch_screen_wall-standard.py .
+          python3 patches/ui/patch_screen_wall-legacy-iroh.py .
 
           # [screen_wall v137] _peerBrief() uses bind.mainGetPeerOptionSync; `bind`
           # comes from models/platform_model.dart. Base patch now injects the import
@@ -688,7 +688,7 @@ jobs:
           # [v224] both 模式右卡「屏幕墙」按钮：connection_page_both.dart 里只留了
           # 标记位，这里才注入真按钮。放在本步骤内是为了与 inputs.screen_wall 同步
           # 门控——未勾选时 newScreenWallWindow 根本不存在，硬编码进模板会编译失败。
-          python3 patches/ui/patch_both_screen_wall_button-standard.py .
+          python3 patches/ui/patch_both_screen_wall_button-legacy-iroh.py .
           grep -qF "[v224 screen-wall-btn-import]" flutter/lib/desktop/pages/connection_page.dart || { echo "[FAIL] v224: screen wall button import not injected"; exit 1; }
           echo "[OK] v224: both 右卡屏幕墙按钮已注入"
 
@@ -708,7 +708,7 @@ jobs:
           # - 屏幕墙为「监控型」会话，服务端豁免「长时间不活动自动断开」。
           # 必须在 "Apply screen wall patch + i18n"（base）之后运行（锚点匹配其产物）。
           # 脚本自带幂等守卫：最终 marker 全部存在时 [SKIP] 退出 0。
-          python3 patches/ui/patch_screen_wall_v107-standard.py .
+          python3 patches/ui/patch_screen_wall_v107-legacy-iroh.py .
           grep -q "Screen Wall Max 10 Windows" flutter/lib/common/widgets/peer_tab_page.dart || { echo "[FAIL] peer_tab_page.dart 缺少 v103 多实例入口"; exit 1; }
           grep -q "Device Already Added" flutter/lib/desktop/pages/screen_wall_page.dart || { echo "[FAIL] screen_wall_page.dart 缺少 v103 去重提示"; exit 1; }
           grep -q "ThemeData.dark" flutter/lib/desktop/pages/screen_wall_page.dart || { echo "[FAIL] screen_wall_page.dart 缺少强制深色主题"; exit 1; }
@@ -725,7 +725,7 @@ jobs:
           if grep -q "is_screen_wall\|SW__" src/server/connection.rs; then echo "[FAIL] connection.rs 仍残留 v109 is_screen_wall / SW__ 死代码"; exit 1; fi
           echo "[OK] 屏幕墙 v107 整合链（多实例/预览/添加入口）注入完成"
           # [v119] 屏幕墙会话不自动进入隐私模式（握手期豁免，零闪黑）
-          python3 patches/ui/patch_screen_wall_v119-standard.py .
+          python3 patches/ui/patch_screen_wall_v119-legacy-iroh.py .
           grep -q "pub is_screen_wall: bool" src/client.rs || { echo "[FAIL] client.rs 缺少 v119 is_screen_wall 字段"; exit 1; }
           grep -q "lc.read().unwrap().is_screen_wall" src/client/io_loop.rs || { echo "[FAIL] io_loop.rs 缺少 v119 隐私模式豁免"; exit 1; }
           grep -q "bool? isScreenWall," flutter/lib/models/model.dart || { echo "[FAIL] model.dart 缺少 v119 isScreenWall 参数"; exit 1; }
@@ -791,7 +791,7 @@ jobs:
           # No Rust change on purpose: bridge.yml generates generated_bridge.dart
           # from the upstream src/flutter_ffi.rs, so a patched FFI entry would be
           # invisible to Dart and fail to compile.
-          python3 patches/ui/patch_screen_wall_v353-standard.py .
+          python3 patches/ui/patch_screen_wall_v353-legacy-iroh.py .
           grep -q "kLanScanSettle" flutter/lib/desktop/widgets/lan_scan.dart || { echo "[FAIL] lan_scan.dart: discovery helper missing"; exit 1; }
           grep -q "discoverLanPeers" flutter/lib/desktop/widgets/lan_scan.dart || { echo "[FAIL] lan_scan.dart: discovery entry missing"; exit 1; }
           grep -q "discoverLanPeers" flutter/lib/desktop/pages/screen_wall_page.dart || { echo "[FAIL] screen_wall_page.dart: scan entry missing"; exit 1; }
@@ -822,9 +822,9 @@ jobs:
           #     control string over each session's chat channel, a helper
           #     instance that hands the deep link to the GUI, and a full screen
           #     viewer connected back to the controller.
-          python3 patches/network/patch_lan_peers_ip-standard.py .
-          python3 patches/server/patch_screen_broadcast-standard.py .
-          python3 patches/ui/patch_screen_wall_v354-standard.py .
+          python3 patches/network/patch_lan_peers_ip-legacy-iroh.py .
+          python3 patches/server/patch_screen_broadcast-legacy-iroh.py .
+          python3 patches/ui/patch_screen_wall_v354-legacy-iroh.py .
           grep -q '("ip", ip),' src/ui_interface.rs || { echo "[FAIL] ui_interface.rs: peer address not exposed"; exit 1; }
           grep -q "mod screen_broadcast;" src/lib.rs || { echo "[FAIL] lib.rs: broadcast module not declared"; exit 1; }
           grep -q "crate::screen_broadcast::is_control" src/server/connection.rs || { echo "[FAIL] connection.rs: control string not intercepted"; exit 1; }
@@ -869,7 +869,7 @@ jobs:
         env:
           PYTHONIOENCODING: utf-8
         run: |
-          python3 patches/server/patch_broadcast_push-standard.py .
+          python3 patches/server/patch_broadcast_push-legacy-iroh.py .
           grep -q "mod broadcast_push;" src/lib.rs || { echo "[FAIL] lib.rs: push module not declared"; exit 1; }
           grep -q "mod broadcast_viewer;" src/lib.rs || { echo "[FAIL] lib.rs: viewer module not declared"; exit 1; }
           grep -q "crate::broadcast_push::is_control" src/server/connection.rs || { echo "[FAIL] connection.rs: push control not intercepted"; exit 1; }
@@ -925,7 +925,7 @@ jobs:
           # Ports: 21129 data, 21130 management. 21126..21128 belong to the
           # direct-access UDP pool (patch_direct_udp.py) and are already bound by
           # every controlled side, so they cannot be reused here.
-          python3 patches/file-share/patch_file_share-standard.py .
+          python3 patches/file-share/patch_file_share-legacy-iroh.py .
           BF=src/broadcast_file.rs
           grep -qF 'pub const DATA_PORT: u16 = 21129' "$BF" \
             || { echo "[FAIL] v374: data port is not 21129"; exit 1; }
@@ -1042,8 +1042,8 @@ jobs:
           #     peer that had not released the session yet, so the cell blinked
           #     Offline for no reason
           #   - file distribution, multicast first, unicast by fallback
-          python3 patches/ui/check_bind_args-standard.py .
-          python3 patches/ui/patch_file_share_ui-standard.py .
+          python3 patches/ui/check_bind_args-legacy-iroh.py .
+          python3 patches/ui/patch_file_share_ui-legacy-iroh.py .
           W=flutter/lib/desktop/pages/screen_wall_page.dart
           M=flutter/lib/desktop/widgets/mini_remote_view.dart
           D=flutter/lib/models/model.dart
@@ -1146,7 +1146,7 @@ jobs:
           if [ "$(grep -c 'icon: Icons.upload_file,' "$W")" -ne 1 ]; then
             echo "[FAIL] v375: upload_file is still used by more than one button"; exit 1
           fi
-          grep -qF '("Manifest received", "Manifest received", "已收到清单"),' patches/ui/patch_screen_wall-standard.py \
+          grep -qF '("Manifest received", "Manifest received", "已收到清单"),' patches/ui/patch_screen_wall-legacy-iroh.py \
             || { echo "[FAIL] v375: missing lang key for the acknowledgement"; exit 1; }
           # [v376] Hovering the top edge in full screen must answer in a second.
           grep -qF 'const Duration hoverDelay = Duration(seconds: 1);' "$W" \
@@ -1159,7 +1159,7 @@ jobs:
         env:
           PYTHONIOENCODING: utf-8
         run: |
-          python3 patches/ui/patch_broadcast_push_ui-standard.py .
+          python3 patches/ui/patch_broadcast_push_ui-legacy-iroh.py .
           grep -q "kPushControlPrefix" flutter/lib/desktop/widgets/broadcast_push.dart || { echo "[FAIL] broadcast_push.dart: codec missing"; exit 1; }
           grep -q "_startPushBroadcast" flutter/lib/desktop/pages/screen_wall_page.dart || { echo "[FAIL] screen_wall_page.dart: push entry missing"; exit 1; }
           grep -q "on_push_broadcast_reply" flutter/lib/models/model.dart || { echo "[FAIL] model.dart: push reply event missing"; exit 1; }
@@ -1189,7 +1189,7 @@ jobs:
           # 本补丁把这三处改指 Colors.white，grayBg 常量本身保留（对话框描边 / 描边按钮
           # 仍在用）。暗色主题走独立硬编码值（#24252B / #18191E），完全不受影响，
           # 用户仍可正常切深色模式——补丁内已加反向断言校验这点。
-          python3 patches/ui/patch_light_background_white-standard.py .
+          python3 patches/ui/patch_light_background_white-legacy-iroh.py .
           grep -qF "[v224 light background white]" flutter/lib/common.dart || { echo "[FAIL] v224: light background marker not injected"; exit 1; }
           # 正向：三处必须已是 Colors.white
           grep -q "fillColor: Colors.white," flutter/lib/common.dart || { echo "[FAIL] v224: input fillColor not white"; exit 1; }
@@ -1225,7 +1225,7 @@ jobs:
           # ships into flutter_assets -- and a direction=both build was flagged
           # as a trojan with this file present, while an incoming build without
           # it was not.
-          python3 patches/ui/patch_font_awesome_icons-standard.py .
+          python3 patches/ui/patch_font_awesome_icons-legacy-iroh.py .
           grep -q "family: FontAwesome" flutter/pubspec.yaml || { echo "[FAIL] v224: FontAwesome family missing in pubspec.yaml"; exit 1; }
           grep -q "fontawesome-webfont.ttf" flutter/pubspec.yaml || { echo "[FAIL] v224: fontawesome ttf not declared in pubspec.yaml"; exit 1; }
           grep -q "_family6 = 'FontAwesome'" flutter/lib/common.dart || { echo "[FAIL] v224: IconFont _family6 not injected"; exit 1; }
@@ -1251,7 +1251,7 @@ jobs:
         env:
           PYTHONIOENCODING: utf-8
         run: |
-          python3 patches/ui/patch_peer_tab_style-standard.py .
+          python3 patches/ui/patch_peer_tab_style-legacy-iroh.py .
           if grep -q "decoSelected" flutter/lib/common/widgets/peer_tab_page.dart; then
             echo "[FAIL] v227: tab chip decoration (decoSelected) not removed"; exit 1
           fi
@@ -1283,7 +1283,7 @@ jobs:
           # [v362] 地址簿多选栏新增「添加到屏幕墙」图标：点一次弹密码框，
           # 用输入的密码逐台验证（不用地址簿里记住的密码），按地址簿名建组，
           # 一组满 9 台自动开下一组（地址簿名+序号，序号从 1 开始）。
-          python3 patches/ui/patch_peer_tab_page_wall_import-standard.py .
+          python3 patches/ui/patch_peer_tab_page_wall_import-legacy-iroh.py .
           grep -qF 'addSelectionToScreenWall(),' flutter/lib/common/widgets/peer_tab_page.dart || { echo "[FAIL] peer_tab_page.dart: import icon not wired"; exit 1; }
           grep -qF 'importPeersToScreenWalls(' flutter/lib/common/widgets/peer_tab_page.dart || { echo "[FAIL] peer_tab_page.dart: import helper not called"; exit 1; }
           test -f flutter/lib/desktop/widgets/wall_import.dart || { echo "[FAIL] wall_import.dart not copied"; exit 1; }
@@ -1312,7 +1312,7 @@ jobs:
           ARGS=""
           if [ "$CARD_MARK" = "true" ]; then ARGS="$ARGS --card-mark"; fi
           if [ "$LOGO_LINK" = "true" ]; then ARGS="$ARGS --logo"; fi
-          python3 patches/ui/patch_both_gear_and_notice-standard.py . $ARGS
+          python3 patches/ui/patch_both_gear_and_notice-legacy-iroh.py . $ARGS
           # ---- 断言按门控分流（v244 起恒查 icon_64；v336 起 icon_64 退役，改为按开关比对）----
           if [ "$CARD_MARK" = "true" ]; then
             grep -q "assets/card_mark.png" flutter/lib/common/widgets/connection_page_title.dart || { echo "[FAIL] v336: card mark not injected"; exit 1; }
@@ -1356,11 +1356,11 @@ jobs:
           # 当 direction=both 且同时勾选本项时：desktop_home_page 此时已是 desktop_home_page_both.dart，
           # 脚本检测到 // UI_MODE_BOTH 标记后仅跑 Rust 侧（写入 lan-ip / lan-ipv6 / direct-access-port
           # 选项供上部本机信息卡片读取），并自动跳过 Dart 侧注入（避免重复 buildDirectAccessBoard）。
-          python3 patches/network/patch_direct_access-standard.py . "${{ inputs.ui_mode }}"
+          python3 patches/network/patch_direct_access-legacy-iroh.py . "${{ inputs.ui_mode }}"
           # [v408] check_port must replace an existing port instead of ignoring
           # the requested one, or the UDP pool walk never varies the target and
           # a peer with a truncated port is retried forever.
-          python3 patches/network/patch_check_port-standard.py .
+          python3 patches/network/patch_check_port-legacy-iroh.py .
           grep -q "v408" libs/hbb_common/src/socket_client.rs || { echo "[FAIL] v408: check_port not patched"; exit 1; }
           # 不依赖 env.CLIENT_TYPE（其尚未设置），直接检测当前 desktop_home_page.dart 是否为
           # desktop_home_page_both.dart 变体（顶部含 // UI_MODE_BOTH 标记）。both 变体已在本机
@@ -1380,7 +1380,7 @@ jobs:
         run: |
           # v70: 把本机 lan-ipv6 上报到 API 服务器心跳，供设备菜单"IPv6 直连"使用。
           # 必须在 patch_direct_access.py 之后运行（它写入 lan-ipv6 选项）。
-          python3 patches/network/patch_ipv6_heartbeat-standard.py .
+          python3 patches/network/patch_ipv6_heartbeat-legacy-iroh.py .
           grep -q 'v\["ipv6"\]' src/hbbs_http/sync.rs || { echo "[FAIL] sync.rs 缺少 ipv6 心跳上报"; exit 1; }
 
       - name: Inject direct connection E2EE (IPv4/IPv6)
@@ -1395,7 +1395,7 @@ jobs:
           # create_tcp_connection 的 SignedId+PublicKey+set_key 握手）；客户端新增
           # secure_direct_connection 并在 is_ip_str（含 IPv6）/is_domain_port_str
           # 直连分支调用。失败即断开，不回退明文。
-          python3 patches/network/patch_direct_e2ee-standard.py .
+          python3 patches/network/patch_direct_e2ee-legacy-iroh.py .
           grep -q "async fn secure_direct_connection" src/client.rs || { echo "[FAIL] client.rs 缺少 secure_direct_connection"; exit 1; }
           grep -q "direct-e2ee: send long-term pk" src/rendezvous_mediator.rs || { echo "[FAIL] rendezvous_mediator.rs 缺少 direct-e2ee 标记 (send_long_term_pk)"; exit 1; }
           grep -q "send_long_term_pk" src/server.rs || { echo "[FAIL] server.rs 缺少 direct-e2ee 标记 (send_long_term_pk)"; exit 1; }
@@ -1406,7 +1406,7 @@ jobs:
           # [v362] 被控端拒绝登录时只说一次原因（msgbox），客户端侧一条日志都不写，
           # 现场日志只剩一行 "Exit io_loop"，"密码错误 / 请一分钟后再试 / 离线" 三种
           # 情况完全无法区分。这里在 handle_login_error() 开头补一行 warn。
-          python3 patches/network/patch_login_error_log-standard.py .
+          python3 patches/network/patch_login_error_log-legacy-iroh.py .
           grep -qF '[v362] login rejected: {}' src/client.rs || { echo "[FAIL] client.rs: login rejection log missing"; exit 1; }
           echo "[OK] v362: login verdict is logged"
 
@@ -1418,7 +1418,7 @@ jobs:
           # the reply and its per-group counter stayed at 0/N. One helper that
           # feeds every registered channel; the main window is one of them, so
           # its behaviour is unchanged.
-          python3 patches/network/patch_online_broadcast-standard.py .
+          python3 patches/network/patch_online_broadcast-legacy-iroh.py .
           grep -qF 'pub fn push_global_event_all' src/flutter.rs || { echo "[FAIL] flutter.rs: online reply is not broadcast"; exit 1; }
           grep -qF 'push_global_event_all(' src/flutter.rs || { echo "[FAIL] flutter.rs: query_onlines still answers the main window only"; exit 1; }
           echo "[OK] v363: online reply is broadcast to every window"
@@ -1480,7 +1480,7 @@ jobs:
           #     15s timer then closed a healthy session and said "offline".
           #  3) cells were laid out from the top with one slot per row, which
           #     left a 76px gap between two rows plus 150px at the bottom.
-          python3 patches/ui/patch_cell_auth_head-standard.py .
+          python3 patches/ui/patch_cell_auth_head-legacy-iroh.py .
           grep -qF "final cellType = evt['type'];" flutter/lib/models/model.dart || { echo "[FAIL] model.dart: cell verdict is not dispatched before the guard"; exit 1; }
           grep -qF "if (parent.target == null) return;" flutter/lib/models/model.dart || { echo "[FAIL] model.dart: target guard missing"; exit 1; }
           grep -qF "_onLoginAccepted" flutter/lib/desktop/widgets/mini_remote_view.dart || { echo "[FAIL] mini_remote_view.dart: peer-info login signal missing"; exit 1; }
@@ -1571,7 +1571,7 @@ jobs:
           # and the log said "Global event stream of type screen wall is started
           # before, but now removed". The channel carries the window id now,
           # exactly like the remote windows already did.
-          python3 patches/ui/patch_screen_wall_event_stream-standard.py .
+          python3 patches/ui/patch_screen_wall_event_stream-legacy-iroh.py .
           grep -qF 'final appType = (_appType == kAppTypeDesktopRemote ||' flutter/lib/models/native_model.dart \
             || { echo "[FAIL] v367: screen wall windows still share one event channel"; exit 1; }
           grep -qF '_appType == kAppTypeDesktopScreenWall)' flutter/lib/models/native_model.dart \
@@ -1602,7 +1602,7 @@ jobs:
           # way to walk the pages of a group that does not fit on one page.
           # Six items, all Dart; the only upstream edits are the pick-files IPC
           # handler and the one-shot terminal command.
-          python3 patches/ui/patch_screen_wall_v369-standard.py .
+          python3 patches/ui/patch_screen_wall_v369-legacy-iroh.py .
           grep -qF 'kWindowEventPickFiles' flutter/lib/consts.dart \
             || { echo "[FAIL] v369: pick-files IPC constant missing"; exit 1; }
           grep -qF 'kTerminalAutoCommandEnv' flutter/lib/models/terminal_model.dart \
@@ -1647,7 +1647,7 @@ jobs:
           # gate, and a red analyze gate costs a full build (run#2400: the task
           # manager call omitted `command: false`). Check the three files this
           # feature touches right here instead.
-          python3 patches/ui/check_bind_args-standard.py .
+          python3 patches/ui/check_bind_args-legacy-iroh.py .
           W=flutter/lib/desktop/pages/screen_wall_page.dart
           A=flutter/lib/desktop/widgets/app_launcher_dialog.dart
           # [v372] the launcher became its own window body (WallAppLauncherBody);
@@ -1688,9 +1688,9 @@ jobs:
           # had no MAC to send to. The peer now reports its MAC in the login
           # response (platform_additions, no proto change) and the controller
           # stores it in the LAN discovery table.
-          python3 patches/network/patch_direct_udp-standard.py .
-          python3 patches/network/patch_wol_learn_mac-standard.py .
-          python3 patches/network/patch_session_close_log-standard.py .
+          python3 patches/network/patch_direct_udp-legacy-iroh.py .
+          python3 patches/network/patch_wol_learn_mac-legacy-iroh.py .
+          python3 patches/network/patch_session_close_log-legacy-iroh.py .
           grep -qF 'select_ok(probes)' src/client.rs \
             || { echo "[FAIL] v370: udp probe is not parallel"; exit 1; }
           if grep -qF "'probe: for wait_ms" src/client.rs; then
@@ -1716,7 +1716,7 @@ jobs:
           # Field report: the side group bar was too wide, the address book was one
           # flat list with no grouping, and running an app blanked the window for
           # two seconds while the controller waited for every walled device.
-          python3 patches/ui/check_bind_args-standard.py .
+          python3 patches/ui/check_bind_args-legacy-iroh.py .
           W=flutter/lib/desktop/pages/screen_wall_page.dart
           A=flutter/lib/desktop/widgets/app_launcher_dialog.dart
           # [v372] The sidebar width assertion moved out: V371 halved it to 116
@@ -1757,7 +1757,7 @@ jobs:
           # in a row. A direct-IP peer whose four UDP ports are all dark is almost
           # never reachable over TCP either, so 5 s is enough and one dead peer
           # now costs ~7.8 s instead of 23 s.
-          python3 patches/network/patch_direct_udp-standard.py .
+          python3 patches/network/patch_direct_udp-legacy-iroh.py .
           grep -qF 'for wait_ms in [800u64, 2000u64]' src/client.rs \
             || { echo "[FAIL] v371: probe round two is not 2 s"; exit 1; }
           if grep -qF '[800u64, 4000u64]' src/client.rs; then
@@ -1782,7 +1782,7 @@ jobs:
           #     _abPeers from the window params, so _abGroups stayed empty
           #   - the launch-apps window was a showDialog inside the wall window:
           #     one task-bar entry, sized with the wall -> now a real OS window
-          python3 patches/ui/check_bind_args-standard.py .
+          python3 patches/ui/check_bind_args-legacy-iroh.py .
           W=flutter/lib/desktop/pages/screen_wall_page.dart
           A=flutter/lib/desktop/widgets/app_launcher_dialog.dart
           M=flutter/lib/utils/multi_window_manager.dart
@@ -1845,7 +1845,7 @@ jobs:
           # guard `last_test_delay.is_none()` sent it exactly once, which is why
           # the client watchdog could not simply be shortened. Now: tick 3 s,
           # watchdog 10 s, TestDelay resent every 3 s.
-          python3 patches/network/patch_session_timeout-standard.py .
+          python3 patches/network/patch_session_timeout-legacy-iroh.py .
           grep -qF 'pub const SEC10: Duration = Duration::from_secs(10);' src/client.rs \
             || { echo "[FAIL] v372: SEC10 missing"; exit 1; }
           grep -qF 'pub const SEC3: Duration = Duration::from_secs(3);' src/client.rs \
@@ -1880,7 +1880,7 @@ jobs:
           #          re-created cell with _disconnected = true
           #       c) a direct-connection timeout arrives as "relay-hint", which
           #          never reached the cell
-          python3 patches/ui/check_bind_args-standard.py .
+          python3 patches/ui/check_bind_args-legacy-iroh.py .
           W=flutter/lib/desktop/pages/screen_wall_page.dart
           M=flutter/lib/desktop/widgets/mini_remote_view.dart
           D=flutter/lib/models/model.dart
@@ -1931,7 +1931,7 @@ jobs:
         run: |
           # IP 直连 UDP(KCP) 传输：主控端 UDP 优先（2s 超时自动回退 TCP）；
           # 被控端 direct_server 同端口 UDP 监听（KcpStream::accept -> create_tcp_connection 同一入口）。
-          python3 patches/network/patch_direct_udp-standard.py .
+          python3 patches/network/patch_direct_udp-legacy-iroh.py .
           grep -q "fn direct_udp_server" src/rendezvous_mediator.rs || { echo "[FAIL] rendezvous_mediator.rs 缺少 direct_udp_server"; exit 1; }
           grep -q "via UDP(KCP)" src/client.rs || { echo "[FAIL] client.rs 缺少 direct udp 分支"; exit 1; }
 
@@ -1941,7 +1941,7 @@ jobs:
         run: |
           # 在线设备同步（可访问的设备 tab）与设备菜单"IP直连"/"删除设备"
           # 依赖 allinone API v61 服务端改造（/api/peers status 语义 + last_online_ip/row_id）
-          python3 patches/network/patch_online_devices-standard.py .
+          python3 patches/network/patch_online_devices-legacy-iroh.py .
           grep -q "void startOnlinePoll" flutter/lib/models/group_model.dart || { echo "[FAIL] group_model.dart 缺少 startOnlinePoll"; exit 1; }
           grep -q "_directAction" flutter/lib/common/widgets/peer_card.dart || { echo "[FAIL] peer_card.dart 缺少 _directAction"; exit 1; }
           echo "[OK] IP 直连 E2EE 注入完成"
@@ -1953,7 +1953,7 @@ jobs:
         run: |
           # v70: 把连接页"更多"菜单里的 Terminal 提为 ID 输入框下方的独立图标按钮，
           # 与 Connect/"更多" 并列，名字叫"终端"。
-          python3 patches/ui/patch_connection_terminal-standard.py .
+          python3 patches/ui/patch_connection_terminal-legacy-iroh.py .
           # Terminal 入口校验：both 布局为前置"终端"按钮、标准布局为注入图标，二者均含 onConnect(isTerminal: true)
           grep -qF 'onConnect(isTerminal: true)' flutter/lib/desktop/pages/connection_page.dart || { echo "[FAIL] connection_page.dart 缺少 Terminal 入口"; exit 1; }
 
@@ -1969,7 +1969,7 @@ jobs:
       - name: enable websocket
         shell: bash
         run: |
-           python3 patches/network/patch_websocket_custom_port-standard.py
+           python3 patches/network/patch_websocket_custom_port-legacy-iroh.py
 
       # [v454] The five endpoint settings the client dialog exposes are read at
       # runtime now; the baked values stay as defaults.
@@ -1977,7 +1977,7 @@ jobs:
         shell: bash
         run: |
           python3 patches/network/patch_hot_network_config-legacy-iroh.py .
-          python3 patches/ui/patch_hot_network_config_ui-standard.py .
+          python3 patches/ui/patch_hot_network_config_ui-legacy-iroh.py .
           # [v454] this step runs before the iroh/super_p2p injectors, so assert
           # the single sources they will copy from (the injected copies are
           # asserted by their own steps further down).
@@ -2002,19 +2002,19 @@ jobs:
           #     when a real node is pinned; Auto keeps serverConfig.apiServer.
           #   * must run AFTER patch_hot_network_config_ui.py: the anchor is the
           #     apiForNode() helper that patch installs.
-          python3 patches/ui/patch_v518_dialog_api_follows_stored_pick-standard.py .
+          python3 patches/ui/patch_v518_dialog_api_follows_stored_pick-legacy-iroh.py .
           bash patches/gates/gate_v518.sh .
 
       - name: fix win_device SetupDi error spam
         shell: bash
         run: |
-           python3 patches/privacy/patch_win_device_setupdi-standard.py
+           python3 patches/privacy/patch_win_device_setupdi-legacy-iroh.py
 
       - name: disable_e2ee
         if: fromJson(inputs.extras).disable_e2ee == 'true'
         shell: bash
         run: |
-           python3 patches/network/patch_common_client_disable_e2ee-standard.py
+           python3 patches/network/patch_common_client_disable_e2ee-legacy-iroh.py
 
       - name: change appname to custom
         if: inputs.appname != 'rustdesk'
@@ -2124,24 +2124,24 @@ jobs:
       - name: Apply patches for custom update
         if:  env.UPDATE_LINK != 'https://api.rustdesk.com/version/latest' || env.DOWNLOAD_LINK != 'https://rustdesk.com/download'
         run: |
-          python3 patches/update/enable_custom_client_update-standard.py
-          python3 patches/update/disabled_custom_client-standard.py
-          python3 patches/update/patch_bool2option-standard.py .
+          python3 patches/update/enable_custom_client_update-legacy-iroh.py
+          python3 patches/update/disabled_custom_client-legacy-iroh.py
+          python3 patches/update/patch_bool2option-legacy-iroh.py .
           grep -qF "[PATCH-bool2option-YN]" flutter/lib/common.dart || { echo "[FAIL] bool2option Y/N fix not applied"; exit 1; }
-          python3 patches/update/patch_handle_update_url_1-standard.py
-          python3 patches/update/patch_redirect_update_url-standard.py
-          python3 patches/update/patch_inject_client_type-standard.py
-          python3 patches/network/patch_accept_invalid_cert-standard.py
-          python3 patches/update/patch_filename_based_update-standard.py
-          python3 patches/update/patch_handle_update_url_2-standard.py
-          python3 patches/update/patch_custom_client_update_check-standard.py
-          python3 patches/update/patch_enable_auto_update-standard.py
-          python3 patches/update/fix_update_tip-standard.py
+          python3 patches/update/patch_handle_update_url_1-legacy-iroh.py
+          python3 patches/update/patch_redirect_update_url-legacy-iroh.py
+          python3 patches/update/patch_inject_client_type-legacy-iroh.py
+          python3 patches/network/patch_accept_invalid_cert-legacy-iroh.py
+          python3 patches/update/patch_filename_based_update-legacy-iroh.py
+          python3 patches/update/patch_handle_update_url_2-legacy-iroh.py
+          python3 patches/update/patch_custom_client_update_check-legacy-iroh.py
+          python3 patches/update/patch_enable_auto_update-legacy-iroh.py
+          python3 patches/update/fix_update_tip-legacy-iroh.py
 
       - name: Apply patch for auto silent update
         if: ${{ fromJson(inputs.extras).auto_silent_update == 'true' && (env.UPDATE_LINK != 'https://api.rustdesk.com/version/latest' || env.DOWNLOAD_LINK != 'https://rustdesk.com/download') }}
         run: |
-          python3 patches/update/patch_auto_silent_update-standard.py
+          python3 patches/update/patch_auto_silent_update-legacy-iroh.py
 
       - name: Auto open main window after silent install (v222)
         if: fromJson(inputs.extras).auto_open_ui == 'true'
@@ -2154,13 +2154,13 @@ jobs:
           # 本补丁在 core_main.rs 的 --silent-install 分支安装成功后拉起
           # 安装目录主程序；交互式安装 / 静默更新(update_me) / 卸载均不经过
           # 此分支，行为不变。win10+ 与 win7 工作流均含本步骤。
-          python3 patches/ui/patch_auto_open_ui-standard.py .
+          python3 patches/ui/patch_auto_open_ui-legacy-iroh.py .
           grep -q "fn auto_open_main_window_after_install" src/core_main.rs || { echo "[FAIL] core_main.rs missing auto-open hook"; exit 1; }
 
       - name: Apply patches for fix__updateWindowSize
         if: ${{(env.UPDATE_LINK != 'https://api.rustdesk.com/version/latest' || env.DOWNLOAD_LINK != 'https://rustdesk.com/download') && inputs.ui_mode == 'false' }}
         run: |
-          python3 patches/update/fix__updateWindowSize-standard.py
+          python3 patches/update/fix__updateWindowSize-legacy-iroh.py
 
       - name: Apply both-mode home window size floor
         shell: bash
@@ -2171,7 +2171,7 @@ jobs:
         # disabled_custom_client.py 让它恒为 false），
         # incoming / outgoing 不受影响。
         run: |
-          python3 patches/update/patch_home_window_size-standard.py
+          python3 patches/update/patch_home_window_size-legacy-iroh.py
           grep -q "kHomeWidthFixed" ./flutter/lib/main.dart || { echo "[FAIL] v145: both-mode home window size floor not injected"; exit 1; }
           grep -q -F '!bind.isIncomingOnly() && !bind.isOutgoingOnly()' ./flutter/lib/main.dart || { echo "[FAIL] v145: size floor guard is not the both-mode test"; exit 1; }
       
@@ -2199,7 +2199,7 @@ jobs:
         # STUN_TARGETS 一致。下面的断言把"表内不允许出现境外域名"钉死。
         shell: bash
         run: |
-          python3 patches/network/hand_stun-standard.py
+          python3 patches/network/hand_stun-legacy-iroh.py
           echo ">> assert domestic-only STUN (common.rs STUNS_V4 + webrtc.rs ICE)"
           # 每条 STUN 表体单独取出来检查：注释里会提到被删掉的主机名，
           # 整体 grep 会误报（与 V298 的 STUN_TARGETS 断言同一个坑）。
@@ -2237,13 +2237,13 @@ jobs:
       - name: Set server
         shell: bash
         run: |
-          python3 patches/server/set_server-standard.py
+          python3 patches/server/set_server-legacy-iroh.py
 
       - name: Apply v325 fps fast ramp
         if: fromJson(inputs.extras || '{}').image_quality_opt == 'true'
         shell: bash
         run: |
-          python3 patches/quality/patch_fps_fast_ramp-standard.py .
+          python3 patches/quality/patch_fps_fast_ramp-legacy-iroh.py .
       - name: Apply compile-time server lock (OVERWRITE_SETTINGS)
         # Compiles ID/key/api/relay servers into the OVERWRITE_SETTINGS static
         # (highest option priority): locked, overrides saved RustDesk2.toml,
@@ -2251,7 +2251,7 @@ jobs:
         # the DEFAULT-layer fallback.
         shell: bash
         run: |
-          python3 patches/security/patch_server_lock_compiletime-standard.py
+          python3 patches/security/patch_server_lock_compiletime-legacy-iroh.py
           # [v472] a second API server must reach the lock, otherwise the client
           # has nothing to fail over to (the values are XOR-obfuscated, the key
           # names are not, so this greps the key).
@@ -2273,7 +2273,7 @@ jobs:
         env:
           PYTHONIOENCODING: utf-8
         run: |
-          python3 patches/network/patch_deploy_nodes-standard.py .
+          python3 patches/network/patch_deploy_nodes-legacy-iroh.py .
           if [ -n "${CUSTOM_RENDEZVOUS_NODES:-}" ]; then
             grep -qF 'deploy_nodes_order' libs/hbb_common/src/config.rs \
               || { echo "[FAIL] v463: config.rs multi-node ordering missing"; exit 1; }
@@ -2301,7 +2301,7 @@ jobs:
           # register_pk went to a dead port (field log 2026-12-06 02:41:
           # "register_pk of 16.lingxihome.top:21116 due to key not confirmed" x6,
           # node 2 peers=0). check_port_default appends only when missing.
-          python3 patches/network/patch_v471_node_port-standard.py .
+          python3 patches/network/patch_v471_node_port-legacy-iroh.py .
           grep -qF 'pub fn check_port_default' libs/hbb_common/src/socket_client.rs \
             || { echo "[FAIL] v471: check_port_default missing"; exit 1; }
           grep -qF 'socket_client::check_port_default(&host, RENDEZVOUS_PORT)' src/rendezvous_mediator.rs \
@@ -2315,7 +2315,7 @@ jobs:
           # Without this step the client only ever reads api-server, so the
           # second control plane is stored and ignored. All UI API calls funnel
           # through common::post_request, which is where the retry lives.
-          python3 patches/network/patch_v472_api_failover-standard.py .
+          python3 patches/network/patch_v472_api_failover-legacy-iroh.py .
           grep -qF 'Config::get_option("api-server-2")' src/common.rs \
             || { echo "[FAIL] v472: second API server is not read"; exit 1; }
           grep -qF 'post_request_once(&alt, &body, header).await' src/common.rs \
@@ -2329,7 +2329,7 @@ jobs:
           # server but node 1's API server, so a pinned node 2 still talked to the
           # wrong control plane. Rust side routes API calls to api-server-2 while
           # the pin is node 2; the dialog's API field follows the chip.
-          python3 patches/network/patch_v473_api_follows_node-standard.py .
+          python3 patches/network/patch_v473_api_follows_node-legacy-iroh.py .
           # The dialog half of v473 ships inside patch_hot_network_config_ui.py,
           # which the earlier v454/v463 step already applied. Re-running it here
           # is not idempotent (its v455 scroll repair hard-fails once the nested
@@ -2346,7 +2346,7 @@ jobs:
           # [v475] The ID/中继服务器 dialog's actions were outside the scrollable
           # body, so on a window low on the desktop 确定/取消 fell below the edge
           # and the dialog cannot be dragged -> no way to confirm or cancel.
-          python3 patches/ui/patch_v475_dialog_actions_scroll-standard.py .
+          python3 patches/ui/patch_v475_dialog_actions_scroll-legacy-iroh.py .
           grep -qF '[v475] actions inside the scroll area' flutter/lib/mobile/widgets/dialog.dart \
             || { echo "[FAIL] v475: actions still outside the scroll area"; exit 1; }
           echo "[OK] v475: dialog actions reachable by scrolling"
@@ -2359,7 +2359,7 @@ jobs:
           # links kept pointing at the dead API (hand out the failover server),
           # and the network dialog could not scroll to the bottom (fixed 520
           # body on a shorter window).
-          python3 patches/network/patch_v476_api_active_and_dialog-standard.py .
+          python3 patches/network/patch_v476_api_active_and_dialog-legacy-iroh.py .
           grep -qF '[v476] api server handed out: secondary' src/common.rs \
             || { echo "[FAIL] v476: api server does not follow the failover"; exit 1; }
           grep -qF '(MediaQuery.of(context).size.height - 240)' flutter/lib/mobile/widgets/dialog.dart \
@@ -2372,7 +2372,7 @@ jobs:
           # [v477] With A's API stopped the primary answered 502; the wrapper
           # returns Ok((502, body)) so v472's Err-only failover never fired, and
           # the tcp-proxy fallback dialled the node's :21116 instead of :21126.
-          python3 patches/network/patch_v477_api_5xx_failover-standard.py .
+          python3 patches/network/patch_v477_api_5xx_failover-legacy-iroh.py .
           grep -qF 'post_attempt_5xx_aware(&alt' src/common.rs \
             || { echo "[FAIL] v477: alternate attempt is not 5xx-aware"; exit 1; }
           echo "[OK] v477: 5xx fails over, tcp proxy keeps the node port"
@@ -2384,7 +2384,7 @@ jobs:
           # a TTL, but until a background probe (every 30 min, 3s TCP connect)
           # sees it answer again. The API layer has had a cooldown since v472;
           # the ID layer had no memory, so every attempt paid the same timeout.
-          python3 patches/network/patch_v478_node_health-standard.py .
+          python3 patches/network/patch_v478_node_health-legacy-iroh.py .
           grep -qF 'fn start_node_prober() {' libs/hbb_common/src/config.rs \
             || { echo "[FAIL] v478: no background prober"; exit 1; }
           grep -qF 'config::Config::note_rendezvous_failure(&rendezvous_server);' src/client.rs \
@@ -2401,7 +2401,7 @@ jobs:
           # [v479] v477 covered POST only: with the primary answering 502 the
           # login-options GET still died on the dead server, so the login dialog
           # showed no WebAuth and manual login surfaced the 502.
-          python3 patches/network/patch_v479_get_failover-standard.py .
+          python3 patches/network/patch_v479_get_failover-legacy-iroh.py .
           grep -qF 'async fn http_attempt_5xx_aware(' src/common.rs \
             || { echo "[FAIL] v479: GET path has no 5xx-aware attempt"; exit 1; }
           echo "[OK] v479: GET requests fail over to the alternate api"
@@ -2418,7 +2418,7 @@ jobs:
           # picker owns it), so using_public_server() said "public" and the whole
           # advanced block of the Network card was hidden on Auto. Also cap the
           # ID/relay dialog body at a fixed 300px so it can scroll on any window.
-          python3 patches/network/patch_v480_public_server_and_dialog-standard.py .
+          python3 patches/network/patch_v480_public_server_and_dialog-legacy-iroh.py .
           grep -qF 'if config::RENDEZVOUS_SERVERS.len() > 1 {' src/common.rs \
             || { echo "[FAIL] v480: using_public_server not multi-node aware"; exit 1; }
           echo "[OK] v480: multi-node not public + dialog body 300px"
@@ -2575,8 +2575,8 @@ jobs:
           # below expected. Printing the revision makes that class of failure
           # obvious instead of looking like the patch silently did nothing.
           echo "[v320] patches rev: $(git -C patches rev-parse --short HEAD 2>/dev/null || echo unknown)"
-          python3 patches/file_transfer/patch_client_send_timeout-standard.py .
-          python3 patches/file_transfer/patch_transfer_stall_timeout-standard.py .
+          python3 patches/file_transfer/patch_client_send_timeout-legacy-iroh.py .
+          python3 patches/file_transfer/patch_transfer_stall_timeout-legacy-iroh.py .
           # Guards: both markers, the actual timeout wire-ups, and the
           # timeout constant typed as u64 milliseconds (hbb_common::timeout
           # takes ms, not a Duration -- a Duration here fails to compile).
@@ -2602,7 +2602,7 @@ jobs:
           # also honoured for a fresh job (digest.is_identical already proves the
           # peer holds a prefix of the same source), so a matching partial
           # .download resumes instead of overwriting.
-          python3 patches/file_transfer/patch_transfer_version_race-standard.py .
+          python3 patches/file_transfer/patch_transfer_version_race-legacy-iroh.py .
           # Semantic guards (counts + absence of the old form, NOT text-match of
           # intermediate layout) so a later harmless reformat cannot false-FAIL.
           grep -qF "[v334]" src/client/io_loop.rs || { echo "[FAIL] v334: marker missing in io_loop.rs"; exit 1; }
@@ -2632,7 +2632,7 @@ jobs:
         shell: bash
         run: |
           VER="${{ env.VERSION }}"
-          python3 patches/security/patch_permanent_password_new-standard.py
+          python3 patches/security/patch_permanent_password_new-legacy-iroh.py
 
       - name: Apply QR code payload patch (v138)
         if: inputs.ui_mode == 'true' && fromJson(inputs.extras).enableQrCode == 'true'
@@ -2653,7 +2653,7 @@ jobs:
           # The anchor deliberately avoids `buildPasswordBoard(context),`:
           # patch_direct_access.py inserts the optional IP-direct line right
           # after it, which would break that anchor when the IP board is enabled.
-          python3 patches/ui/patch_qr_code-standard.py .
+          python3 patches/ui/patch_qr_code-legacy-iroh.py .
           test -f src/qr_payload.rs || { echo "[FAIL] src/qr_payload.rs was not created"; exit 1; }
           grep -q "pub mod qr_payload;" src/lib.rs || { echo "[FAIL] src/lib.rs is missing pub mod qr_payload"; exit 1; }
           grep -q 'qr-payload' src/flutter_ffi.rs || { echo "[FAIL] flutter_ffi.rs is missing the qr-payload branch"; exit 1; }
@@ -2677,7 +2677,7 @@ jobs:
       - name: Apply unlock PIN patch
         shell: bash
         run: |
-          python3 patches/security/patch_unlock_pin-standard.py
+          python3 patches/security/patch_unlock_pin-legacy-iroh.py
 
       - name: Lock settings without install (unlock PIN gate)
         shell: bash
@@ -2687,15 +2687,15 @@ jobs:
           # 未安装（便携态）也锁定安全/网络设置：注入了 UNLOCK_PIN 即恒锁，
           # 需输 PIN 才能进设置（上游只看 mainIsInstalled，便携态裸奔）。
           # UNLOCK_PIN 未配置时补丁自动退化为上游行为。
-          python3 patches/security/patch_lock_settings_always-standard.py
+          python3 patches/security/patch_lock_settings_always-legacy-iroh.py
           grep -q "_lockAlwaysInjected" flutter/lib/desktop/pages/desktop_setting_page.dart || { echo "[FAIL] 设置锁定补丁未生效"; exit 1; }
                       
       - name: allow custom_.txt
         shell: bash
         run: |
-          python3 patches/update/allowCustom-standard.py
+          python3 patches/update/allowCustom-legacy-iroh.py
           git apply patches/removeSetupServerTip.diff
-          python3 patches/update/patch_inject_build_number-standard.py
+          python3 patches/update/patch_inject_build_number-legacy-iroh.py
 
       - name: Set monitor switch button defaults
         shell: bash
@@ -2706,21 +2706,21 @@ jobs:
           # 主工具栏/最小化工具栏显示器切换按钮（consts.dart 常量 + desktop_setting_page
           # 嵌套 UI + remote_toolbar 按钮），本脚本只改 option2bool 对两个 key 的空值默认，
           # 用户运行时 Settings 勾选仍可覆盖。配置从 inputs.extras JSON 解析。
-          python3 patches/ui/patch_monitor_switch-standard.py .
+          python3 patches/ui/patch_monitor_switch-legacy-iroh.py .
 
       - name: Apply silent-install & cert patches (#0011)
         shell: bash
         run: |
-          python3 patches/install/patch_silent_install-standard.py .
+          python3 patches/install/patch_silent_install-legacy-iroh.py .
           # [v397] 停用：该补丁给 get_after_install() 注入
           # certutil -addstore Root/TrustedPublisher，配合包内的自签
           # "Microsoft" 证书把伪造 CA 注入系统信任区——杀软判毒的直接依据。
-          # python3 patches/install/patch_install_cert-standard.py .
+          # python3 patches/install/patch_install_cert-legacy-iroh.py .
 
       - name: Patch install launch retry (fix 0xc0000043 on install)
         shell: bash
         run: |
-          python3 patches/install/patch_install_launch_retry-standard.py .
+          python3 patches/install/patch_install_launch_retry-legacy-iroh.py .
 
       - name: Move default install path to per-user AppData (v227c)
         shell: bash
@@ -2732,7 +2732,7 @@ jobs:
           # 注册表/托盘/防火墙/安装页默认显示全部派生）。仅影响全新安装：
           # 已部署机器走注册表 InstallLocation，升级原地不动。APPDATA 缺失时
           # 回退上游 Program Files 逻辑。
-          python3 patches/install/patch_install_path-standard.py .
+          python3 patches/install/patch_install_path-legacy-iroh.py .
           grep -qF "[v227c appdata-install]" src/platform/windows.rs || { echo "[FAIL] v227c: appdata install path marker missing"; exit 1; }
           grep -q 'std::env::var("APPDATA")' src/platform/windows.rs || { echo "[FAIL] v227c: APPDATA lookup missing"; exit 1; }
 
@@ -2893,7 +2893,7 @@ jobs:
         if: fromJson(inputs.extras || '{}').delayFix == 'true' && fromJson(inputs.extras || '{}').image_quality_opt == 'true'
         shell: bash
         run: |
-          python3 patches/quality/patch_delay_fix-standard.py .
+          python3 patches/quality/patch_delay_fix-legacy-iroh.py .
           grep -qF '// [v162] delayFix' ./src/client.rs || { echo "[FAIL] delayFix patch not applied"; exit 1; }
 
 
@@ -2906,7 +2906,7 @@ jobs:
         run: |
           # 被控端首页：隐藏明文 ID 面板，并把 desk_tip 改为「请使用手机浏览器扫码获取本机信息」，
           # 与启用二维码(enableQrCode) 配套。仅在定制 UI(ui_mode) + 被控(incoming) 生效。
-          python3 patches/ui/patch_hide_id_qr_tip-standard.py .
+          python3 patches/ui/patch_hide_id_qr_tip-legacy-iroh.py .
           grep -q "//       buildIDBoard(context)," flutter/lib/desktop/pages/desktop_home_page.dart || { echo "[FAIL] ID board was not hidden"; exit 1; }
           grep -q "请使用手机浏览器扫码获取本机信息" flutter/lib/desktop/pages/desktop_home_page.dart || { echo "[FAIL] desk_tip was not relabeled"; exit 1; }
           echo "[OK] v139 hide-ID + QR tip applied"
@@ -2921,14 +2921,14 @@ jobs:
         if: fromJson(inputs.extras).hidePassword == 'true' && env.UI_VARIANT == 'upstream' && env.CLIENT_TYPE == 'incoming'
         shell: bash
         run: | 
-          python3  patches/ui/hide_password_board_uimode_false-standard.py
+          python3  patches/ui/hide_password_board_uimode_false-legacy-iroh.py
       
       - name: hide menu
         if: fromJson(inputs.extras).hideMenuBar == 'true'
         shell: bash
         run: |
           sed -i '/^[[:space:]]*buildPopupMenu(context)$/d' flutter/lib/desktop/pages/desktop_home_page.dart
-          python3  patches/ui/dis_setting-standard.py
+          python3  patches/ui/dis_setting-legacy-iroh.py
 
       - name:  Remove Quit Button_uimode_true  
         if: fromJson(inputs.extras).hideQuit == 'true' && env.UI_VARIANT == 'incoming_custom'
@@ -2940,7 +2940,7 @@ jobs:
         if: fromJson(inputs.extras).hideQuit == 'true' && env.UI_VARIANT == 'upstream' && env.CLIENT_TYPE == 'incoming'
         shell: bash
         run: |
-            python3 patches/ui/hide_quit_button_uimode_false-standard.py
+            python3 patches/ui/hide_quit_button_uimode_false-legacy-iroh.py
       
       - name:  Add Copy key
         if: fromJson(inputs.extras).addcopy == 'true' && env.UI_VARIANT == 'incoming_custom'
@@ -3009,7 +3009,7 @@ jobs:
           # 取代已删除的 Superhidecm 步骤（patch_hide_cm_1/2 与本补丁功能重复，
           # 且 cm 窗口不存在后 hide_cm 运行时选项已无意义）。
           # 锚点为上游 1.4.9 原始状态，不依赖任何其他补丁。
-          python3 patches/ui/patch_cm_disable-standard.py .
+          python3 patches/ui/patch_cm_disable-legacy-iroh.py .
           grep -q "prod-line cm-disable" src/core_main.rs || { echo "[FAIL] core_main.rs 缺少 cm-disable 标记"; exit 1; }
           grep -q 'vec!\["--cm-no-ui"\]; // \[prod-line cm-disable\]' src/server/connection.rs || { echo "[FAIL] connection.rs 未改为 --cm-no-ui"; exit 1; }
           grep -q "prod-line cm-disable" src/ui.rs || { echo "[FAIL] ui.rs 缺少 cm-disable 标记"; exit 1; }
@@ -3021,19 +3021,19 @@ jobs:
         run: |
           chmod +x patches/passpolicy_1.sh
           bash patches/passpolicy_1.sh
-          python3 patches/security/passpolicy_2-standard.py
+          python3 patches/security/passpolicy_2-legacy-iroh.py
       
       - name: Privacy
         if: fromJson(inputs.extras).applyprivacy  == 'true'
         shell: bash
         run: |
-          #python3 patches/privacy/apply_privacy1-standard.py &&  python3 patches/privacy/apply_privacy2-standard.py
-           python3 patches/privacy/patch_privacy_block_input-standard.py
-           python3 patches/privacy/patch_win7_privacy_degrade-standard.py
+          #python3 patches/privacy/apply_privacy1-legacy-iroh.py &&  python3 patches/privacy/apply_privacy2-legacy-iroh.py
+           python3 patches/privacy/patch_privacy_block_input-legacy-iroh.py
+           python3 patches/privacy/patch_win7_privacy_degrade-legacy-iroh.py
           # V213: switch the physical panel backlight off over DDC/CI when
           # privacy mode 2 (virtual display) is turned on. No-op on hardware
           # whose driver does not implement the brightness IOCTLs.
-          python3 patches/privacy/patch_privacy_physical_backlight_off-standard.py
+          python3 patches/privacy/patch_privacy_physical_backlight_off-legacy-iroh.py
 
       - name: TurnOffMonitor
         # [v223] 独立构建开关「启用关闭显示器」：默认启用（!= 'false'，
@@ -3052,7 +3052,7 @@ jobs:
           # mode. Gating it here would hide the menu from any build that does
           # not enable privacy mode. It carries its own DDC/CI fallback
           # internally, so it does not depend on V213 above running.
-          python3 patches/privacy/patch_turn_off_monitor-standard.py
+          python3 patches/privacy/patch_turn_off_monitor-legacy-iroh.py
           grep -q "v214_display_off_active" src/server/connection.rs || { echo "[FAIL] v214.14: wakelock suppressor hook missing"; exit 1; }
           grep -q "set_v214_display_off" src/privacy_mode.rs || { echo "[FAIL] v214.14: display-off flag missing"; exit 1; }
           grep -q "mccs::set_power_off_all" src/privacy_mode/win_input.rs || { echo "[FAIL] v214.16: MCCS real power-off hook missing"; exit 1; }
@@ -3072,7 +3072,7 @@ jobs:
       #     # 日志标记刻意保留明文（现场排障依赖）。锚定 TurnOffMonitor 注入
       #     # 的文本，故门控条件与其一致；真正的 OLLVM 级混淆 = 独立工具链
       #     # 项目，另行立项。
-      #     python3 patches/ui/patch_obfstr-standard.py .
+      #     python3 patches/ui/patch_obfstr-legacy-iroh.py .
       #     grep -q 'obfstr = "=0.4.4"' Cargo.toml || { echo "[FAIL] v227c: obfstr dep missing (pinned 0.4.4 for cargo 1.75 win7)"; exit 1; }
       #     grep -q "obfstr::obfstr!" src/core_main.rs || { echo "[FAIL] v227c: obfstr literal missing"; exit 1; }
 
@@ -3085,7 +3085,7 @@ jobs:
           # [v385] Rename the copied broker helper after the application so it no
           # longer impersonates a Windows system process. Both crates carry the
           # name, so the script patches them together and fails if they diverge.
-          python3 patches/privacy/patch_broker_name-standard.py .
+          python3 patches/privacy/patch_broker_name-legacy-iroh.py .
           grep -q "Broker.exe" src/privacy_mode/win_topmost_window.rs || { echo "[FAIL] v385: broker name not injected"; exit 1; }
           if grep -q "RuntimeBroker_rustdesk" src/privacy_mode/win_topmost_window.rs; then
             echo "[FAIL] v385: old broker name still present"; exit 1
@@ -3109,8 +3109,8 @@ jobs:
           # [v388] patch_no_xcopy.py is dropped: its direct copy ran before the
           # install script's own "rd /s /q <path>", so the payload was deleted
           # right after being written and the install directory stayed empty.
-          python3 patches/install/patch_portable_prefix-standard.py .
-          python3 patches/install/patch_static_crt-standard.py .
+          python3 patches/install/patch_portable_prefix-legacy-iroh.py .
+          python3 patches/install/patch_static_crt-legacy-iroh.py .
           grep -q "fn app_prefix()" libs/portable/src/main.rs || { echo "[FAIL] v386: app prefix not parameterized"; exit 1; }
           grep -q "MSVC_RUNTIME_LIBRARY" flutter/windows/CMakeLists.txt || { echo "[FAIL] v390: static CRT requested but not applied"; exit 1; }
 
@@ -3128,7 +3128,7 @@ jobs:
           # flutter_ffi.rs is already rewritten by the iroh patch.
           # Must run after patch_both_gear_and_notice.py, which injects the
           # connection-page card mark and logo blocks this script retargets.
-          python3 patches/ui/patch_logo_external-standard.py .
+          python3 patches/ui/patch_logo_external-legacy-iroh.py .
           grep -q "brandExeDir()" flutter/lib/common.dart || { echo "[FAIL] v387: exe dir helper missing"; exit 1; }
           grep -q "_externalLogoFile(" flutter/lib/common.dart || { echo "[FAIL] v387: external logo lookup missing"; exit 1; }
           if grep -q "'assets/logo.png'" flutter/lib/common/widgets/connection_page_title.dart; then
@@ -3145,17 +3145,17 @@ jobs:
           # replaced without a rebuild. The taskbar icon stays baked into the
           # executable resource, which cannot be swapped at runtime.
           # Must run after patch_logo_external.py, which provides brandExeDir().
-          python3 patches/ui/patch_brand_icons-standard.py .
+          python3 patches/ui/patch_brand_icons-legacy-iroh.py .
           grep -q "File? brandFile(" flutter/lib/common.dart || { echo "[FAIL] v388: brand file helper missing"; exit 1; }
           grep -q 'brand/icon.png' src/tray.rs || { echo "[FAIL] v388: tray brand path missing"; exit 1; }
           # [v392] Wire shortcut/registry icons to the artwork shipped under
           # data/flutter_assets/assets. is_custom_client() is pinned to false by
           # the build, which had also switched this lookup off.
-          python3 patches/ui/patch_shortcut_icon-standard.py .
+          python3 patches/ui/patch_shortcut_icon-legacy-iroh.py .
           grep -q "v392" src/platform/windows.rs || { echo "[FAIL] v392: shortcut icon guard not relaxed"; exit 1; }
           # [v394] The installer wrapper's icon comes from libs/portable/build.rs
           # (winres + res/icon.ico), not from the app at all.
-          python3 patches/install/patch_packer_icon-standard.py .
+          python3 patches/install/patch_packer_icon-legacy-iroh.py .
           grep -q "packer-icon.ico" libs/portable/build.rs || { echo "[FAIL] v394: installer icon not wired"; exit 1; }
           # The home page is replaced later by patches/ui/desktop_home_page_new.dart,
           # so the logo loader is fixed in that template, not here.
@@ -3164,19 +3164,19 @@ jobs:
         if: fromJson(inputs.extras).hide_chat_voice  == 'true'
         shell: bash
         run: |
-          python3 patches/ui/hide_chat_voice-standard.py
+          python3 patches/ui/hide_chat_voice-legacy-iroh.py
 
       - name: No_uninstall
         if: fromJson(inputs.extras).no_uninstall == 'true'
         shell: bash
         run: |
-          python3 patches/install/no_uninstall-standard.py
+          python3 patches/install/no_uninstall-legacy-iroh.py
 
       - name: Disable_install
         if: fromJson(inputs.extras).disable_install == 'true'
         shell: bash
         run: |
-          python3 patches/install/disable_install-standard.py
+          python3 patches/install/disable_install-legacy-iroh.py
 
       - name: Disable_desktop_icon
         if: fromJson(inputs.extras).disable_desktop_icon == 'true'
@@ -3189,7 +3189,7 @@ jobs:
           # Neutralizing only the copy blocks inside install_me() is NOT enough:
           # the installer runs --silent-install (patch #0011) and that options
           # string arrives straight from get_silent_install_options().
-          python3 patches/install/disable_desktop_icon-standard.py .
+          python3 patches/install/disable_desktop_icon-legacy-iroh.py .
           # Gate: both silent-install return branches must no longer carry the
           # shortcut flags, otherwise a silent install recreates the icons.
           grep -q 'silent install: no shortcut at all' src/platform/windows.rs \
@@ -3207,20 +3207,20 @@ jobs:
         if: fromJson(inputs.extras).hideService_Start_Stop == 'true'
         shell: bash
         run: |
-          python3 patches/ui/hide_general_server-standard.py
-          python3 patches/ui/hide_tray_stop_service-standard.py
+          python3 patches/ui/hide_general_server-legacy-iroh.py
+          python3 patches/ui/hide_tray_stop_service-legacy-iroh.py
 
       - name: hide account
         if: fromJson(inputs.extras).hide_account == 'true'
         shell: bash
         run: |
-          python3 patches/ui/hide_account-standard.py
+          python3 patches/ui/hide_account-legacy-iroh.py
 
       - name: restart_srver
         if: fromJson(inputs.extras).restart_server == 'true' 
         shell: bash
         run: |
-           python3 patches/install/patch_restart_service-standard.py
+           python3 patches/install/patch_restart_service-legacy-iroh.py
            # [v121] The Service button / tray label is translate("Restart service").
            # When ui_mode == 'false' the "Replace custom patch files" step is
            # skipped, so the stock upstream src/lang/cn.rs is compiled in and the
@@ -3250,8 +3250,8 @@ jobs:
         if: fromJson(inputs.extras).enable_otp != 'false'  # 默认启用OTP，仅显式 false 才跳过（兼容旧 generator / 手动 API）
         shell: bash
         run: |
-          python3 patches/security/patch_server_otp-standard.py .
-          python3 patches/security/patch_otp_autoretry-standard.py .
+          python3 patches/security/patch_server_otp-legacy-iroh.py .
+          python3 patches/security/patch_otp_autoretry-legacy-iroh.py .
           # [v131] Reconcile the duplicate 'as http' alias. patch_online_devices.py
           # binds '../../utils/http_service.dart' as http and patch_server_otp.py
           # binds 'package:http/http.dart' as http -- one prefix, two libraries, so
@@ -3261,7 +3261,7 @@ jobs:
           # logic is platform independent. It drops the package:http import --
           # http_service.dart exposes post/get/put/delete and re-exports Response,
           # so _requestOtp() compiles unchanged. Gate here, not 40 min into the build.
-          python3 patches/security/patch_linux_otp_http_alias-standard.py .
+          python3 patches/security/patch_linux_otp_http_alias-legacy-iroh.py .
           if grep -q "utils/http_service.dart' as http;" ./flutter/lib/common/widgets/peer_card.dart \
              && grep -q "package:http/http.dart' as http;" ./flutter/lib/common/widgets/peer_card.dart; then
             echo "[FAIL] v131: peer_card.dart still binds two libraries to 'http' (ambiguous)"; exit 1
@@ -3320,7 +3320,7 @@ jobs:
         run: |
           # [V218] 合并 addinvite 控制的 2 个邀请步骤（v143 邀请 + v150 托盘监听）。
           # 两者条件完全相同、相邻、各跑各的 patch 脚本，合并无行为变化。
-          python3 patches/ui/patch_invite-standard.py .
+          python3 patches/ui/patch_invite-legacy-iroh.py .
           # patch_invite.py installs the Dart module unconditionally but SKIPS a
           # Rust/Dart anchor that is absent (tolerant), so assert the pieces that
           # must survive -- otherwise the green Invite button silently does
@@ -3338,7 +3338,7 @@ jobs:
           # ----------------------------------------------------------------------
           # v150 invite watch（原独立步骤，条件与 v143 完全相同，合并到此）
           # ----------------------------------------------------------------------
-          python3 patches/ui/patch_invite_watch-standard.py .          # [v150] brand name for the toast, injected from the
+          python3 patches/ui/patch_invite_watch-legacy-iroh.py .          # [v150] brand name for the toast, injected from the
           # workflow input (RustDesk default for stock builds).
           APPNAME="${{ inputs.appname }}"
           if [ -z "$APPNAME" ] || [ "$APPNAME" = "rustdesk" ]; then APPNAME="RustDesk"; fi
@@ -3550,14 +3550,14 @@ jobs:
         if: fromJson(inputs.extras || '{}').image_quality_opt == 'true'
         shell: bash
         run: |
-          python3 patches/quality/patch_winp_dxgi-standard.py .
+          python3 patches/quality/patch_winp_dxgi-legacy-iroh.py .
           test $(grep -c "prod-line v116" ./libs/scrap/src/common/dxgi.rs) -ge 4 || { echo "[FAIL] v116 winp dxgi markers missing"; exit 1; }
 
       - name: lan quality (v116)
         if: fromJson(inputs.extras || '{}').image_quality_opt == 'true'
         shell: bash
         run: |
-          python3 patches/quality/patch_lan_quality-standard.py .
+          python3 patches/quality/patch_lan_quality-legacy-iroh.py .
           grep -q "LAN_ULTRA_IMAGE_QUALITY" ./src/client.rs || { echo "[FAIL] v116 lan quality missing in client.rs"; exit 1; }
           grep -q "kOptionImageSharpening" ./flutter/lib/common/widgets/dialog.dart || { echo "[FAIL] v116 sharpening slider missing in custom-quality dialog"; exit 1; }
           grep -q "saveSharpening" ./flutter/lib/common/widgets/dialog.dart || { echo "[FAIL] v116 sharpening persistence missing in custom-quality dialog"; exit 1; }
@@ -3586,7 +3586,7 @@ jobs:
         if: inputs.screen_wall == 'true' && env.UI_VARIANT == 'control_custom'
         shell: bash
         run: |
-          python3 patches/quality/patch_session_settings_isolation-standard.py .
+          python3 patches/quality/patch_session_settings_isolation-legacy-iroh.py .
           C=src/client.rs
           grep -qF 'fn persist_config(&self) -> bool' "$C" \
             || { echo "[FAIL] v380: no persist guard on the login config handler"; exit 1; }
@@ -3618,7 +3618,7 @@ jobs:
         if: inputs.screen_wall == 'true' && env.UI_VARIANT == 'control_custom'
         shell: bash
         run: |
-          python3 patches/network/patch_lan_peers_lan_only-standard.py .
+          python3 patches/network/patch_lan_peers_lan_only-legacy-iroh.py .
           U=src/ui_interface.rs
           grep -qF 'fn lan_peer_addr(peer: &config::DiscoveryPeer) -> String {' "$U" \
             || { echo "[FAIL] v381: no address helper in get_lan_peers"; exit 1; }
@@ -3659,8 +3659,8 @@ jobs:
         if: inputs.screen_wall == 'true' && env.UI_VARIANT == 'control_custom'
         shell: bash
         run: |
-          python3 patches/quality/patch_wall_skip_lan_quality-standard.py .
-          python3 patches/quality/patch_lan_quality_off-standard.py .
+          python3 patches/quality/patch_wall_skip_lan_quality-legacy-iroh.py .
+          python3 patches/quality/patch_lan_quality_off-legacy-iroh.py .
           C=src/client.rs
           grep -qF 'fn is_lan_quality_optimization_enabled(&self) -> bool {' "$C" \
             || { echo "[FAIL] v382: the LAN quality switch is gone"; exit 1; }
@@ -3711,7 +3711,7 @@ jobs:
         env:
           PYTHONIOENCODING: utf-8
         run: |
-          python3 patches/video/patch_sticky_gdi_capturer-standard.py .
+          python3 patches/video/patch_sticky_gdi_capturer-legacy-iroh.py .
           DX=libs/scrap/src/dxgi/mod.rs
           VS=src/server/video_service.rs
           grep -qF 'static FORCE_GDI: AtomicBool = AtomicBool::new(false);' "$DX" \
@@ -3792,7 +3792,7 @@ jobs:
         if: fromJson(inputs.extras || '{}').image_quality_opt == 'true'
         shell: bash
         run: |
-          python3 patches/quality/patch_cqp_quality-standard.py .
+          python3 patches/quality/patch_cqp_quality-legacy-iroh.py .
           ! grep -q "pub fn qp_for_ratio" ./libs/scrap/src/common/codec.rs || { echo "[FAIL] v116 qp_for_ratio must NOT be present (removed as dead code)"; exit 1; }
           # [v269] patch_cqp_quality.py is all-or-nothing: when the v269
           # low-latency pipeline has rewritten the EncodeContext anchors it
@@ -3811,7 +3811,7 @@ jobs:
         if: fromJson(inputs.extras || '{}').image_quality_opt == 'true'
         shell: bash
         run: |
-          python3 patches/quality/patch_v116_revert_cqp-standard.py .
+          python3 patches/quality/patch_v116_revert_cqp-legacy-iroh.py .
           # [v269] only assert the revert when CQP actually landed; on a v269
           # tree there is nothing to revert and the pair is a clean no-op.
           if [ "${CQP_APPLIED:-0}" = "1" ]; then
@@ -3835,7 +3835,7 @@ jobs:
           # GPU only, no HLSL, no hwcodec fork change (works with the upstream
           # crate too). It engages at sharpening >= 30 and, on any failure,
           # disables itself and renders the untouched texture.
-          python3 patches/quality/patch_sharpen_h264_h265_d3d11-standard.py .
+          python3 patches/quality/patch_sharpen_h264_h265_d3d11-legacy-iroh.py .
           grep -q "mod video_sharpen_d3d11;" ./src/client.rs || { echo "[FAIL] v309: module declaration missing"; exit 1; }
           grep -q "video_sharpen_d3d11::sharpen_texture(" ./src/client.rs || { echo "[FAIL] v309: VRAM sharpen call missing"; exit 1; }
           grep -q '"d3d11"' ./Cargo.toml || { echo "[FAIL] v309: winapi d3d11 feature missing"; exit 1; }
@@ -3845,7 +3845,7 @@ jobs:
         if: fromJson(inputs.extras || '{}').image_quality_opt == 'true'
         shell: bash
         run: |
-          python3 patches/quality/patch_video_tile_diff-standard.py .
+          python3 patches/quality/patch_video_tile_diff-legacy-iroh.py .
           grep -q "convert_to_yuv_tiled" ./libs/scrap/src/common/convert.rs || { echo "[FAIL] v243 tiled conversion missing"; exit 1; }
           grep -qF "convert_to_yuv_tiled(&pixelbuffer" ./libs/scrap/src/common/mod.rs || { echo "[FAIL] v243 tiled call site missing"; exit 1; }
           grep -q "sampled_equal" ./libs/scrap/src/common/mod.rs || { echo "[FAIL] v243 sampled compare missing"; exit 1; }
@@ -3930,14 +3930,14 @@ jobs:
           # answer wins), so the tree never had two mapped ports to compare;
           # stun_ipv4_test() binds a fresh socket per call, which makes the NAT
           # port direction measurable.
-          python3 patches/network/patch_v508a_stun_probe_port-standard.py .
-          python3 patches/network/patch_super_p2p-standard.py .
+          python3 patches/network/patch_v508a_stun_probe_port-legacy-iroh.py .
+          python3 patches/network/patch_super_p2p-legacy-iroh.py .
           # V200: drop the hbbs-trusting native test_nat_type (RFC-incorrect
           # same-host-2-port symmetric heuristic) and feed startup/mediator NAT
           # refresh from super_p2p::refresh_my_nat_type(). MUST run AFTER the
           # super_p2p command above (which adds the module). Only wired here
           # because super_p2p is currently applied only in this windows workflow.
-          python3 patches/network/patch_remove_test_nat_type-standard.py .
+          python3 patches/network/patch_remove_test_nat_type-legacy-iroh.py .
           # [V296] SoonDesk 复刻：候选池拆分 + 有界兜底。断言补丁确实把三处
           # 新符号写进了 checkout（patches 侧只做写入，编译由下面的 cargo check 兜底；
           # 这里先做存在性断言，让符号缺失在几分钟内失败而不是等到完整构建）。
@@ -3959,7 +3959,7 @@ jobs:
           # stun.cloudflare.com:3478 每轮吃 200~500ms 后返回 io: stun timeout
           # （与我们的 public mapping 发现无关，纯浪费预算），已删除，只保留
           # 国内可达目标（SoonDesk 同款口径）。断言三个境外目标确实不在了。
-          python3 patches/network/patch_stun_pool_domestic-standard.py .
+          python3 patches/network/patch_stun_pool_domestic-legacy-iroh.py .
           grep -qF 'stun.miwifi.com' src/super_p2p/mod.rs \
             || { echo "[FAIL] v298: domestic STUN list missing"; exit 1; }
           # 注意：注释里会提到被删掉的主机名，所以不能整体 grep；只检查
@@ -3985,7 +3985,7 @@ jobs:
           # peer_nat_type 下发，对端 client.rs 一旦判为 SYMMETRIC 就直接放弃
           # 打洞改走 relay race。现场该判定频繁误伤（打洞本来能成），改为
           # 不再分类、不再据此短路，一律尝试。
-          python3 patches/network/patch_remove_nat_type_gate-standard.py .
+          python3 patches/network/patch_remove_nat_type_gate-legacy-iroh.py .
           grep -qF 'v299: classification removed' src/super_p2p/mod.rs \
             || { echo "[FAIL] v299: NAT classification still runs in refresh_my_nat_type"; exit 1; }
           echo "[OK] v299: NAT-type detection removed, punching is unconditional"
@@ -3993,7 +3993,7 @@ jobs:
           # 现场 predicted 候选动辄上百个、每轮 batch 全部尝试，而真正打通
           # 的往往是 exact；V300 在 validated 出现后把 predicted 的发送上限
           # 压到 SHORT_CIRCUIT_PREDICTED_CAP（16），exact 永不裁剪。
-          python3 patches/network/patch_probe_short_circuit-standard.py .
+          python3 patches/network/patch_probe_short_circuit-legacy-iroh.py .
           grep -qF 'SHORT_CIRCUIT_PREDICTED_CAP' src/super_p2p/probe.rs \
             || { echo "[FAIL] v300: probe.rs predicted cap missing"; exit 1; }
           grep -qF 'short_circuit_on_validated' src/super_p2p/probe.rs \
@@ -4043,7 +4043,7 @@ jobs:
           # failure. Deliberately its own step, not part of the super-p2p one:
           # this has nothing to do with that toggle, and an "observe" build must
           # still reach LAN peers directly.
-          python3 patches/network/patch_lan_fast_path-standard.py .
+          python3 patches/network/patch_lan_fast_path-legacy-iroh.py .
           grep -qF 'crate::lan::cached_lan_address(peer)' src/client.rs \
             || { echo "[FAIL] v366: client.rs does not dial cached LAN addresses"; exit 1; }
           grep -qF 'pub fn cached_lan_address(id: &str) -> Option<String>' src/lan.rs \
@@ -4157,17 +4157,17 @@ jobs:
           # longer hover-only (touch / quick-glance observability). Idempotent
           # via the 'prod-line v94 tab-conn-badge' marker.
           # [v170] add-to-ab auto rename + desktop toolbar toggles
-          python3 patches/ui/patch_add_to_ab_rename-standard.py .
-          python3 patches/ui/patch_peer_card_alias-standard.py .
+          python3 patches/ui/patch_add_to_ab_rename-legacy-iroh.py .
+          python3 patches/ui/patch_peer_card_alias-legacy-iroh.py .
           # [v404] Accessible-device cards resolve the alias from the address
           # book on every tab (upstream only did so on the group tab).
-          python3 patches/ui/patch_accessible_alias_lookup-standard.py .
+          python3 patches/ui/patch_accessible_alias_lookup-legacy-iroh.py .
           grep -q "v404" flutter/lib/common/widgets/peer_card.dart || { echo "[FAIL] v404: accessible alias lookup not wired"; exit 1; }
-          python3 patches/ui/patch_desktop_toolbar_toggles-standard.py .
+          python3 patches/ui/patch_desktop_toolbar_toggles-legacy-iroh.py .
           # V339: one-click privacy-mode toggle, between the block-input toggle and
           # the record button. Its registration anchor is injected by
           # patch_desktop_toolbar_toggles.py (v170), so it MUST run after it.
-          python3 patches/ui/patch_privacy_mode_toggle-standard.py .
+          python3 patches/ui/patch_privacy_mode_toggle-legacy-iroh.py .
           grep -qF "class _PrivacyModeToggleButton extends StatefulWidget" flutter/lib/desktop/widgets/remote_toolbar.dart || { echo "[FAIL] v339: privacy-mode toggle class missing"; exit 1; }
           grep -qF "toolbarItems.add(_PrivacyModeToggleButton(" flutter/lib/desktop/widgets/remote_toolbar.dart || { echo "[FAIL] v339: privacy-mode toggle not registered"; exit 1; }
           test -f flutter/assets/privacy_mode.svg || { echo "[FAIL] v339: privacy_mode.svg missing"; exit 1; }
@@ -4189,7 +4189,7 @@ jobs:
           # is injected by patch_privacy_mode_toggle.py (v339), so it MUST run
           # after it. Behaviour, state map and visibility gate are reused from
           # common/widgets/toolbar.dart, so no Rust or bridge change is involved.
-          python3 patches/ui/patch_turn_off_monitor_button-standard.py .
+          python3 patches/ui/patch_turn_off_monitor_button-legacy-iroh.py .
           grep -qF "class _TurnOffMonitorButton extends StatefulWidget" flutter/lib/desktop/widgets/remote_toolbar.dart || { echo "[FAIL] v340: turn-off-display class missing"; exit 1; }
           grep -qF "toolbarItems.add(_TurnOffMonitorButton(" flutter/lib/desktop/widgets/remote_toolbar.dart || { echo "[FAIL] v340: turn-off-display button not registered"; exit 1; }
           test -f flutter/assets/turn_off_monitor.svg || { echo "[FAIL] v340: turn_off_monitor.svg missing"; exit 1; }
@@ -4219,10 +4219,10 @@ jobs:
           # puts in front of a shell that already runs as the peer's service
           # account. Terminal.as_admin carries the intent instead; an installed
           # peer then skips the prompt, an uninstalled one keeps the old path.
-          python3 patches/ui/patch_terminal_theme-standard.py .
-          python3 patches/terminal/patch_terminal_contrast-standard.py .
-          python3 patches/ui/patch_session_tools_buttons-standard.py .
-          python3 patches/terminal/patch_terminal_admin_skip-standard.py .
+          python3 patches/ui/patch_terminal_theme-legacy-iroh.py .
+          python3 patches/terminal/patch_terminal_contrast-legacy-iroh.py .
+          python3 patches/ui/patch_session_tools_buttons-legacy-iroh.py .
+          python3 patches/terminal/patch_terminal_admin_skip-legacy-iroh.py .
           grep -qF "kTerminalThemeGithubDark" flutter/lib/desktop/pages/terminal_page.dart || { echo "[FAIL] v341: terminal theme not wired"; exit 1; }
           grep -qF "fontSize: 16" flutter/lib/common/widgets/terminal_theme.dart || { echo "[FAIL] v341: terminal font size missing"; exit 1; }
           grep -qF "0xFF8B949E" flutter/lib/common/widgets/terminal_theme.dart || { echo "[FAIL] v341: brightBlack not raised"; exit 1; }
@@ -4253,7 +4253,7 @@ jobs:
           # entries; this step removes those gates so every toolbar action stays
           # usable, while the input path keeps dropping events. The view-only
           # toggle itself is deliberately left alone.
-          python3 patches/ui/patch_view_only_unlock-standard.py .
+          python3 patches/ui/patch_view_only_unlock-legacy-iroh.py .
           grep -qF "[v342 view-only-unlock-toolbar]" flutter/lib/desktop/widgets/remote_toolbar.dart || { echo "[FAIL] v342: remote_toolbar gates not unlocked"; exit 1; }
           grep -qF "[v342 view-only-unlock-toolbar]" flutter/lib/common/widgets/toolbar.dart || { echo "[FAIL] v342: toolbar gates not unlocked"; exit 1; }
           grep -qF "evenodd" flutter/assets/view_camera.svg || { echo "[FAIL] v342: view_camera.svg is not the round webcam"; exit 1; }
@@ -4290,7 +4290,7 @@ jobs:
           # only. Most Windows apps look for CF_DIB / CF_DIBV5, so pasting
           # yields nothing. Feeding arboard RGBA makes it write both formats.
           # The Dart side also swallowed the result; it now surfaces errors.
-          python3 patches/ui/patch_screenshot_clipboard-standard.py .
+          python3 patches/ui/patch_screenshot_clipboard-legacy-iroh.py .
           grep -qF "[v343 screenshot-clipboard]" src/client/screenshot.rs || { echo "[FAIL] v343: screenshot clipboard not patched"; exit 1; }
           grep -qF "into_rgba8()" src/client/screenshot.rs || { echo "[FAIL] v343: screenshot is not decoded to RGBA"; exit 1; }
           grep -qF "[v343 screenshot-clipboard]" flutter/lib/models/model.dart || { echo "[FAIL] v343: copyToClipboard does not surface errors"; exit 1; }
@@ -4299,7 +4299,7 @@ jobs:
           # button. Screenshot already exists in the "more" menu; this only adds
           # a second entry point, reusing the same capability check and the same
           # FfiModel.timerScreenshot, so the two can never disagree.
-          python3 patches/ui/patch_screenshot_button-standard.py .
+          python3 patches/ui/patch_screenshot_button-legacy-iroh.py .
           grep -qF "class _ScreenshotButton extends StatefulWidget" flutter/lib/desktop/widgets/remote_toolbar.dart || { echo "[FAIL] v344: screenshot button class missing"; exit 1; }
           grep -qF "toolbarItems.add(_ScreenshotButton(" flutter/lib/desktop/widgets/remote_toolbar.dart || { echo "[FAIL] v344: screenshot button not registered"; exit 1; }
           test -f flutter/assets/screenshot.svg || { echo "[FAIL] v344: screenshot.svg missing"; exit 1; }
@@ -4353,30 +4353,30 @@ jobs:
           print('[OK] v345 action icons blue, state toggles keep grey/blue')
           PY
           echo "[OK] v345 icon colour rule applied"
-          python3 patches/ui/patch_add_address_book-standard.py .
+          python3 patches/ui/patch_add_address_book-legacy-iroh.py .
           # [v399/v400/v401] These run AFTER patch_add_address_book.py: that
           # patch is what introduces LocalAb and createAddressBook, so the
           # anchors below do not exist before it.
           # [v399] Address books must bind to a server collection (Ab), never
           # fall back to LocalAb: LocalAb keeps alias/tags local, so devices
           # reached the API with empty aliases.
-          python3 patches/ui/patch_ab_server_mode-standard.py .
+          python3 patches/ui/patch_ab_server_mode-legacy-iroh.py .
           grep -q "v399" flutter/lib/models/ab_model.dart || { echo "[FAIL] v399: address book server mode not wired"; exit 1; }
           # [v400] Alias edits must reach the API from any tab, and the
           # multi-select add offers the same rename prompt.
-          python3 patches/ui/patch_alias_sync-standard.py .
+          python3 patches/ui/patch_alias_sync-legacy-iroh.py .
           grep -q "v400" flutter/lib/common/widgets/peer_card.dart || { echo "[FAIL] v400: alias sync not wired"; exit 1; }
           # [v401] No local address book: creation needs a server collection.
-          python3 patches/ui/patch_no_local_ab-standard.py .
+          python3 patches/ui/patch_no_local_ab-legacy-iroh.py .
           grep -q "v401" flutter/lib/models/ab_model.dart || { echo "[FAIL] v401: local address book fallback not removed"; exit 1; }
           # [v403] Legacy LocalAb objects (non-local_ guid) still sync the alias.
-          python3 patches/ui/patch_local_ab_alias_sync-standard.py .
+          python3 patches/ui/patch_local_ab_alias_sync-legacy-iroh.py .
           grep -q "v403" flutter/lib/models/ab_model.dart || { echo "[FAIL] v403: local ab alias sync not wired"; exit 1; }
           # [v406] A LocalAb carrying a server guid must pull, not no-op.
-          python3 patches/ui/patch_local_ab_pull-standard.py .
+          python3 patches/ui/patch_local_ab_pull-legacy-iroh.py .
           grep -q "v406" flutter/lib/models/ab_model.dart || { echo "[FAIL] v406: local ab pull not wired"; exit 1; }
           # [v407] Fetch every address book so aliases resolve across collections.
-          python3 patches/ui/patch_pull_all_abs-standard.py .
+          python3 patches/ui/patch_pull_all_abs-legacy-iroh.py .
           grep -q "v407" flutter/lib/models/ab_model.dart || { echo "[FAIL] v407: pull-all not wired"; exit 1; }
           python3 patches/iroh/iroh_badge-legacy-iroh.py .
 
@@ -4395,7 +4395,7 @@ jobs:
           # allowed (the peer shell already runs with the rights the administrator
           # terminal ends up with); a narrow block list stops the handful of
           # irreversible commands.
-          python3 patches/ai/patch_ai_buddy_core-standard.py .
+          python3 patches/ai/patch_ai_buddy_core-legacy-iroh.py .
           for f in ai_state ai_models ai_settings ai_terminal ai_tools ai_client ai_agent ai_attach ai_clipboard ai_page ai_recipes ai_api_keys ai_bridge ai_api_server ai_api_page ai_api_selftest; do
             test -f flutter/lib/ai/$f.dart || { echo "[FAIL] v346: flutter/lib/ai/$f.dart missing"; exit 1; }
           done
@@ -4404,13 +4404,13 @@ jobs:
           grep -qF -- "-EncodedCommand" flutter/lib/ai/ai_terminal.dart || { echo "[FAIL] v346: terminal channel does not use -EncodedCommand"; exit 1; }
           grep -qF "class AiAgent extends ChangeNotifier" flutter/lib/ai/ai_agent.dart || { echo "[FAIL] v346: agent loop missing"; exit 1; }
           grep -qF "ai_buddy_audit.jsonl" flutter/lib/ai/ai_agent.dart || { echo "[FAIL] v346: local audit log missing"; exit 1; }
-          python3 patches/ai/patch_ai_buddy_terminal-standard.py .
+          python3 patches/ai/patch_ai_buddy_terminal-legacy-iroh.py .
           grep -qF "[v346 ai-buddy-terminal]" src/server/connection.rs || { echo "[FAIL] v346: remote session terminal not authorised"; exit 1; }
-          python3 patches/ai/patch_ai_buddy_ui-standard.py .
+          python3 patches/ai/patch_ai_buddy_ui-legacy-iroh.py .
           # [v426 ai-buddy-api] Third-party agent layer: keys, the local
           # HTTP endpoint and the switch that moves analysis off this
           # process. The checks live in the script, not here (README §7.3).
-          python3 patches/ai/patch_ai_buddy_api-standard.py .
+          python3 patches/ai/patch_ai_buddy_api-legacy-iroh.py .
           grep -qF "[v346 ai-buddy-panel]" flutter/lib/desktop/pages/remote_page.dart || { echo "[FAIL] v346: assistant panel not mounted"; exit 1; }
           grep -qF "AiBuddyPanel(ffi: _ffi)" flutter/lib/desktop/pages/remote_page.dart || { echo "[FAIL] v346: assistant panel widget missing"; exit 1; }
           grep -qF "class _AiBuddyButton extends StatelessWidget" flutter/lib/desktop/widgets/remote_toolbar.dart || { echo "[FAIL] v346: assistant toolbar button missing"; exit 1; }
@@ -4617,7 +4617,7 @@ jobs:
           # peer_tab_page.dart / address_book.dart / my_group.dart are SHARED
           # files, so this stays gated on UI_VARIANT == 'control_custom'.
           # MUST run after patch_add_address_book.py (V256/V257 ab toolbar).
-          python3 patches/ui/patch_both_sidebar-standard.py .
+          python3 patches/ui/patch_both_sidebar-legacy-iroh.py .
           grep -q "offstage: hideAbTagsPanel.value," flutter/lib/common/widgets/my_group.dart || { echo "[FAIL] v258: MyGroup left list is not collapsible"; exit 1; }
           grep -q "final hideAbTagsPanel = true.obs;" flutter/lib/common/widgets/address_book.dart || { echo "[FAIL] v258: ab tags panel is not collapsed by default"; exit 1; }
           grep -q "PeerTabIndex.group.index," flutter/lib/common/widgets/peer_tab_page.dart || { echo "[FAIL] v258: sidebar toggle not reachable from the devices tab"; exit 1; }
@@ -4636,7 +4636,7 @@ jobs:
           # 保持可见，用其原生缩小版进度卡），由文件传输页复用「发送」按钮链路
           # 自动上传（静默，无授权弹窗）。
           # 必须放在所有 *_both / _new / _old 布局文件 cp 覆盖之后，否则注入被覆盖。
-          python3 patches/file_transfer/patch_remote_drop_file-standard.py .
+          python3 patches/file_transfer/patch_remote_drop_file-legacy-iroh.py .
           grep -q "_onDropFilesToRemote" flutter/lib/desktop/pages/remote_page.dart || { echo "[FAIL] remote_page.dart missing drop handler"; exit 1; }
           # Fallback entry: UIPI blocks drag-drop into elevated (admin) windows, so the
           # "Send File" button is the path that always works. Do not drop this.
@@ -4666,7 +4666,7 @@ jobs:
           # ReadDir marker resolution + SYSTEM-impersonation logic was all removed.
           # Keep the call so the file is still exercised, but DO NOT assert the
           # removed markers here or the gate fails every build.
-          python3 patches/file_transfer/patch_desktop_redirect-standard.py .
+          python3 patches/file_transfer/patch_desktop_redirect-legacy-iroh.py .
           echo "[OK] V107 desktop-redirect patch (intentionally no-op — feature abandoned)"
 
       - name: Auto-overwrite for headless file transfer (V104-fix)
@@ -4678,7 +4678,7 @@ jobs:
           # auto-overwrites when isHeadlessTransfer=true, while keeping the dialog
           # for manual (non-drop) transfers from the FT window UI.
           # Must run AFTER patch_remote_drop_file.py (anchors on its output).
-          python3 patches/file_transfer/patch_file_transfer_auto-standard.py .
+          python3 patches/file_transfer/patch_file_transfer_auto-legacy-iroh.py .
           grep -q "isHeadlessTransfer" flutter/lib/desktop/pages/file_manager_page.dart || { echo "[FAIL] file_manager_page.dart missing headless flag"; exit 1; }
           grep -q "V104-fix-auto: headless" flutter/lib/models/file_model.dart || { echo "[FAIL] file_model.dart missing auto-overwrite logic"; exit 1; }
           echo "[OK] V104-fix headless auto-overwrite + consistent destination"
@@ -4702,7 +4702,7 @@ jobs:
           # require the normal password / click approval.
           # Must run AFTER patch_file_transfer_auto.py (independent anchors, but
           # keep the drop-file patch group together).
-          python3 patches/security/patch_headless_ft_auth-standard.py .
+          python3 patches/security/patch_headless_ft_auth-legacy-iroh.py .
           grep -qF "V105 headless drop-file: auto-approving" src/server/connection.rs || { echo "[FAIL] connection.rs missing headless FT auto-approve"; exit 1; }
           grep -qF "V105 headless drop-file: force-enable" src/client.rs || { echo "[FAIL] client.rs missing forced file-transfer option"; exit 1; }
           echo "[OK] V105 headless file transfer (no peer confirmation)"
@@ -4721,7 +4721,7 @@ jobs:
           # (re-anchors the _enterMiniTransferMode() call on the [V104-drop] block
           # those patches inject). Patch asserts its own anchors; we gate the
           # two structural markers that prove the mini window landed.
-          python3 patches/file_transfer/patch_drop_progress_v2-standard.py .
+          python3 patches/file_transfer/patch_drop_progress_v2-legacy-iroh.py .
           grep -qF "_enterMiniTransferMode" flutter/lib/desktop/pages/file_manager_page.dart || { echo "[FAIL] file_manager_page.dart missing mini transfer mode entry"; exit 1; }
           grep -qF "_buildMiniTransferView" flutter/lib/desktop/pages/file_manager_page.dart || { echo "[FAIL] file_manager_page.dart missing mini transfer view"; exit 1; }
           echo "[OK] V107 mini transfer window (240x480 native progress card)"
@@ -4730,21 +4730,21 @@ jobs:
       - name: File transfer per-block integrity verify (v334x)
         shell: bash
         run: |
-          python3 patches/file_transfer/patch_file_integrity-standard.py .
+          python3 patches/file_transfer/patch_file_integrity-legacy-iroh.py .
           grep -qF "[v334x] read block checksum" libs/hbb_common/src/fs.rs || { echo "[FAIL] v334x: file integrity marker missing in fs.rs"; exit 1; }
           grep -qF "bytes checksum = 6" libs/hbb_common/protos/message.proto || { echo "[FAIL] v334x: checksum field missing in proto"; exit 1; }
           echo "[OK] v334x: file transfer per-block integrity wired"
       - name: File transfer auto-resume after reconnect (v335)
         shell: bash
         run: |
-          python3 patches/file_transfer/patch_ft_resume-standard.py .
+          python3 patches/file_transfer/patch_ft_resume-legacy-iroh.py .
           grep -qF "[v335] auto-resume on Login" src/ui_cm_interface.rs || { echo "[FAIL] v335: resume marker missing in ui_cm_interface.rs"; exit 1; }
           grep -qF "[v335] overwrite_detection getter" libs/hbb_common/src/fs.rs || { echo "[FAIL] v335: getter marker missing in fs.rs"; exit 1; }
           echo "[OK] v335: file transfer auto-resume wired"
       - name: File transfer auto-resume retry (v335b)
         shell: bash
         run: |
-          python3 patches/file_transfer/patch_ft_resume_retry-standard.py .
+          python3 patches/file_transfer/patch_ft_resume_retry-legacy-iroh.py .
           grep -qF "[v335b] resume retry helpers" src/ui_cm_interface.rs || { echo "[FAIL] v335b: retry helpers marker missing in ui_cm_interface.rs"; exit 1; }
           grep -qF "[v335b] cancel stops resume retry" src/ui_cm_interface.rs || { echo "[FAIL] v335b: cancel hook marker missing in ui_cm_interface.rs"; exit 1; }
           echo "[OK] v335b: file transfer auto-resume retry wired"
@@ -4758,7 +4758,7 @@ jobs:
           #    and (b) arms a 20s watchdog that swaps the endless spinner for a
           #    visible login-error dialog when no first image ever arrives.
           # 2) Runs AFTER the drop/transfer patches (independent anchors).
-          python3 patches/security/patch_login_timeout-standard.py .
+          python3 patches/security/patch_login_timeout-legacy-iroh.py .
           grep -qF "stale-saved-password" src/client.rs || { echo "[FAIL] client.rs missing stale-password self-heal"; exit 1; }
           grep -qF "login-watchdog" flutter/lib/desktop/pages/remote_page.dart || { echo "[FAIL] remote_page.dart missing login watchdog"; exit 1; }
           echo "[OK] V105 login watchdog + stale-password self-heal"
@@ -4772,7 +4772,7 @@ jobs:
           # the local host has a usable IPv6 stack, resolve AAAA first (500ms
           # ceiling) before falling back to the legacy IPv4 happy-eyeballs path.
           # Set enable-dual-stack-lookup=N to disable.
-          python3 patches/network/patch_rendezvous_family_match-standard.py .
+          python3 patches/network/patch_rendezvous_family_match-legacy-iroh.py .
           grep -qF "prod-line v465 family-match" libs/hbb_common/src/socket_client.rs || { echo "[FAIL] socket_client.rs missing v465 family-match probe"; exit 1; }
           grep -qF "demote_ipv6_for" libs/hbb_common/src/socket_client.rs || { echo "[FAIL] socket_client.rs missing the v465 IPv6 demotion API"; exit 1; }
           grep -qF "local_has_global_ipv6" libs/hbb_common/src/socket_client.rs || { echo "[FAIL] socket_client.rs: v465 still gates on bind-only local_has_ipv6"; exit 1; }
@@ -4788,7 +4788,7 @@ jobs:
           # (IPv6 preferred)") that writes the local config key
           # enable-dual-stack-lookup, which the Rust probe above reads. The
           # "enable-" prefix makes it default-on.
-          python3 patches/network/patch_family_match_setting-standard.py .
+          python3 patches/network/patch_family_match_setting-legacy-iroh.py .
           grep -qF "prod-line v100 family-match-ui" flutter/lib/desktop/pages/desktop_setting_page.dart || { echo "[FAIL] desktop_setting_page.dart missing v100 family-match toggle"; exit 1; }
           # [v175] switchWidget() funnels the title and the tooltip through
           # listTile() -> translate(), so the row stays English unless cn.rs
@@ -4837,7 +4837,7 @@ jobs:
           # Changing the theme calls Get.changeThemeMode which rebuilds the whole
           # app. The desktop settings page must keep its selected tab and not leak
           # its GetX singleton (wrong-type dispose was resetting it). See patch.
-          python3 patches/ui/patch_settings_theme-standard.py .
+          python3 patches/ui/patch_settings_theme-legacy-iroh.py .
           grep -q "settings page resilient to theme-change" flutter/lib/desktop/pages/desktop_setting_page.dart || { echo "[FAIL] desktop_setting_page.dart missing theme-rebuild resilience"; exit 1; }
           echo "[OK] settings page immune to theme-change rebuilds"
 
@@ -4848,12 +4848,12 @@ jobs:
         run: |
           # [v227c] 设置页分区卡片加 1px 明确边框 + elevation 0（默认阴影太淡
           # 看不出板块轮廓——客户要求轮廓清晰）。
-          python3 patches/ui/patch_settings_card_border-standard.py .
-          python3 patches/quality/patch_quality_monitor_c-standard.py .
-          python3 patches/quality/patch_quality_monitor_sysload-standard.py .
-          python3 patches/quality/patch_quality_status_merge-standard.py .
-          python3 patches/quality/patch_low_latency_queue-standard.py .
-          python3 patches/quality/patch_frame_cost_probe-standard.py .
+          python3 patches/ui/patch_settings_card_border-legacy-iroh.py .
+          python3 patches/quality/patch_quality_monitor_c-legacy-iroh.py .
+          python3 patches/quality/patch_quality_monitor_sysload-legacy-iroh.py .
+          python3 patches/quality/patch_quality_status_merge-legacy-iroh.py .
+          python3 patches/quality/patch_low_latency_queue-legacy-iroh.py .
+          python3 patches/quality/patch_frame_cost_probe-legacy-iroh.py .
           # V338: the 5 system-load rows (CPU/mem/disk/net/GPU) are now sampled on the
           # CONTROLLED end (server) and carried to the controlling end over the V277
           # TestDelay telemetry channel; all overlay rows are re-ordered by label
@@ -4975,7 +4975,7 @@ jobs:
           # 3 direct + 9 relay - the relay hop leaves the LAN and comes back
           # through the home uplink. Runs AFTER the super-p2p patch, whose relay
           # hook it anchors on.
-          python3 patches/network/patch_v481_lan_no_relay-standard.py .
+          python3 patches/network/patch_v481_lan_no_relay-legacy-iroh.py .
           grep -qF 'v481_lan_peer' src/client.rs \
             || { echo "[FAIL] v481: LAN peers still fall back to relay"; exit 1; }
           echo "[OK] v481: LAN peers never fall back to relay"
@@ -4987,7 +4987,7 @@ jobs:
           # rule never fired; the peer's LAN address arrives as
           # PunchHoleResponse.socket_addr. And the dialog needs the scroll view
           # INSIDE the 300px cap, otherwise the Column just overflows.
-          python3 patches/network/patch_v482_lan_flag_and_dialog_scroll-standard.py .
+          python3 patches/network/patch_v482_lan_flag_and_dialog_scroll-legacy-iroh.py .
           grep -qF 'note_lan_peer(peer, peer_addr);' src/client.rs \
             || { echo "[FAIL] v482: punch does not record the LAN peer"; exit 1; }
           grep -qF 'child: SingleChildScrollView(' flutter/lib/mobile/widgets/dialog.dart \
@@ -5007,7 +5007,7 @@ jobs:
           # would have turned "slow but connected" into "cannot connect".
           # Replace it with a longer relay grace so the direct legs get more time
           # and the relay still covers.
-          python3 patches/network/patch_v483_lan_grace_only-standard.py .
+          python3 patches/network/patch_v483_lan_grace_only-legacy-iroh.py .
           grep -qF 'let v483_grace = if v483_lan_peer { 800 } else { 0 };' src/client.rs \
             || { echo "[FAIL] v483: no LAN grace floor"; exit 1; }
           echo "[OK] v483: LAN peers get extra direct time, relay still available"
@@ -5025,7 +5025,7 @@ jobs:
           # classic TCP punch. Ours reached connect() with the peer's PUBLIC
           # mapping, so v469's wan-only gate removed the TCP leg and we landed on
           # relay. Consult the punch target (v482 records it) as well.
-          python3 patches/network/patch_v484_local_gate_from_punch-standard.py .
+          python3 patches/network/patch_v484_local_gate_from_punch-legacy-iroh.py .
           grep -qF 'let super_p2p_wan_only = !v484_local && !super_p2p_peer_v6;' src/client.rs \
             || { echo "[FAIL] v484: gate still forces WAN-only"; exit 1; }
           echo "[OK] v484: a local punch keeps the classic TCP leg"
@@ -5042,7 +5042,7 @@ jobs:
           # and connect takes peer: SocketAddr, while the helpers wanted &str (and
           # shadowed crate::lan::peer_on_local_subnet). Rename the helpers and
           # borrow at the punch site.
-          python3 patches/network/patch_v485_fix_lan_types-standard.py .
+          python3 patches/network/patch_v485_fix_lan_types-legacy-iroh.py .
           grep -qF 'lan_note_peer(&peer, peer_addr);' src/client.rs \
             || { echo "[FAIL] v485: punch site still passes String"; exit 1; }
           grep -qF 'lan_peer_recorded(peer_id)' src/client.rs \
@@ -5066,7 +5066,7 @@ jobs:
           # floor, so the record now only feeds the v484 wan-only gate. The old
           # wording reports the opposite of what the code does, and judgement (1)
           # is read straight off the log during acceptance.
-          python3 patches/network/patch_v486_lan_log_wording-standard.py .
+          python3 patches/network/patch_v486_lan_log_wording-legacy-iroh.py .
           bash patches/gates/gate_v486.sh .
 
       - name: Apply v487 latency round (no TCP leg, fast punch, conditional grace)
@@ -5086,10 +5086,10 @@ jobs:
           #      that only the NEXT session consumes).
           # The dialog halves (scrollbar lane + active node under Auto) ship in the
           # two steps below.
-          python3 patches/network/patch_v487_drop_tcp_leg-standard.py .
-          python3 patches/network/patch_v487_faster_punch-standard.py .
-          python3 patches/network/patch_v487_relay_grace_conditional-standard.py .
-          python3 patches/network/patch_v487_kcp_and_observe-standard.py .
+          python3 patches/network/patch_v487_drop_tcp_leg-legacy-iroh.py .
+          python3 patches/network/patch_v487_faster_punch-legacy-iroh.py .
+          python3 patches/network/patch_v487_relay_grace_conditional-legacy-iroh.py .
+          python3 patches/network/patch_v487_kcp_and_observe-legacy-iroh.py .
 
       - name: Apply v487 dialog scrollbar lane + active node readout
         shell: bash
@@ -5099,8 +5099,8 @@ jobs:
           # border. Give it a 14 px lane. And with the picker on Auto the ID Server
           # field is empty by design (v476 sentinel), so show the node actually
           # dialled as hint text, with a (down) marker from the v478 health memory.
-          python3 patches/ui/patch_v487_dialog_scroll_padding-standard.py .
-          python3 patches/network/patch_v487_active_node_info-standard.py .
+          python3 patches/ui/patch_v487_dialog_scroll_padding-legacy-iroh.py .
+          python3 patches/network/patch_v487_active_node_info-legacy-iroh.py .
           bash patches/gates/gate_v487.sh .
 
       - name: Apply v488 log hygiene + v6 head start default
@@ -5117,7 +5117,7 @@ jobs:
           #      build path);
           #   4) v6 head start off unless the option is set explicitly (super-p2p's
           #      punch is v4-only; family-match resolved via IPv6 1 time in 60).
-          python3 patches/network/patch_v488_log_and_v6-standard.py .
+          python3 patches/network/patch_v488_log_and_v6-legacy-iroh.py .
           bash patches/gates/gate_v488.sh .
 
       - name: Apply v489 relay port fix
@@ -5132,7 +5132,7 @@ jobs:
           # hbbr IS on 21117. v471 fixed the hbbs side only.
           # Now: keep an existing port; otherwise derive hbbs+1 for the SAME host
           # (compiled node table first), so 16.lingxihome.top resolves to 21127.
-          python3 patches/network/patch_v489_relay_port-standard.py .
+          python3 patches/network/patch_v489_relay_port-legacy-iroh.py .
           bash patches/gates/gate_v489.sh .
 
       - name: Apply v490 revert async log writer
@@ -5146,7 +5146,7 @@ jobs:
           # %APPDATA%/Deskln/log with 12 Deskln processes running).
           # Revert to the upstream selector so Direct is used again; the short
           # path format from v488 stays.
-          python3 patches/network/patch_v490_revert_async_log-standard.py .
+          python3 patches/network/patch_v490_revert_async_log-legacy-iroh.py .
           bash patches/gates/gate_v490.sh .
 
       - name: Apply v491 restore punch timings
@@ -5159,7 +5159,7 @@ jobs:
           # (a WAN peer needs a retransmit round), drain back to the fixed 300 ms
           # V188 window. The rest of v487 (no TCP leg, conditional grace,
           # deferred observe, dialog fixes) stays.
-          python3 patches/network/patch_v491_restore_punch_timing-standard.py .
+          python3 patches/network/patch_v491_restore_punch_timing-legacy-iroh.py .
           bash patches/gates/gate_v491.sh .
 
       - name: Apply v492 DIRECT_UDP bind backoff
@@ -5176,7 +5176,7 @@ jobs:
           # waited the same ~4 s for PeerInfo.
           # Now: exponential backoff capped at 60 s, one WARN then silent, reset
           # on a successful bind. Runs after patch_direct_udp.py (step ~1691).
-          python3 patches/network/patch_v492_direct_udp_backoff-standard.py .
+          python3 patches/network/patch_v492_direct_udp_backoff-legacy-iroh.py .
           bash patches/gates/gate_v492.sh .
 
       - name: Apply v493 punch timing tuning
@@ -5188,7 +5188,7 @@ jobs:
           # drain back to adaptive 30 ms quiet / 120 ms cap (same V188
           # protection, without the ~270 ms a fixed window costs when ready).
           # punch_udp stays at 1500 ms.
-          python3 patches/network/patch_v493_punch_tuning-standard.py .
+          python3 patches/network/patch_v493_punch_tuning-legacy-iroh.py .
           bash patches/gates/gate_v493.sh .
 
       - name: Apply v494 logon-path timing
@@ -5199,7 +5199,7 @@ jobs:
           # v492 removed the DIRECT_UDP bind storm from it, yet the gap only fell
           # from 4.3 s to 3.2 s, so a synchronous logon call holds the thread.
           # Six marks (t1..t6) name the step in the next field log. Diagnostic.
-          python3 patches/network/patch_v494_logon_timing-standard.py .
+          python3 patches/network/patch_v494_logon_timing-legacy-iroh.py .
           bash patches/gates/gate_v494.sh .
 
       - name: Apply v495 restore classic TCP punch leg
@@ -5213,7 +5213,7 @@ jobs:
           #   this build      : 1 P2P 500 ms, 9 Relay 2.1-5.4 s
           # The leg is restored UNGATED (upstream behaviour): select_ok takes the
           # first success, so racing it costs nothing when it loses.
-          python3 patches/network/patch_v495_restore_tcp_leg-standard.py .
+          python3 patches/network/patch_v495_restore_tcp_leg-legacy-iroh.py .
           bash patches/gates/gate_v495.sh .
 
       - name: Apply v496 cache the SCM service probe
@@ -5227,7 +5227,7 @@ jobs:
           # is_self_service_running() -> an SCM query. Cache it for 60 s: a logon
           # cannot change whether the service runs, and a stale capability hint
           # is harmless next to 3+ seconds on every connection.
-          python3 patches/network/patch_v496_cache_service_probe-standard.py .
+          python3 patches/network/patch_v496_cache_service_probe-legacy-iroh.py .
           bash patches/gates/gate_v496.sh .
 
       - name: Apply v497 5xx fast failover
@@ -5240,7 +5240,7 @@ jobs:
           # (target hbbs :21126, not even HTTP) always fails. Now a 5xx returns an
           # error and fails over to the alternate immediately; the proxy stays for
           # real transport errors.
-          python3 patches/network/patch_v497_502_no_proxy_retry-standard.py .
+          python3 patches/network/patch_v497_502_no_proxy_retry-legacy-iroh.py .
           bash patches/gates/gate_v497.sh .
 
       - name: Apply v498 sub-logon breakdown
@@ -5251,7 +5251,7 @@ jobs:
           # is_installed, virtual_display_manager::get_platform_additions and
           # privacy_mode::get_supported_privacy_mode_impl so the log names the one
           # that costs the time.
-          python3 patches/network/patch_v498_sub_logon_breakdown-standard.py .
+          python3 patches/network/patch_v498_sub_logon_breakdown-legacy-iroh.py .
           bash patches/gates/gate_v498.sh .
 
       - name: Apply v499 no primary ping-pong
@@ -5263,7 +5263,7 @@ jobs:
           # primary. Cooldown is 120 s, so it was our own code re-arming it.
           # Now: secondary failure keeps the mark; primary failure fails over as
           # before. Fixed in BOTH the POST and the GET path (v479 had copied it).
-          python3 patches/network/patch_v499_no_primary_pingpong-standard.py .
+          python3 patches/network/patch_v499_no_primary_pingpong-legacy-iroh.py .
           bash patches/gates/gate_v499.sh .
 
       - name: Apply v500 cache virtual display probe
@@ -5275,7 +5275,7 @@ jobs:
           # is amyuni_idd::get_monitor_count() -> SetupAPI device enumeration,
           # which ran on every logon and blocks for seconds on a slow display
           # driver. Cache the map for 300 s; log any enumeration over 100 ms.
-          python3 patches/network/patch_v500_cache_virtual_display_probe-standard.py .
+          python3 patches/network/patch_v500_cache_virtual_display_probe-legacy-iroh.py .
           bash patches/gates/gate_v500.sh .
 
       - name: Apply v501 failover direction from the URL
@@ -5288,7 +5288,7 @@ jobs:
           # already-secondary URL got flipped back to A. Direction now comes from the
           # URL itself; started_on_secondary is recomputed from the real target.
           # Same fix in the GET/PUT path.
-          python3 patches/network/patch_v501_failover_direction-standard.py .
+          python3 patches/network/patch_v501_failover_direction-legacy-iroh.py .
           bash patches/gates/gate_v501.sh .
 
       - name: Apply v502 node isolation until restart
@@ -5300,7 +5300,7 @@ jobs:
           # on it again. The entry is now never cleared in-process; down nodes keep
           # sorting last in deploy_nodes_order() and drop out until the client
           # exits. The probe stays as a diagnostic only.
-          python3 patches/network/patch_v502_node_isolation_until_restart-standard.py .
+          python3 patches/network/patch_v502_node_isolation_until_restart-legacy-iroh.py .
           bash patches/gates/gate_v502.sh .
 
       - name: Apply v503 consecutive-failure threshold
@@ -5312,7 +5312,7 @@ jobs:
           # (warn on 1..2), and note_rendezvous_success() on the connect path resets
           # the count the moment the node answers. v502's rule still applies once the
           # threshold is crossed, and the prober still never re-admits.
-          python3 patches/network/patch_v503_failure_threshold-standard.py .
+          python3 patches/network/patch_v503_failure_threshold-legacy-iroh.py .
           bash patches/gates/gate_v503.sh .
 
       - name: Apply v504 node priority chain
@@ -5324,7 +5324,7 @@ jobs:
           # full-list fallback + ERROR if nothing is left), and the order is
           # explicit pick > account pin > healthy, because a signed-in controller
           # silently falling back to another node looks like "login does not switch".
-          python3 patches/network/patch_v504_node_priority_chain-standard.py .
+          python3 patches/network/patch_v504_node_priority_chain-legacy-iroh.py .
           bash patches/gates/gate_v504.sh .
 
       - name: Apply v505 probe is_installed once
@@ -5335,7 +5335,7 @@ jobs:
           # is_installed() is 1 ms, so the only statement left between t3a and t3b was
           # the SECOND is_installed() - registry lookups paid twice per logon.
           # Probe once, reuse the value.
-          python3 patches/network/patch_v505_installed_once-standard.py .
+          python3 patches/network/patch_v505_installed_once-legacy-iroh.py .
           bash patches/gates/gate_v505.sh .
 
       - name: Gate - v506 reflector fallback window
@@ -5368,7 +5368,7 @@ jobs:
           # means cone; inconsistent means unpredictable. Cached once per process.
           # Only used to make the sweep cheaper: 64 -> 20 (41 ports vs 129) when the
           # direction is known, untouched otherwise.
-          python3 patches/network/patch_v508_nat_port_direction-standard.py .
+          python3 patches/network/patch_v508_nat_port_direction-legacy-iroh.py .
           bash patches/gates/gate_v508.sh .
 
       - name: Apply v509 NAT test wait window
@@ -5382,7 +5382,7 @@ jobs:
           # Floor the window at 600 ms (~2x worst case, well under CONNECT_TIMEOUT).
           # Address family is NOT changed: hbbs is bound to :::21116 inside the
           # container, so v6 is legitimate and an IPv4-only probe would hide this.
-          python3 patches/network/patch_v509_nat_test_window-standard.py .
+          python3 patches/network/patch_v509_nat_test_window-legacy-iroh.py .
           bash patches/gates/gate_v509.sh .
 
       - name: Apply v510 node health keyed by host
@@ -5396,7 +5396,7 @@ jobs:
           # and the next attempt dialled the same node again.
           # Compare by host, keep the port for the v478 prober, and log what the
           # filter dropped so the switch is visible in the field log.
-          python3 patches/network/patch_v510_node_key_normalize-standard.py .
+          python3 patches/network/patch_v510_node_key_normalize-legacy-iroh.py .
           bash patches/gates/gate_v510.sh .
 
       - name: Apply v511 easy-sym stride window
@@ -5411,7 +5411,7 @@ jobs:
           # Field step is ~22 (deltas 16/25/30) while v508 narrowed to +/-20 - one
           # step short of the address that answers, which is why probe success
           # stayed at 24% and most sessions fell back to relay.
-          python3 patches/network/patch_v511_easy_sym_stride-standard.py .
+          python3 patches/network/patch_v511_easy_sym_stride-legacy-iroh.py .
           bash patches/gates/gate_v511.sh .
 
       - name: Apply v512 nat direction warm without tokio::spawn
@@ -5430,7 +5430,7 @@ jobs:
           # Reproduced locally with the same profile (core dumped, no later output).
           # Fix: the warmer owns a small current-thread runtime, so no caller can
           # panic; behaviour is identical from std::thread / spawn_blocking / async.
-          python3 patches/network/patch_v512_nat_dir_no_tokio_spawn-standard.py .
+          python3 patches/network/patch_v512_nat_dir_no_tokio_spawn-legacy-iroh.py .
           bash patches/gates/gate_v512.sh .
 
       - name: Apply v513 signaling carrier (client as coordinator, step 1)
@@ -5447,7 +5447,7 @@ jobs:
           #   * src/super_p2p/signaling.rs: AddrRequest/Action/decide()/forwarded()/
           #     Limiter, with unit tests (MAX_HOP=1, 20 req/min, 800 ms reply).
           # Wiring it into io_loop / server connection is v514.
-          python3 patches/network/patch_v513_signaling_proto-standard.py .
+          python3 patches/network/patch_v513_signaling_proto-legacy-iroh.py .
           bash patches/gates/gate_v513.sh .
 
       - name: Apply v514 signaling wiring (responder + reply capture)
@@ -5464,7 +5464,7 @@ jobs:
           # Still behaviour-neutral: nothing SENDS a request yet (the multi-hop
           # signalling step needs a per-peer session registry first), so the
           # connection flow is untouched. v516/v517 below are unrelated to this.
-          python3 patches/network/patch_v514_signaling_wiring-standard.py .
+          python3 patches/network/patch_v514_signaling_wiring-legacy-iroh.py .
           bash patches/gates/gate_v514.sh .
 
       - name: Apply v515 punch-failure failover + service-side node health
@@ -5481,7 +5481,7 @@ jobs:
           #     IPC) records sustained registration failures and clears on success;
           #   * ipc.rs: the answer leads with deploy_nodes_order()'s head instead of
           #     the persisted CONFIG2 pick, keeping the "pick,pick,rest" shape.
-          python3 patches/network/patch_v515_failover_retry-standard.py .
+          python3 patches/network/patch_v515_failover_retry-legacy-iroh.py .
           bash patches/gates/gate_v515.sh .
 
       - name: Apply v516 bounded isolation + RegisterPeer liveness probe
@@ -5507,7 +5507,7 @@ jobs:
           #     its devices answered "ID does not exist");
           #   * every probe logs `[v516] node probe ... (attempt N, ok k/2, next
           #     in Ms)` so the field log answers "is A back yet".
-          python3 patches/network/patch_v516_probe_recovery_backoff-standard.py .
+          python3 patches/network/patch_v516_probe_recovery_backoff-legacy-iroh.py .
           bash patches/gates/gate_v516.sh .
 
       - name: Apply v517 IPv6 receive-failure demote
@@ -5527,7 +5527,7 @@ jobs:
           #   * rendezvous_mediator.rs: on a v6-bound recv error, demote before
           #     bailing, so the next round resolves A and dials IPv4.
           #   * iroh is deliberately NOT touched (it has its own address lookup).
-          python3 patches/network/patch_v517_ipv6_receive_demote-standard.py .
+          python3 patches/network/patch_v517_ipv6_receive_demote-legacy-iroh.py .
           bash patches/gates/gate_v517.sh .
 
       - name: Apply v519 explicit node pick beats the latency winner
@@ -5550,7 +5550,7 @@ jobs:
           #   * config.rs deploy_nodes_order(): match the pin through same_node()
           #     (host:port vs bare host) and log a discarded pick instead of
           #     dropping it silently.
-          python3 patches/network/patch_v519_pin_beats_latency-standard.py .
+          python3 patches/network/patch_v519_pin_beats_latency-legacy-iroh.py .
           bash patches/gates/gate_v519.sh .
 
       - name: Apply v520 explicit pick wins on the READ side too
@@ -5572,7 +5572,7 @@ jobs:
           #     node (or the full order when Auto / when the pin is outside the
           #     table, which is logged). The standby stays reachable via v515's
           #     punch-failure retry, which asks for the full list at connect time.
-          python3 patches/network/patch_v520_pick_wins_on_read-standard.py .
+          python3 patches/network/patch_v520_pick_wins_on_read-legacy-iroh.py .
           bash patches/gates/gate_v520.sh .
 
       - name: Apply v521 pin forced in the app, all nodes register, online union, relay 3s
@@ -5602,7 +5602,7 @@ jobs:
           # 4) `request relay` awaited RelayResponse with CONNECT_TIMEOUT: measured
           #    18.014 s / 18.003 s stalls before the built-in retry connected in
           #    78 ms / 80 ms. A dedicated 3 s timeout is used instead.
-          python3 patches/network/patch_v521_pin_online_union_relay-standard.py .
+          python3 patches/network/patch_v521_pin_online_union_relay-legacy-iroh.py .
           bash patches/gates/gate_v521.sh .
 
       - name: Apply v522 dial starts on the node that reported the peer online
@@ -5627,23 +5627,23 @@ jobs:
           # Guarded to Auto mode: manual-node-pin is the operator's decision, and
           # v515's punch-failure retry already covers the case where it points
           # elsewhere. Without the guard this would silently fight the picker again.
-          python3 patches/network/patch_v522_dial_follows_peer_node-standard.py .
+          python3 patches/network/patch_v522_dial_follows_peer_node-legacy-iroh.py .
           bash patches/gates/gate_v522.sh .
 
       - name: Apply v523 pin durable and pin locks the node
         shell: bash
         run: |
           # [v523] pin must survive an option-map push and must lock the node.
-          python3 patches/network/patch_v523_pin_is_a_lock-standard.py .
-          python3 patches/ui/patch_v523_node_one_writes_pin-standard.py .
+          python3 patches/network/patch_v523_pin_is_a_lock-legacy-iroh.py .
+          python3 patches/ui/patch_v523_node_one_writes_pin-legacy-iroh.py .
           bash patches/gates/gate_v523.sh .
 
       - name: Apply v524 pinned node narrows the visible device set
         shell: bash
         run: |
           # [v524] Pinned node shows only its own online devices; Auto keeps the
-          # v521 union. Rationale in patches/network/patch_v524_pinned_online_scope-standard.py.
-          python3 patches/network/patch_v524_pinned_online_scope-standard.py .
+          # v521 union. Rationale in patches/network/patch_v524_pinned_online_scope-legacy-iroh.py.
+          python3 patches/network/patch_v524_pinned_online_scope-legacy-iroh.py .
           bash patches/gates/gate_v524.sh .
 
       - name: Apply v526 pin port normalise
@@ -5651,7 +5651,7 @@ jobs:
         run: |
           # [v526] A stored pin without a port follows the compiled table, so a node
           # that moved to 21126 is dialled there instead of the closed 21116.
-          python3 patches/network/patch_v526_pin_port_normalize-standard.py .
+          python3 patches/network/patch_v526_pin_port_normalize-legacy-iroh.py .
           bash patches/gates/gate_v526.sh .
 
       - name: Apply v528 auto is not a pin
@@ -5659,7 +5659,7 @@ jobs:
         run: |
           # [v528] Auto is not a pin: only manual-node-pin locks the node, so v515
           # failover works again in Auto mode.
-          python3 patches/network/patch_v528_auto_is_not_a_pin-standard.py .
+          python3 patches/network/patch_v528_auto_is_not_a_pin-legacy-iroh.py .
           bash patches/gates/gate_v528.sh .
 
       - name: Apply v530 keep id when enc_id is broken
@@ -5667,7 +5667,7 @@ jobs:
         run: |
           # [v530] Keep the stored id when enc_id is undecryptable, so the machine
           # stops minting a new identity on every launch.
-          python3 patches/network/patch_v530_keep_id_when_enc_id_broken-standard.py .
+          python3 patches/network/patch_v530_keep_id_when_enc_id_broken-legacy-iroh.py .
           bash patches/gates/gate_v530.sh .
 
       - name: Apply v531 new install resets UI options
@@ -5675,7 +5675,7 @@ jobs:
         run: |
           # [v531] A new build (fingerprint = exe build time) resets the UI option
           # map, so a reinstall no longer inherits the old pin / iroh toggle.
-          python3 patches/network/patch_v531_new_install_reset_options-standard.py .
+          python3 patches/network/patch_v531_new_install_reset_options-legacy-iroh.py .
           bash patches/gates/gate_v531.sh .
 
       - name: Apply v533 isolated node never dialled
@@ -5683,7 +5683,7 @@ jobs:
         run: |
           # [v533] get_rendezvous_server must not return a node the health list has
           # isolated (A isolated -> every dial still went to A, B never tried).
-          python3 patches/network/patch_v533_isolated_node_not_dialled-standard.py .
+          python3 patches/network/patch_v533_isolated_node_not_dialled-legacy-iroh.py .
           bash patches/gates/gate_v533.sh .
 
       - name: Apply v534 relay grace and v535 ONLINE refresh
@@ -5692,9 +5692,9 @@ jobs:
           # [v534] LAN relay grace 800 -> 150 ms; [v535] the ONLINE table survives
           # mediator rounds and refreshes every 5 s (status bar no longer sticks at
           # "connecting" while sessions work).
-          python3 patches/network/patch_v534_relay_hold_short-standard.py .
+          python3 patches/network/patch_v534_relay_hold_short-legacy-iroh.py .
           bash patches/gates/gate_v534.sh .
-          python3 patches/network/patch_v535_online_refresh-standard.py .
+          python3 patches/network/patch_v535_online_refresh-legacy-iroh.py .
           bash patches/gates/gate_v535.sh .
 
       - name: Apply v536 relay grace default
@@ -5702,7 +5702,7 @@ jobs:
         run: |
           # [v536] super-p2p relay grace default 800 -> 150 ms: v534's 150 was
           # max'd away by pre_relay_grace_ms.
-          python3 patches/network/patch_v536_relay_grace_default_short-standard.py .
+          python3 patches/network/patch_v536_relay_grace_default_short-legacy-iroh.py .
           bash patches/gates/gate_v536.sh .
 
       - name: Apply v537 IPC honours isolation
@@ -5715,19 +5715,19 @@ jobs:
         run: |
           # [v537] The IPC rendezvous answer filters isolated nodes too; v533 alone
           # was bypassed because the app dials the first entry of that list.
-          python3 patches/network/patch_v537_ipc_honours_isolation-standard.py .
+          python3 patches/network/patch_v537_ipc_honours_isolation-legacy-iroh.py .
           bash patches/gates/gate_v537.sh .
 
           # [v580] Scrubs the persisted rendezvous_server. Gated on
           # option_env!("RD_IROH_ONLY"), which the standard line does not set, so
           # this is a no-op here by design - it is applied so the two lines share
           # one patch list and a future iroh build cannot drift.
-          python3 patches/network/patch_v580_iroh_only_scrub_rendezvous-standard.py .
+          python3 patches/network/patch_v580_iroh_only_scrub_rendezvous-legacy-iroh.py .
 
           # [v584] librustdesk.dll -> libcore.dll, drivers/RustDeskPrinterDriver
           # -> drivers/PrinterDriver, and the three code constants that name the
           # driver directory.
-          python3 patches/network/patch_v584_windows_identity_scrub-standard.py .
+          python3 patches/network/patch_v584_windows_identity_scrub-legacy-iroh.py .
           grep -qF 'name = "libcore"' Cargo.toml \
             || { echo "[FAIL] v584: Cargo [lib] name not renamed"; exit 1; }
           grep -qF 'libcore.dll' flutter/windows/CMakeLists.txt \
@@ -5736,7 +5736,7 @@ jobs:
           # [v585] v584 renamed the dll but not the two places that load it by
           # literal name. Missing them makes LoadLibraryA fail, wWinMain return
           # EXIT_FAILURE before any window exists, and double-click show nothing.
-          python3 patches/network/patch_v585_dll_load_sites-standard.py .
+          python3 patches/network/patch_v585_dll_load_sites-legacy-iroh.py .
           grep -qF 'LoadLibraryA("libcore.dll")' flutter/windows/runner/main.cpp \
             || { echo "[FAIL] v585: main.cpp still loads the old dll name"; exit 1; }
           grep -qF "DynamicLibrary.open('libcore.dll')" flutter/lib/models/native_model.dart \
@@ -5755,9 +5755,9 @@ jobs:
         env:
           PYTHONIOENCODING: utf-8
         run: |
-          python3 patches/security/patch_kx_v1-standard.py .
-          python3 patches/input/patch_input_gate-standard.py .
-          python3 patches/quality/patch_video_send_backpressure-standard.py .
+          python3 patches/security/patch_kx_v1-legacy-iroh.py .
+          python3 patches/input/patch_input_gate-legacy-iroh.py .
+          python3 patches/quality/patch_video_send_backpressure-legacy-iroh.py .
           grep -qF 'KX_VERSION_LATEST' libs/hbb_common/src/tcp.rs \
             || { echo "[FAIL] V591 KX v1: tcp.rs marker missing"; exit 1; }
           grep -qF '[v591] kx-v1' src/server.rs \
@@ -5773,7 +5773,7 @@ jobs:
       - name: Apply v592 super-p2p optimization (standard)
         shell: bash
         run: |
-          python3 patches/network/patch_v592_super_p2p_opt-standard.py .
+          python3 patches/network/patch_v592_super_p2p_opt-legacy-iroh.py .
           grep -qF '[v592] warm probe reused' src/super_p2p/mod.rs \
             || { echo "[FAIL] v592: warm probe marker missing"; exit 1; }
           grep -qF '[v592] local NAT policy=' src/super_p2p/mod.rs \
@@ -5789,7 +5789,7 @@ jobs:
       - name: Apply v594 super-p2p wire fields and probe-state isolation (standard)
         shell: bash
         run: |
-          python3 patches/network/patch_v594_super_p2p_fixes-standard.py .
+          python3 patches/network/patch_v594_super_p2p_fixes-legacy-iroh.py .
           grep -qF 'probe session reset skipped (sibling probe active)' src/super_p2p/mod.rs \
             || { echo "[FAIL] v594: sibling probe reset guard missing"; exit 1; }
           grep -qF 'sibling probe socket already claimed' src/super_p2p/mod.rs \
@@ -5811,6 +5811,18 @@ jobs:
           grep -qF '[v595] UDP/KCP priority over classic TCP' src/client.rs \
             || { echo "[FAIL] v595: UDP priority marker missing"; exit 1; }
           echo "[OK] v595 UDP-first super-p2p + cache fix applied"
+      - name: Apply v596 virtual-display stale-while-revalidate (legacy-iroh)
+        shell: bash
+        run: |
+          python3 patches/network/patch_v596_vdm_swr-legacy-iroh.py .
+          grep -qF '[v596] Never block a logon' src/virtual_display_manager.rs             || { echo "[FAIL] v596: SWR marker missing"; exit 1; }
+          echo "[OK] v596 virtual-display SWR applied (legacy-iroh)"
+      - name: Apply v597 dynamic P2P priority and TCP cancellation (legacy-iroh)
+        shell: bash
+        run: |
+          python3 patches/network/patch_v597_p2p_dynamic_priority-legacy-iroh.py .
+          grep -qF '[v597] State-aware UDP/KCP priority' src/client.rs             || { echo "[FAIL] v597: dynamic P2P marker missing"; exit 1; }
+          echo "[OK] v597 dynamic P2P priority applied (legacy-iroh)"
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
@@ -5880,7 +5892,7 @@ jobs:
           # Replace server/key/relay/iroh/PIN/password/REFLECTORS/STUN/brand
           # with placeholders and strip patch-injected comments per the diff.
           # Hard gate inside: any residual real value fails this step (exit 1).
-          python3 patches/tooling/scrub_source_for_release-standard.py "$SNAP" ./_patchdiff.txt
+          python3 patches/tooling/scrub_source_for_release-legacy-iroh.py "$SNAP" ./_patchdiff.txt
           # README: placeholder legend + this build's key switches. Switch
           # states are presence/boolean only - never the secret values.
           IROH_SW=关

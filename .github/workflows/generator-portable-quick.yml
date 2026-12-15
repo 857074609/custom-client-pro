@@ -99,7 +99,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras).version }}
-      patches_sha: 749ea847fda162c6f1f3c67bda3896c6fd372211
+      patches_sha: a3d1789d15afe01f8eba9e64b74d5ae4bcb40a9f
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -186,7 +186,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 749ea847fda162c6f1f3c67bda3896c6fd372211
+          ref: a3d1789d15afe01f8eba9e64b74d5ae4bcb40a9f
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -4219,6 +4219,26 @@ jobs:
             || { echo "[FAIL] v594: PunchHoleSent.peer_observed_addr missing"; exit 1; }
           echo "[OK] v594 super-p2p fields + probe-state isolation applied"
 
+      - name: Apply v496 cache SCM self-service probe (portable-quick)
+        shell: bash
+        run: |
+          python3 patches/network/patch_v496_cache_service_probe-portable-quick.py .
+          bash patches/gates/gate_v496.sh .
+      - name: Apply v500 cache virtual-display enumeration (portable-quick)
+        shell: bash
+        run: |
+          python3 patches/network/patch_v500_cache_virtual_display_probe-portable-quick.py .
+          bash patches/gates/gate_v500.sh .
+      - name: Apply v505 cache local MAC and dedupe is_installed (portable-quick)
+        shell: bash
+        run: |
+          python3 patches/network/patch_v505_installed_once-portable-quick.py .
+          bash patches/gates/gate_v505.sh .
+      - name: Apply v509 NAT test window (portable-quick)
+        shell: bash
+        run: |
+          python3 patches/network/patch_v509_nat_test_window-portable-quick.py .
+          bash patches/gates/gate_v509.sh .
       - name: Apply v595 UDP-first super-p2p and cache fix (portable-quick)
         shell: bash
         run: |
@@ -4226,6 +4246,20 @@ jobs:
           grep -qF '[v595] UDP-first cache/address repair' src/super_p2p/mod.rs \
             || { echo "[FAIL] v595: cache/address repair missing"; exit 1; }
           echo "[OK] v595 UDP-first super-p2p + cache fix applied"
+      - name: Apply v596 virtual-display stale-while-revalidate (portable-quick)
+        shell: bash
+        run: |
+          python3 patches/network/patch_v596_vdm_swr-portable-quick.py .
+          grep -qF '[v596] Never block a logon' src/virtual_display_manager.rs \
+            || { echo "[FAIL] v596: SWR marker missing"; exit 1; }
+          echo "[OK] v596 virtual-display SWR applied (portable-quick)"
+      - name: Apply v597 dynamic P2P priority and TCP cancellation (portable-quick)
+        shell: bash
+        run: |
+          python3 patches/network/patch_v597_p2p_dynamic_priority-portable-quick.py .
+          grep -qF '[v597] State-aware UDP/KCP priority' src/client.rs \
+            || { echo "[FAIL] v597: dynamic P2P marker missing"; exit 1; }
+          echo "[OK] v597 dynamic P2P priority applied (portable-quick)"
 
       - name: Gate - cargo check hbb_common (fail fast on patch compile errors)
         # Network-hardening patches (v98 TCP keepalive + DNS cache, V101
