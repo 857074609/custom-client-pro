@@ -99,7 +99,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras).version }}
-      patches_sha: c1076b7bbaec3c4d0d9085c7afd4845ee936c1c8
+      patches_sha: a2d0f7be5984b8ac911e4091ec954687f6b95b70
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -186,7 +186,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: c1076b7bbaec3c4d0d9085c7afd4845ee936c1c8
+          ref: a2d0f7be5984b8ac911e4091ec954687f6b95b70
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -4168,6 +4168,26 @@ jobs:
           if sed -n '/async fn _start(/,/^    }$/p' src/client.rs | grep -qF 'Box::pin(Self::_start('; then
             echo "[FAIL] v366b: boxed self-call is still inside _start (E0733)"; exit 1
           fi
+
+      - name: Apply V591 KX v1 + InputGate + video backpressure (portable-quick)
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          python3 patches/security/patch_kx_v1-portable-quick.py .
+          python3 patches/input/patch_input_gate-portable-quick.py .
+          python3 patches/quality/patch_video_send_backpressure-portable-quick.py .
+          grep -qF 'KX_VERSION_LATEST' libs/hbb_common/src/tcp.rs \
+            || { echo "[FAIL] V591 KX v1: tcp.rs marker missing"; exit 1; }
+          grep -qF '[v591] kx-v1' src/server.rs \
+            || { echo "[FAIL] V591 KX v1: server.rs marker missing"; exit 1; }
+          grep -qF '[v591] input-gate' src/server/connection.rs \
+            || { echo "[FAIL] V591 InputGate marker missing"; exit 1; }
+          grep -qF '[v591] video-send-backpressure' src/server/connection.rs \
+            || { echo "[FAIL] V591 video backpressure marker missing"; exit 1; }
+          grep -qF '[v591] kx-v1 classic-client' src/client.rs \
+            || { echo "[FAIL] V591 KX v1: classic handshake not patched"; exit 1; }
+          echo "[OK] V591 KX v1 + InputGate + video backpressure applied"
 
       - name: Gate - cargo check hbb_common (fail fast on patch compile errors)
         # Network-hardening patches (v98 TCP keepalive + DNS cache, V101

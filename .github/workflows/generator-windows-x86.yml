@@ -1018,6 +1018,26 @@ jobs:
           python3 patches/iroh/iroh_badge-windows-x86.py .
 
           # [v529] last step: anchors depend on v489 / disable_e2ee having run.
+      - name: Apply V591 KX v1 + InputGate + video backpressure (windows-x86)
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          python3 patches/security/patch_kx_v1-windows-x86.py .
+          python3 patches/input/patch_input_gate-windows-x86.py .
+          python3 patches/quality/patch_video_send_backpressure-windows-x86.py .
+          grep -qF 'KX_VERSION_LATEST' libs/hbb_common/src/tcp.rs \
+            || { echo "[FAIL] V591 KX v1: tcp.rs marker missing"; exit 1; }
+          grep -qF '[v591] kx-v1' src/server.rs \
+            || { echo "[FAIL] V591 KX v1: server.rs marker missing"; exit 1; }
+          grep -qF '[v591] input-gate' src/server/connection.rs \
+            || { echo "[FAIL] V591 InputGate marker missing"; exit 1; }
+          grep -qF '[v591] video-send-backpressure' src/server/connection.rs \
+            || { echo "[FAIL] V591 video backpressure marker missing"; exit 1; }
+          grep -qF '[v591] kx-v1 classic-client' src/client.rs \
+            || { echo "[FAIL] V591 KX v1: classic handshake not patched"; exit 1; }
+          echo "[OK] V591 KX v1 + InputGate + video backpressure applied"
+
       - name: Build rustdesk (Sciter, 32-bit)
         shell: bash
         run: |

@@ -99,7 +99,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras).version }}
-      patches_sha: 6124ca94c4554f9750ddfbfa41e06578fd30baae
+      patches_sha: d0c1f4f87b48e61ec38c6b476b6f71dae492d710
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -186,7 +186,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 6124ca94c4554f9750ddfbfa41e06578fd30baae
+          ref: d0c1f4f87b48e61ec38c6b476b6f71dae492d710
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -4388,6 +4388,26 @@ jobs:
             exit 1
           fi
           echo "[OK] flutter analyze clean (no Dart errors)"
+
+      - name: Apply V591 KX v1 + InputGate + video backpressure (win7)
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          python3 patches/security/patch_kx_v1-win7.py .
+          python3 patches/input/patch_input_gate-win7.py .
+          python3 patches/quality/patch_video_send_backpressure-win7.py .
+          grep -qF 'KX_VERSION_LATEST' libs/hbb_common/src/tcp.rs \
+            || { echo "[FAIL] V591 KX v1: tcp.rs marker missing"; exit 1; }
+          grep -qF '[v591] kx-v1' src/server.rs \
+            || { echo "[FAIL] V591 KX v1: server.rs marker missing"; exit 1; }
+          grep -qF '[v591] input-gate' src/server/connection.rs \
+            || { echo "[FAIL] V591 InputGate marker missing"; exit 1; }
+          grep -qF '[v591] video-send-backpressure' src/server/connection.rs \
+            || { echo "[FAIL] V591 video backpressure marker missing"; exit 1; }
+          grep -qF '[v591] kx-v1 classic-client' src/client.rs \
+            || { echo "[FAIL] V591 KX v1: classic handshake not patched"; exit 1; }
+          echo "[OK] V591 KX v1 + InputGate + video backpressure applied"
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}

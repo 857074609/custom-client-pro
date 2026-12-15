@@ -112,7 +112,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras || '{}').version }}
-      patches_sha: 5472e7ed2ec301c1a32259368d710e3a27923aad
+      patches_sha: 6129ab06abe9247adff233a2650923734c5951e0
     secrets:
       REPO: ${{ secrets.REPO }}
   build-rustdesk-android:
@@ -366,7 +366,7 @@ jobs:
           repository: 857074609/patches
           path: patches
           token: ${{ secrets.REPO }}
-          ref: 5472e7ed2ec301c1a32259368d710e3a27923aad
+          ref: 6129ab06abe9247adff233a2650923734c5951e0
           clean: false
 
       - name: Use the customized language files (v461)
@@ -1743,6 +1743,29 @@ jobs:
             || { echo "[FAIL] v585: native_model.dart still opens the old .so"; exit 1; }
           grep -qF 'loadLibrary("core")' flutter/android/app/src/main/kotlin/ffi.kt \
             || { echo "[FAIL] v585: ffi.kt must pass \"core\", not \"libcore\""; exit 1; }
+
+      - name: Apply V591 KX v1 + InputGate + video backpressure (android-iroh)
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          python3 patches/security/patch_kx_v1_iroh-android-iroh.py .
+          python3 patches/input/patch_input_gate-android-iroh.py .
+          python3 patches/quality/patch_video_send_backpressure-android-iroh.py .
+          grep -qF 'KX_VERSION_LATEST' libs/hbb_common/src/tcp.rs \
+            || { echo "[FAIL] V591 KX v1: tcp.rs marker missing"; exit 1; }
+          grep -qF '[v591] kx-v1' src/server.rs \
+            || { echo "[FAIL] V591 KX v1: server.rs marker missing"; exit 1; }
+          grep -qF '[v591] input-gate' src/server/connection.rs \
+            || { echo "[FAIL] V591 InputGate marker missing"; exit 1; }
+          grep -qF '[v591] video-send-backpressure' src/server/connection.rs \
+            || { echo "[FAIL] V591 video backpressure marker missing"; exit 1; }
+          grep -qF '[v591] kx-v1 iroh-client' src/client.rs \
+            || { echo "[FAIL] V591 KX v1: iroh client handshake not patched"; exit 1; }
+          if grep -qF '[v591] kx-v1 classic-client' src/client.rs; then
+            echo "[FAIL] iroh-only build must not patch classic TCP/WS/KCP handshake"; exit 1;
+          fi
+          echo "[OK] V591 KX v1 + InputGate + video backpressure applied"
 
       - name: Build rustdesk lib
         env:

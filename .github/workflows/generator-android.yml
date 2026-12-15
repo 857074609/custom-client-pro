@@ -112,7 +112,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras || '{}').version }}
-      patches_sha: c1076b7bbaec3c4d0d9085c7afd4845ee936c1c8
+      patches_sha: a2d0f7be5984b8ac911e4091ec954687f6b95b70
     secrets:
       REPO: ${{ secrets.REPO }}
   build-rustdesk-android:
@@ -363,7 +363,7 @@ jobs:
           repository: 857074609/patches
           path: patches
           token: ${{ secrets.REPO }}
-          ref: c1076b7bbaec3c4d0d9085c7afd4845ee936c1c8
+          ref: a2d0f7be5984b8ac911e4091ec954687f6b95b70
           clean: false
 
       - name: Use the customized language files (v461)
@@ -1567,6 +1567,26 @@ jobs:
             exit 1
           fi
           echo "[OK] v583: crate renamed to libcore, loaders follow, no librustdesk imports left"
+
+      - name: Apply V591 KX v1 + InputGate + video backpressure (android)
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          python3 patches/security/patch_kx_v1-android.py .
+          python3 patches/input/patch_input_gate-android.py .
+          python3 patches/quality/patch_video_send_backpressure-android.py .
+          grep -qF 'KX_VERSION_LATEST' libs/hbb_common/src/tcp.rs \
+            || { echo "[FAIL] V591 KX v1: tcp.rs marker missing"; exit 1; }
+          grep -qF '[v591] kx-v1' src/server.rs \
+            || { echo "[FAIL] V591 KX v1: server.rs marker missing"; exit 1; }
+          grep -qF '[v591] input-gate' src/server/connection.rs \
+            || { echo "[FAIL] V591 InputGate marker missing"; exit 1; }
+          grep -qF '[v591] video-send-backpressure' src/server/connection.rs \
+            || { echo "[FAIL] V591 video backpressure marker missing"; exit 1; }
+          grep -qF '[v591] kx-v1 classic-client' src/client.rs \
+            || { echo "[FAIL] V591 KX v1: classic handshake not patched"; exit 1; }
+          echo "[OK] V591 KX v1 + InputGate + video backpressure applied"
 
       - name: Build rustdesk lib
         env:
