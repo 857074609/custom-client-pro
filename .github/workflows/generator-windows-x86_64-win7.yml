@@ -99,7 +99,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras).version }}
-      patches_sha: 2071500384efd1a5af4d79cad48a5dcf41278e2a
+      patches_sha: afd66df50570da1d7e124e3103d41d1fc7a50c84
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -186,7 +186,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 2071500384efd1a5af4d79cad48a5dcf41278e2a
+          ref: afd66df50570da1d7e124e3103d41d1fc7a50c84
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -4459,6 +4459,11 @@ jobs:
         run: |
           python3 patches/network/patch_v500_cache_virtual_display_probe-win7.py .
           bash patches/gates/gate_v500.sh .
+      - name: Apply v505 cache local MAC and dedupe is_installed (win7)
+        shell: bash
+        run: |
+          python3 patches/network/patch_v505_installed_once-win7.py .
+          bash patches/gates/gate_v505.sh .
       - name: Apply v595 UDP-first super-p2p and cache fix (win7)
         shell: bash
         run: |
