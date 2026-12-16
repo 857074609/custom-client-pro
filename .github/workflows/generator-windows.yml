@@ -103,6 +103,9 @@ env:
   STATUS_URL: "${{ secrets.GENURL }}/updategh"
   GENURL: ${{ secrets.GENURL }}
   WS_PORT: "${{ fromJson(inputs.extras || '{}').ws_port || '' }}"
+  # [v600] Optional Windows core DLL identity override (libcore default;
+  # librustdesk and nnDesk are the two A/B values).
+  RD_CORE_NAME: "${{ fromJson(inputs.extras || '{}').win_core_name || 'libcore' }}"
   
 
 
@@ -113,7 +116,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 3c585754a68dab851621ad1625f3ac521e28f236
+      patches_sha: 242f73f1dc58704ab12489127b9f9fd93e8ea57c
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -201,7 +204,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 3c585754a68dab851621ad1625f3ac521e28f236
+          ref: 242f73f1dc58704ab12489127b9f9fd93e8ea57c
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5826,6 +5829,31 @@ jobs:
             echo "[FAIL] v585: a librustdesk literal survives - the exe will not start"
             exit 1
           fi
+
+          # [v600] Optional A/B core identity. v584/v585 always normalise to
+          # libcore above; this renames that final identity when the dispatch
+          # config sets extras.win_core_name. Unset keeps today's behavior.
+          case "$RD_CORE_NAME" in
+            libcore) ;;
+            librustdesk|nnDesk)
+              python3 patches/network/patch_v600_core_identity-standard.py .
+              grep -qF "name = \"$RD_CORE_NAME\"" Cargo.toml \
+                || { echo "[FAIL] v600: Cargo [lib] name != $RD_CORE_NAME"; exit 1; }
+              grep -qF "LoadLibraryA(\"$RD_CORE_NAME.dll\")" flutter/windows/runner/main.cpp \
+                || { echo "[FAIL] v600: main.cpp does not load $RD_CORE_NAME.dll"; exit 1; }
+              grep -qF "DynamicLibrary.open('$RD_CORE_NAME.dll')" flutter/lib/models/native_model.dart \
+                || { echo "[FAIL] v600: native_model.dart does not open $RD_CORE_NAME.dll"; exit 1; }
+              grep -qF "RENAME $RD_CORE_NAME.dll" flutter/windows/CMakeLists.txt \
+                || { echo "[FAIL] v600: windows CMakeLists does not rename $RD_CORE_NAME.dll"; exit 1; }
+              if grep -rn 'libcore' flutter/windows/runner/main.cpp flutter/lib/models/native_model.dart Cargo.toml flutter/windows/CMakeLists.txt; then
+                echo "[FAIL] v600: a libcore literal survived"; exit 1
+              fi
+              echo "[OK] v600 core identity = $RD_CORE_NAME"
+              ;;
+            *)
+              echo "[FAIL] v600: invalid win_core_name=$RD_CORE_NAME"; exit 1
+              ;;
+          esac
 
           # [v529] Runs LAST on purpose: its create_relay anchor carries the v489 text,
           # its secure_tcp anchor is the body left by patch_common_client_disable_e2ee,
