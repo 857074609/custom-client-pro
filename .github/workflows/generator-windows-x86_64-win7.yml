@@ -99,7 +99,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras).version }}
-      patches_sha: e48a33c7abc0a047b6c3c383246749d9990f7ee0
+      patches_sha: ecb7404146c8ace6baf2bfe88226451e81f959e0
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -186,7 +186,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: e48a33c7abc0a047b6c3c383246749d9990f7ee0
+          ref: ecb7404146c8ace6baf2bfe88226451e81f959e0
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -4494,6 +4494,18 @@ jobs:
           grep -qF '[v597] State-aware UDP/KCP priority' src/client.rs \
             || { echo "[FAIL] v597: dynamic P2P marker missing"; exit 1; }
           echo "[OK] v597 dynamic P2P priority applied (win7)"
+
+      - name: Apply v598 hide iroh devices from the accessible devices (win7)
+        shell: bash
+        run: |
+          python3 patches/ui/patch_v598_hide_iroh_devices-win7.py .
+          grep -qF "irohId = (json['" flutter/lib/common/hbbs/hbbs.dart \
+            || { echo "[FAIL] v598: PeerPayload.irohId missing"; exit 1; }
+          grep -qF 'final Map<String, String> peerIrohId = {};' flutter/lib/models/group_model.dart \
+            || { echo "[FAIL] v598: peerIrohId map missing"; exit 1; }
+          grep -qF 'peerIrohId.containsKey(peer.id)' flutter/lib/common/widgets/peers_view.dart \
+            || { echo "[FAIL] v598: accessible-device filter missing"; exit 1; }
+          echo "[OK] v598 hide iroh devices applied (win7)"
 
       - name: Apply v489 relay port and v593 relay display (win7)
         shell: bash
