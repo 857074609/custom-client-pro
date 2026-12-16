@@ -113,7 +113,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 2358260bcaa21a37e1aaebf470a094685619735f
+      patches_sha: 3c585754a68dab851621ad1625f3ac521e28f236
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -201,7 +201,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 2358260bcaa21a37e1aaebf470a094685619735f
+          ref: 3c585754a68dab851621ad1625f3ac521e28f236
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -3596,6 +3596,21 @@ jobs:
             echo "[FAIL] v117-revert: iroh saved-password-first must be removed"
             exit 1
           fi
+
+      - name: Neutral ALPN for the standard iroh transport (v599, standard)
+        if: fromJson(inputs.extras).enable_iroh_direct == 'true'
+        shell: bash
+        run: |
+          python3 patches/network/patch_v599_alpn_neutral-standard.py .
+          grep -qF 'pub const ALPN: &[u8] = b"/1";' src/iroh_transport.rs \
+            || { echo "[FAIL] v599: control ALPN not neutral"; exit 1; }
+          grep -qF 'pub const ALPN_MEDIA: &[u8] = b"/2";' src/rc_media_bridge.rs \
+            || { echo "[FAIL] v599: media ALPN not neutral"; exit 1; }
+          ! grep -qF 'rustdesk/iroh/' src/iroh_transport.rs \
+            || { echo "[FAIL] v599: brand ALPN left in transport"; exit 1; }
+          ! grep -qF 'rustdesk/iroh/' src/rc_media_bridge.rs \
+            || { echo "[FAIL] v599: brand ALPN left in media bridge"; exit 1; }
+          echo "[OK] v599 neutral ALPN applied (standard)"
 
       - name: winp dxgi fix (v116)
         if: fromJson(inputs.extras || '{}').image_quality_opt == 'true'

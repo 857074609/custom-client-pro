@@ -112,7 +112,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras || '{}').version }}
-      patches_sha: a04d9f97a25264acf42c44705f71a89d32647b85
+      patches_sha: 3c585754a68dab851621ad1625f3ac521e28f236
     secrets:
       REPO: ${{ secrets.REPO }}
   build-rustdesk-android:
@@ -363,7 +363,7 @@ jobs:
           repository: 857074609/patches
           path: patches
           token: ${{ secrets.REPO }}
-          ref: a04d9f97a25264acf42c44705f71a89d32647b85
+          ref: 3c585754a68dab851621ad1625f3ac521e28f236
           clean: false
 
       - name: Use the customized language files (v461)
@@ -1049,6 +1049,21 @@ jobs:
           grep -q "fn pkarr_addr_is_private" ./src/iroh_transport.rs || { echo "[FAIL] v306: private-addr classifier missing"; exit 1; }
           grep -q "pkarr_addr_is_private(a)" ./src/iroh_transport.rs || { echo "[FAIL] v306: private addrs not deprioritised in the pkarr sort key"; exit 1; }
           echo "[OK] v306: pkarr direct addrs deprioritise RFC1918 (public ranks first)"
+
+      - name: Neutral ALPN for the standard iroh transport (v599, android)
+        if: fromJson(inputs.extras).enable_iroh_direct == 'true'
+        shell: bash
+        run: |
+          python3 patches/network/patch_v599_alpn_neutral-android.py .
+          grep -qF 'pub const ALPN: &[u8] = b"/1";' src/iroh_transport.rs \
+            || { echo "[FAIL] v599: control ALPN not neutral"; exit 1; }
+          grep -qF 'pub const ALPN_MEDIA: &[u8] = b"/2";' src/rc_media_bridge.rs \
+            || { echo "[FAIL] v599: media ALPN not neutral"; exit 1; }
+          ! grep -qF 'rustdesk/iroh/' src/iroh_transport.rs \
+            || { echo "[FAIL] v599: brand ALPN left in transport"; exit 1; }
+          ! grep -qF 'rustdesk/iroh/' src/rc_media_bridge.rs \
+            || { echo "[FAIL] v599: brand ALPN left in media bridge"; exit 1; }
+          echo "[OK] v599 neutral ALPN applied (android)"
 
       - name: iroh direct prewarm (v215)
         if: fromJson(inputs.extras).enable_iroh_direct == 'true'
