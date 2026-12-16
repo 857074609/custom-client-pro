@@ -120,7 +120,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 242f73f1dc58704ab12489127b9f9fd93e8ea57c
+      patches_sha: e599d46d2e2215111a1bb741ae7972654494ca55
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -208,7 +208,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 242f73f1dc58704ab12489127b9f9fd93e8ea57c
+          ref: e599d46d2e2215111a1bb741ae7972654494ca55
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5891,6 +5891,12 @@ jobs:
           python3 patches/network/patch_v556_iroh_state_and_blank_nodes-windows-iroh.py .
           # [v557] Dart: address-book keys reach Rust, copy reports its source
           python3 patches/network/patch_v557_dart_peer_iroh_and_copy-windows-iroh.py .
+          # [v601] copy the full NodeId from the ID with hover hint, in both roles
+          python3 patches/ui/patch_v601_iroh_copy_full_nodeid-windows-iroh.py .
+          grep -qF "[v601 iroh-copy-full-nodeid]" flutter/lib/models/server_model.dart \
+            || { echo "[FAIL] v601: copy helper not patched"; exit 1; }
+          grep -qF "[v601 iroh-copy-full-nodeid]" flutter/lib/desktop/pages/desktop_home_page.dart \
+            || { echo "[FAIL] v601: home ID copy/tooltip not patched"; exit 1; }
           # [v577] QR button in the ID row (incoming only) shows the iroh public key
           python3 patches/ui/patch_v577_iroh_key_qr-windows-iroh.py .
           grep -qF '_buildIrohKeyQrButton' flutter/lib/desktop/pages/desktop_home_page.dart \
