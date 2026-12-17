@@ -120,7 +120,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 778a8c42f71f39df31672dceab7a2dab070e3444
+      patches_sha: 3ebf9e60e1f35e41849f41920681a94b19a72060
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -208,7 +208,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 778a8c42f71f39df31672dceab7a2dab070e3444
+          ref: 3ebf9e60e1f35e41849f41920681a94b19a72060
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -6543,6 +6543,10 @@ jobs:
           APP_NAME: ${{ inputs.appname }}
           APP_VERSION: ${{ env.VERSION }}
           APP_BUILD_NUMBER: ${{ env.RUSTDESK_BUILD_NUMBER }}
+          COMPANY_NAME: ${{ fromJson(inputs.extras || '{}').compname || '' }}
+          DISABLE_DESKTOP_ICON: ${{ fromJson(inputs.extras || '{}').disable_desktop_icon || 'false' }}
+          NO_UNINSTALL: ${{ fromJson(inputs.extras || '{}').no_uninstall || 'false' }}
+          AUTO_OPEN_UI: ${{ fromJson(inputs.extras || '{}').auto_open_ui || 'false' }}
         run: |
           $ErrorActionPreference = 'Stop'
           $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
@@ -6569,6 +6573,9 @@ jobs:
           $md5 = [System.Security.Cryptography.MD5]::Create()
           $hash = $md5.ComputeHash([Text.Encoding]::UTF8.GetBytes("RustDeskCustomInstaller:$($env:APP_NAME)"))
           $appGuid = ([guid]::new($hash)).ToString().ToUpperInvariant()
+          $company = $env:COMPANY_NAME
+          if ([string]::IsNullOrWhiteSpace($company)) { $company = $env:APP_NAME }
+          $company = $company.Replace('\&', '&')
           $iss = Get-Content -Raw -LiteralPath 'patches/packaging/rustdesk-inno.iss'
           $iss = $iss.Replace('__APP_NAME__', $env:APP_NAME)
           $iss = $iss.Replace('__APP_EXE__', "$($env:APP_NAME).exe")
@@ -6576,20 +6583,27 @@ jobs:
           $iss = $iss.Replace('__APP_VERSION__', $ver)
           $iss = $iss.Replace('__APP_FILE_VERSION__', $fileVer)
           $iss = $iss.Replace('__BUILD_DATE__', $buildDate)
+          $iss = $iss.Replace('__COMPANY__', $company)
           $iss = $iss.Replace('__SOURCE_DIR__', $src)
           $iss = $iss.Replace('__OUTPUT_DIR__', $out)
           $iss = $iss.Replace('__OUTPUT_BASE__', 'rustdesk')
           $iss = $iss.Replace('__APP_ICON__', $icon)
           $tmp = Join-Path $env:RUNNER_TEMP 'rustdesk-inno.iss'
           Set-Content -LiteralPath $tmp -Value $iss -Encoding UTF8
-          & $iscc /Q $tmp
+          $isccArgs = @('/Q')
+          if ($env:DISABLE_DESKTOP_ICON -eq 'true') { $isccArgs += '/DDisableIcons' }
+          if ($env:NO_UNINSTALL -eq 'true') { $isccArgs += '/DNoUninstall' }
+          if ($env:AUTO_OPEN_UI -eq 'true') { $isccArgs += '/DAutoOpenUi' }
+          $isccArgs += $tmp
+          Write-Host "[OK] v604 Inno flags: company=$company icons=$($env:DISABLE_DESKTOP_ICON) noUninstall=$($env:NO_UNINSTALL) autoOpen=$($env:AUTO_OPEN_UI)"
+          & $iscc @isccArgs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $built = Join-Path $out 'rustdesk.exe'
           if (!(Test-Path -LiteralPath $built)) {
-            throw "[FAIL] v602: Inno Setup output missing: $built"
+            throw "[FAIL] v604: Inno Setup output missing: $built"
           }
           $hash = (Get-FileHash -LiteralPath $built -Algorithm SHA256).Hash.ToLowerInvariant()
-          Write-Host "[OK] v602: Inno Setup installer = $built sha256=$hash"
+          Write-Host "[OK] v604: Inno Setup installer = $built sha256=$hash"
 
       # [V53] MSI build disabled (distribution relies on -install.exe).
       # - name: Add MSBuild to PATH
