@@ -120,7 +120,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: e599d46d2e2215111a1bb741ae7972654494ca55
+      patches_sha: b7e9b8b11fb505347e906955c0dd13f33e5d29cf
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -208,7 +208,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: e599d46d2e2215111a1bb741ae7972654494ca55
+          ref: b7e9b8b11fb505347e906955c0dd13f33e5d29cf
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -6516,6 +6516,65 @@ jobs:
           PACKER=$(find ./target -name "rustdesk-portable-packer.exe" | head -1)
           if [ -z "$PACKER" ]; then echo "::error::rustdesk-portable-packer.exe not found"; exit 1; fi
           mv "$PACKER" "./SignOutput/rustdesk.exe"
+
+      - name: Install Inno Setup 6 (v602 installer style)
+        if: env.UPLOAD_ARTIFACT == 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (!(Test-Path -LiteralPath $iscc)) {
+            choco install innosetup --version=6.7.1 -y --no-progress
+          }
+          if (!(Test-Path -LiteralPath $iscc)) {
+            throw "[FAIL] v602: ISCC.exe not found after installing Inno Setup 6"
+          }
+          Write-Host "[OK] v602: Inno Setup compiler = $iscc"
+
+      - name: Build Inno Setup installer (v602 installer style)
+        if: env.UPLOAD_ARTIFACT == 'true'
+        shell: pwsh
+        env:
+          APP_NAME: ${{ inputs.appname }}
+          APP_VERSION: ${{ env.VERSION }}
+          APP_BUILD_NUMBER: ${{ env.RUSTDESK_BUILD_NUMBER }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (!(Test-Path -LiteralPath $iscc)) {
+            throw "[FAIL] v602: ISCC.exe missing"
+          }
+          $src = (Resolve-Path 'rustdesk').Path
+          $out = (Resolve-Path 'SignOutput').Path
+          $icon = Join-Path $src 'data\flutter_assets\assets\icon.ico'
+          if (!(Test-Path -LiteralPath $icon)) {
+            throw "[FAIL] v602: installer icon missing: $icon"
+          }
+          $ver = $env:APP_VERSION
+          if ($ver -match '^\d+\.\d+\.\d+$') {
+            $fileVer = "$ver.$($env:APP_BUILD_NUMBER)"
+          } else {
+            $fileVer = $ver
+          }
+          $iss = Get-Content -Raw -LiteralPath 'patches/packaging/rustdesk-inno.iss'
+          $iss = $iss.Replace('__APP_NAME__', $env:APP_NAME)
+          $iss = $iss.Replace('__APP_EXE__', "$($env:APP_NAME).exe")
+          $iss = $iss.Replace('__APP_VERSION__', $ver)
+          $iss = $iss.Replace('__APP_FILE_VERSION__', $fileVer)
+          $iss = $iss.Replace('__SOURCE_DIR__', $src)
+          $iss = $iss.Replace('__OUTPUT_DIR__', $out)
+          $iss = $iss.Replace('__OUTPUT_BASE__', 'rustdesk')
+          $iss = $iss.Replace('__APP_ICON__', $icon)
+          $tmp = Join-Path $env:RUNNER_TEMP 'rustdesk-inno.iss'
+          Set-Content -LiteralPath $tmp -Value $iss -Encoding UTF8
+          & $iscc /Q $tmp
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $built = Join-Path $out 'rustdesk.exe'
+          if (!(Test-Path -LiteralPath $built)) {
+            throw "[FAIL] v602: Inno Setup output missing: $built"
+          }
+          $hash = (Get-FileHash -LiteralPath $built -Algorithm SHA256).Hash.ToLowerInvariant()
+          Write-Host "[OK] v602: Inno Setup installer = $built sha256=$hash"
 
       # [V53] MSI build disabled (distribution relies on -install.exe).
       # - name: Add MSBuild to PATH
