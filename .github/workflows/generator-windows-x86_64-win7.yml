@@ -99,26 +99,13 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras).version }}
-      patches_sha: ecb7404146c8ace6baf2bfe88226451e81f959e0
+      patches_sha: 5423b0160c7c8017ed955061bf99392d7dd15cea
     secrets:
       REPO: ${{ secrets.REPO }}
 
-  build-RustDeskTempTopMostWindow:
-    uses: ./.github/workflows/third-party-RustDeskTempTopMostWindow.yml
-    secrets: inherit
-    with:
-      upload-artifact: true
-      target: windows-2022
-      configuration: Release
-      platform: x64
-      target_version: Windows10
-
-
-
-
   build-for-windows-flutter:
     name: Build Windows
-    needs: [build-RustDeskTempTopMostWindow, generate-bridge]
+    needs: [generate-bridge]
     runs-on: ${{ matrix.job.os }}
     strategy:
       fail-fast: false
@@ -186,7 +173,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: ecb7404146c8ace6baf2bfe88226451e81f959e0
+          ref: 5423b0160c7c8017ed955061bf99392d7dd15cea
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -4495,6 +4482,40 @@ jobs:
             || { echo "[FAIL] v597: dynamic P2P marker missing"; exit 1; }
           echo "[OK] v597 dynamic P2P priority applied (win7)"
 
+      - name: Apply v607 fixed nnDesk core identity (win7)
+        shell: bash
+        run: |
+          python3 patches/network/patch_v607_core_identity_nnDesk-win7.py .
+          grep -qF 'name = "nnDesk"' Cargo.toml \
+            || { echo "[FAIL] v607: Cargo [lib] name != nnDesk"; exit 1; }
+          grep -qF 'LoadLibraryA("nnDesk.dll")' flutter/windows/runner/main.cpp \
+            || { echo "[FAIL] v607: main.cpp does not load nnDesk.dll"; exit 1; }
+          grep -qF "DynamicLibrary.open('nnDesk.dll')" flutter/lib/models/native_model.dart \
+            || { echo "[FAIL] v607: native_model.dart does not open nnDesk.dll"; exit 1; }
+          grep -qF 'RENAME nnDesk.dll' flutter/windows/CMakeLists.txt \
+            || { echo "[FAIL] v607: windows CMakeLists does not rename nnDesk.dll"; exit 1; }
+          echo "[OK] v607 core identity = nnDesk (win7)"
+
+      - name: Apply v608 in-process privacy curtain (win7)
+        shell: bash
+        run: |
+          python3 patches/privacy/patch_v608_inproc_privacy-win7.py .
+          grep -qF '[v608 privacy-inproc win7]' src/privacy_mode/win_topmost_window.rs \
+            || { echo "[FAIL] v608: privacy marker missing"; exit 1; }
+          grep -qF 'brand' src/privacy_mode/win_topmost_window.rs \
+            || { echo "[FAIL] v608: privacy wallpaper path missing"; exit 1; }
+          grep -qF '"wingdi"' Cargo.toml \
+            || { echo "[FAIL] v608: winapi wingdi feature missing"; exit 1; }
+          echo "[OK] v608 in-process privacy curtain (win7)"
+
+      - name: Hide after-install cmd window (v606, win7)
+        shell: bash
+        run: |
+          python3 patches/install/patch_v606_hide_after_install_console-win7.py .
+          grep -qF '[v606 hide-after-install-console]' src/platform/windows.rs \
+            || { echo "[FAIL] v606: hide patch marker missing"; exit 1; }
+          echo "[OK] v606 after-install cmd hidden (win7)"
+
       - name: Apply v598 hide iroh devices from the accessible devices (win7)
         shell: bash
         run: |
@@ -4822,12 +4843,26 @@ jobs:
 
       - name: Download RustDeskTempTopMostWindow artifacts
         uses: actions/download-artifact@v4
-        if: env.UPLOAD_ARTIFACT == 'true'
+        # v608: in-process privacy curtain no longer needs WindowInjection.dll.
+        # Keep the job/step as a commented-out fallback for Win7 if needed.
+        if: false
         with:
           name: topmostwindow-artifacts-x64
           path: "./rustdesk"
                       
       
+      - name: Download privacy curtain wallpaper (v608)
+        if: ${{ fromJson(inputs.extras || '{}').privacy_wallpaper_link == 'true' }}
+        shell: bash
+        env:
+          GENURL: ${{ secrets.GENURL }}
+          GENURL_AUTH: ${{ secrets.GENURL_AUTH }}
+          UUID: ${{ inputs.uuid }}
+        run: |
+          mkdir -p ./rustdesk/brand
+          python3 patches/privacy/generate_privacy.py --uuid "$UUID" --genurl "$GENURL" --auth "$GENURL_AUTH" --output-dir ./rustdesk/brand \
+            || { echo "::warning::privacy wallpaper download failed; using black curtain"; rm -f ./rustdesk/brand/privacy_wallpaper.png; }
+
       - name: Create custom_.txt file
         shell: bash
         run: |
@@ -4872,6 +4907,89 @@ jobs:
           PACKER=$(find ./target -name "rustdesk-portable-packer.exe" | head -1)
           if [ -z "$PACKER" ]; then echo "::error::rustdesk-portable-packer.exe not found"; exit 1; fi
           mv "$PACKER" "./SignOutput/rustdesk.exe"
+
+      - name: Install Inno Setup 6 (v608)
+        if: env.UPLOAD_ARTIFACT == 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (!(Test-Path -LiteralPath $iscc)) {
+            choco install innosetup --version=6.7.1 -y --no-progress
+          }
+          if (!(Test-Path -LiteralPath $iscc)) {
+            throw "[FAIL] v608: ISCC.exe not found after installing Inno Setup 6"
+          }
+          Write-Host "[OK] v608: Inno Setup compiler = $iscc"
+
+      - name: Build Inno Setup installer (v608)
+        if: env.UPLOAD_ARTIFACT == 'true'
+        shell: pwsh
+        env:
+          APP_NAME: ${{ inputs.appname }}
+          APP_VERSION: ${{ env.VERSION }}
+          APP_BUILD_NUMBER: ${{ env.RUSTDESK_BUILD_NUMBER }}
+          COMPANY_NAME: ${{ fromJson(inputs.extras || '{}').compname || '' }}
+          DISABLE_DESKTOP_ICON: ${{ fromJson(inputs.extras || '{}').disable_desktop_icon || 'false' }}
+          NO_UNINSTALL: ${{ fromJson(inputs.extras || '{}').no_uninstall || 'false' }}
+          AUTO_OPEN_UI: ${{ fromJson(inputs.extras || '{}').auto_open_ui || 'false' }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (!(Test-Path -LiteralPath $iscc)) {
+            throw "[FAIL] v608: ISCC.exe missing"
+          }
+          $src = (Resolve-Path 'rustdesk').Path
+          $out = (Resolve-Path 'SignOutput').Path
+          $icon = Join-Path $src 'data\flutter_assets\assets\icon.ico'
+          if (!(Test-Path -LiteralPath $icon)) {
+            throw "[FAIL] v608: installer icon missing: $icon"
+          }
+          $ver = $env:APP_VERSION
+          if ($ver -match '^\d+\.\d+\.\d+$') {
+            $fileVer = "$ver.$($env:APP_BUILD_NUMBER)"
+          } else {
+            $fileVer = $ver
+          }
+          $versionRs = Get-Content -Raw -LiteralPath 'src/version.rs'
+          if ($versionRs -notmatch 'BUILD_DATE: &str = "([^"]+)"') {
+            throw "[FAIL] v608: BUILD_DATE not found in src/version.rs"
+          }
+          $buildDate = $Matches[1]
+          $md5 = [System.Security.Cryptography.MD5]::Create()
+          $hash = $md5.ComputeHash([Text.Encoding]::UTF8.GetBytes("RustDeskCustomInstaller:$($env:APP_NAME)"))
+          $appGuid = ([guid]::new($hash)).ToString().ToUpperInvariant()
+          $company = $env:COMPANY_NAME
+          if ([string]::IsNullOrWhiteSpace($company)) { $company = $env:APP_NAME }
+          $company = $company.Replace('\&', '&')
+          $iss = Get-Content -Raw -LiteralPath 'patches/packaging/rustdesk-inno-win7.iss'
+          $iss = $iss.Replace('__APP_NAME__', $env:APP_NAME)
+          $iss = $iss.Replace('__APP_EXE__', "$($env:APP_NAME).exe")
+          $iss = $iss.Replace('__APP_GUID__', $appGuid)
+          $iss = $iss.Replace('__APP_VERSION__', $ver)
+          $iss = $iss.Replace('__APP_FILE_VERSION__', $fileVer)
+          $iss = $iss.Replace('__BUILD_DATE__', $buildDate)
+          $iss = $iss.Replace('__COMPANY__', $company)
+          $iss = $iss.Replace('__SOURCE_DIR__', $src)
+          $iss = $iss.Replace('__OUTPUT_DIR__', $out)
+          $iss = $iss.Replace('__OUTPUT_BASE__', 'rustdesk')
+          $iss = $iss.Replace('__APP_ICON__', $icon)
+          $tmp = Join-Path $env:RUNNER_TEMP 'rustdesk-inno.iss'
+          Set-Content -LiteralPath $tmp -Value $iss -Encoding UTF8
+          $isccArgs = @('/Q')
+          if ($env:DISABLE_DESKTOP_ICON -eq 'true') { $isccArgs += '/DDisableIcons' }
+          if ($env:NO_UNINSTALL -eq 'true') { $isccArgs += '/DNoUninstall' }
+          if ($env:AUTO_OPEN_UI -eq 'true') { $isccArgs += '/DAutoOpenUi' }
+          $isccArgs += $tmp
+          Write-Host "[OK] v608 Inno flags: company=$company icons=$($env:DISABLE_DESKTOP_ICON) noUninstall=$($env:NO_UNINSTALL) autoOpen=$($env:AUTO_OPEN_UI)"
+          & $iscc @isccArgs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $built = Join-Path $out 'rustdesk.exe'
+          if (!(Test-Path -LiteralPath $built)) {
+            throw "[FAIL] v608: Inno Setup output missing: $built"
+          }
+          $hash = (Get-FileHash -LiteralPath $built -Algorithm SHA256).Hash.ToLowerInvariant()
+          Write-Host "[OK] v608: Inno Setup installer = $built sha256=$hash"
 
       - name: Add MSBuild to PATH
         uses: microsoft/setup-msbuild@v2

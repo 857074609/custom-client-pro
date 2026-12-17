@@ -99,26 +99,13 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras).version }}
-      patches_sha: 2358260bcaa21a37e1aaebf470a094685619735f
+      patches_sha: 6c08d48bc57afcc4a23275fddc1937e80af30386
     secrets:
       REPO: ${{ secrets.REPO }}
 
-  build-RustDeskTempTopMostWindow:
-    uses: ./.github/workflows/third-party-RustDeskTempTopMostWindow.yml
-    secrets: inherit
-    with:
-      upload-artifact: true
-      target: windows-2022
-      configuration: Release
-      platform: x64
-      target_version: Windows10
-
-
-
-
   build-for-windows-flutter:
     name: Build Windows
-    needs: [build-RustDeskTempTopMostWindow, generate-bridge]
+    needs: [generate-bridge]
     runs-on: ${{ matrix.job.os }}
     strategy:
       fail-fast: false
@@ -186,7 +173,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 2358260bcaa21a37e1aaebf470a094685619735f
+          ref: 6c08d48bc57afcc4a23275fddc1937e80af30386
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -4261,6 +4248,32 @@ jobs:
             || { echo "[FAIL] v597: dynamic P2P marker missing"; exit 1; }
           echo "[OK] v597 dynamic P2P priority applied (portable-quick)"
 
+      - name: Apply v607 fixed nnDesk core identity (portable-quick)
+        shell: bash
+        run: |
+          python3 patches/network/patch_v607_core_identity_nnDesk-portable-quick.py .
+          grep -qF 'name = "nnDesk"' Cargo.toml \
+            || { echo "[FAIL] v607: Cargo [lib] name != nnDesk"; exit 1; }
+          grep -qF 'LoadLibraryA("nnDesk.dll")' flutter/windows/runner/main.cpp \
+            || { echo "[FAIL] v607: main.cpp does not load nnDesk.dll"; exit 1; }
+          grep -qF "DynamicLibrary.open('nnDesk.dll')" flutter/lib/models/native_model.dart \
+            || { echo "[FAIL] v607: native_model.dart does not open nnDesk.dll"; exit 1; }
+          grep -qF 'RENAME nnDesk.dll' flutter/windows/CMakeLists.txt \
+            || { echo "[FAIL] v607: windows CMakeLists does not rename nnDesk.dll"; exit 1; }
+          echo "[OK] v607 core identity = nnDesk (portable-quick)"
+
+      - name: Apply v608 in-process privacy curtain (portable-quick)
+        shell: bash
+        run: |
+          python3 patches/privacy/patch_v608_inproc_privacy-portable-quick.py .
+          grep -qF '[v608 privacy-inproc portable-quick]' src/privacy_mode/win_topmost_window.rs \
+            || { echo "[FAIL] v608: privacy marker missing"; exit 1; }
+          grep -qF 'brand' src/privacy_mode/win_topmost_window.rs \
+            || { echo "[FAIL] v608: privacy wallpaper path missing"; exit 1; }
+          grep -qF '"wingdi"' Cargo.toml \
+            || { echo "[FAIL] v608: winapi wingdi feature missing"; exit 1; }
+          echo "[OK] v608 in-process privacy curtain (portable-quick)"
+
       - name: Gate - cargo check hbb_common (fail fast on patch compile errors)
         # Network-hardening patches (v98 TCP keepalive + DNS cache, V101
         # happy-eyeballs, V102 happy-eyeballs-lift + DNS timeout) all live in the
@@ -4496,12 +4509,26 @@ jobs:
 
       - name: Download RustDeskTempTopMostWindow artifacts
         uses: actions/download-artifact@v4
-        if: env.UPLOAD_ARTIFACT == 'true'
+        # v608: in-process privacy curtain no longer needs WindowInjection.dll.
+        # Keep the job/step as a commented-out fallback for Win7 if needed.
+        if: false
         with:
           name: topmostwindow-artifacts-x64
           path: "./rustdesk"
                       
       
+      - name: Download privacy curtain wallpaper (v608)
+        if: ${{ fromJson(inputs.extras || '{}').privacy_wallpaper_link == 'true' }}
+        shell: bash
+        env:
+          GENURL: ${{ secrets.GENURL }}
+          GENURL_AUTH: ${{ secrets.GENURL_AUTH }}
+          UUID: ${{ inputs.uuid }}
+        run: |
+          mkdir -p ./rustdesk/brand
+          python3 patches/privacy/generate_privacy.py --uuid "$UUID" --genurl "$GENURL" --auth "$GENURL_AUTH" --output-dir ./rustdesk/brand \
+            || { echo "::warning::privacy wallpaper download failed; using black curtain"; rm -f ./rustdesk/brand/privacy_wallpaper.png; }
+
       - name: Create custom_.txt file
         shell: bash
         run: |
