@@ -120,7 +120,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: b7e9b8b11fb505347e906955c0dd13f33e5d29cf
+      patches_sha: c92be57c212ee4a8d8f4c04237b42a8c94e40708
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -208,7 +208,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: b7e9b8b11fb505347e906955c0dd13f33e5d29cf
+          ref: c92be57c212ee4a8d8f4c04237b42a8c94e40708
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -6040,6 +6040,11 @@ jobs:
               echo "[FAIL] v600: invalid win_core_name=$RD_CORE_NAME"; exit 1
               ;;
           esac
+          # [v603] custom clients use their own app-name uninstall key, never
+          # the official RustDesk IS1 key shared by Desk and Deskln.
+          python3 patches/network/patch_v603_custom_install_key-windows-iroh.py .
+          grep -qF "[v603 custom-install-key]" src/platform/windows.rs \
+            || { echo "[FAIL] v603: custom install key patch missing"; exit 1; }
           grep -qF 'rendezvous_server scrubbed' libs/hbb_common/src/config.rs \
             || { echo "[FAIL] v580: rendezvous_server scrub not injected"; exit 1; }
           awk '/impl Config2 \{/,/fn store\(&self\)/' libs/hbb_common/src/config.rs \
@@ -6556,11 +6561,21 @@ jobs:
           } else {
             $fileVer = $ver
           }
+          $versionRs = Get-Content -Raw -LiteralPath 'libs/hbb_common/src/version.rs'
+          if ($versionRs -notmatch 'BUILD_DATE: &str = "([^"]+)"') {
+            throw "[FAIL] v603: BUILD_DATE not found in libs/hbb_common/src/version.rs"
+          }
+          $buildDate = $Matches[1]
+          $md5 = [System.Security.Cryptography.MD5]::Create()
+          $hash = $md5.ComputeHash([Text.Encoding]::UTF8.GetBytes("RustDeskCustomInstaller:$($env:APP_NAME)"))
+          $appGuid = ([guid]::new($hash)).ToString().ToUpperInvariant()
           $iss = Get-Content -Raw -LiteralPath 'patches/packaging/rustdesk-inno.iss'
           $iss = $iss.Replace('__APP_NAME__', $env:APP_NAME)
           $iss = $iss.Replace('__APP_EXE__', "$($env:APP_NAME).exe")
+          $iss = $iss.Replace('__APP_GUID__', $appGuid)
           $iss = $iss.Replace('__APP_VERSION__', $ver)
           $iss = $iss.Replace('__APP_FILE_VERSION__', $fileVer)
+          $iss = $iss.Replace('__BUILD_DATE__', $buildDate)
           $iss = $iss.Replace('__SOURCE_DIR__', $src)
           $iss = $iss.Replace('__OUTPUT_DIR__', $out)
           $iss = $iss.Replace('__OUTPUT_BASE__', 'rustdesk')
