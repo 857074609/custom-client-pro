@@ -6561,9 +6561,9 @@ jobs:
           } else {
             $fileVer = $ver
           }
-          $versionRs = Get-Content -Raw -LiteralPath 'libs/hbb_common/src/version.rs'
+          $versionRs = Get-Content -Raw -LiteralPath 'src/version.rs'
           if ($versionRs -notmatch 'BUILD_DATE: &str = "([^"]+)"') {
-            throw "[FAIL] v603: BUILD_DATE not found in libs/hbb_common/src/version.rs"
+            throw "[FAIL] v603: BUILD_DATE not found in src/version.rs"
           }
           $buildDate = $Matches[1]
           $md5 = [System.Security.Cryptography.MD5]::Create()
