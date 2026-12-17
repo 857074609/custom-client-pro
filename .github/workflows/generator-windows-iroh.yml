@@ -120,7 +120,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: c8dea62a4863adc24281fb86fc2d81c73e27802f
+      patches_sha: fb9187e30c46a4d69539495ae2157cb26d2bcfac
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -208,7 +208,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: c8dea62a4863adc24281fb86fc2d81c73e27802f
+          ref: fb9187e30c46a4d69539495ae2157cb26d2bcfac
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -6045,6 +6045,10 @@ jobs:
           python3 patches/network/patch_v603_custom_install_key-windows-iroh.py .
           grep -qF "[v603 custom-install-key]" src/platform/windows.rs \
             || { echo "[FAIL] v603: custom install key patch missing"; exit 1; }
+          # [v606] keep the --after-install integration batch hidden in Inno builds
+          python3 patches/install/patch_v606_hide_after_install_console-windows-iroh.py .
+          grep -qF "[v606 hide-after-install-console]" src/platform/windows.rs \
+            || { echo "[FAIL] v606: after-install hide patch missing"; exit 1; }
           grep -qF 'rendezvous_server scrubbed' libs/hbb_common/src/config.rs \
             || { echo "[FAIL] v580: rendezvous_server scrub not injected"; exit 1; }
           awk '/impl Config2 \{/,/fn store\(&self\)/' libs/hbb_common/src/config.rs \
