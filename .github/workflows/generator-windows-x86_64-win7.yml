@@ -4423,6 +4423,7 @@ jobs:
           echo "[OK] V591 KX v1 + InputGate + video backpressure applied"
 
       - name: Apply v592 super-p2p optimization (win7)
+        if: fromJson(inputs.extras || '{}').super_p2p_enforcement != 'observe'
         shell: bash
         run: |
           python3 patches/network/patch_v592_super_p2p_opt-win7.py .
@@ -4439,6 +4440,7 @@ jobs:
           echo "[OK] v592 super-p2p optimization applied"
 
       - name: Apply v594 super-p2p wire fields and probe-state isolation (win7)
+        if: fromJson(inputs.extras || '{}').super_p2p_enforcement != 'observe'
         shell: bash
         run: |
           python3 patches/network/patch_v594_super_p2p_fixes-win7.py .
@@ -4453,6 +4455,7 @@ jobs:
           echo "[OK] v594 super-p2p fields + probe-state isolation applied"
 
       - name: Apply v495 classic TCP punch leg restoration (win7)
+        if: fromJson(inputs.extras || '{}').super_p2p_enforcement != 'observe'
         shell: bash
         run: |
           python3 patches/network/patch_v495_restore_tcp_leg-win7.py .
@@ -4483,6 +4486,7 @@ jobs:
           python3 patches/network/patch_v509_nat_test_window-win7.py .
           bash patches/gates/gate_v509.sh .
       - name: Apply v595 UDP-first super-p2p and cache fix (win7)
+        if: fromJson(inputs.extras || '{}').super_p2p_enforcement != 'observe'
         shell: bash
         run: |
           python3 patches/network/patch_v595_super_p2p_udp_priority-win7.py .
@@ -4501,6 +4505,7 @@ jobs:
             || { echo "[FAIL] v596: SWR marker missing"; exit 1; }
           echo "[OK] v596 virtual-display SWR applied (win7)"
       - name: Apply v597 dynamic P2P priority and TCP cancellation (win7)
+        if: fromJson(inputs.extras || '{}').super_p2p_enforcement != 'observe'
         shell: bash
         run: |
           python3 patches/network/patch_v597_p2p_dynamic_priority-win7.py .
