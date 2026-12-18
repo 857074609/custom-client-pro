@@ -4097,6 +4097,9 @@ jobs:
             || { echo "[FAIL] v300: probe.rs short-circuit switch missing"; exit 1; }
           echo "[OK] v300: probe short-circuits predicted once a candidate is validated"
       - name: Gate - v469 v6 TCP leg + no runtime-in-runtime call (fail fast)
+        # [v617] v469/v470 depend on the super-p2p patch; an observe build
+        # intentionally skips that patch, so skip its gates too.
+        if: fromJson(inputs.extras || '{}').super_p2p_enforcement != 'observe'
         shell: bash
         run: |
           # [v469] Two invariants that each already cost a release, checked in
@@ -4108,6 +4111,9 @@ jobs:
           #     runtime from within a runtime", panic=abort, window gone).
           bash patches/gates/gate_v469.sh .
       - name: Gate - v470 IPv6 probe TTL + server race + acceptor budget (fail fast)
+        # [v617] v469/v470 depend on the super-p2p patch; an observe build
+        # intentionally skips that patch, so skip its gates too.
+        if: fromJson(inputs.extras || '{}').super_p2p_enforcement != 'observe'
         shell: bash
         run: |
           # [v470] Three fixed per-connection taxes, checked in seconds:
