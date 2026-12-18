@@ -3410,6 +3410,8 @@ jobs:
       - name: session-tab connection mode always visible (v94)
         shell: bash
         run: |
+          TURN_OFF_MONITOR="${{ fromJson(inputs.extras || '{}').turn_off_monitor || 'true' }}"
+          export TURN_OFF_MONITOR
           # v94 (REQ-v94-001, design D): keep the secure/direct shield hover but
           # show only the fingerprint; insert an always-visible connection-mode
           # Text (msgConn) between the shield and the peerId label in
@@ -3434,6 +3436,7 @@ jobs:
           grep -qF "privacy_mode_impl_virtual_display" flutter/lib/desktop/widgets/remote_toolbar.dart || { echo "[FAIL] v339: privacy-mode toggle does not use the virtual-display impl"; exit 1; }
           # order must be block-input -> privacy -> record
           python3 - <<'PY' || exit 1
+          import os
           import sys
           s = open('flutter/lib/desktop/widgets/remote_toolbar.dart', encoding='utf-8').read()
           order = ['_BlockInputToggleButton(', '_PrivacyModeToggleButton(', '_RecordMenu(']
@@ -3444,6 +3447,7 @@ jobs:
           print('[OK] v339 privacy-mode toggle sits between block-input and record')
           PY
           echo "[OK] v339 privacy-mode toolbar toggle applied"
+          if [ "$TURN_OFF_MONITOR" != "false" ]; then
           # V340: one-click "turn off the peer's physical display" switch, between
           # the privacy-mode toggle and the record button. Its registration anchor
           # is injected by patch_privacy_mode_toggle.py (v339), so it MUST run
@@ -3455,16 +3459,20 @@ jobs:
           test -f flutter/assets/turn_off_monitor.svg || { echo "[FAIL] v340: turn_off_monitor.svg missing"; exit 1; }
           # order must be block-input -> privacy -> turn-off-display -> record
           python3 - <<'PY' || exit 1
+          import os
           import sys
           s = open('flutter/lib/desktop/widgets/remote_toolbar.dart', encoding='utf-8').read()
           order = ['_BlockInputToggleButton(', '_PrivacyModeToggleButton(', '_TurnOffMonitorButton(', '_RecordMenu(']
           pos = [s.find('toolbarItems.add(%s' % o) for o in order]
-          if any(p < 0 for p in pos) or not (pos[0] < pos[1] < pos[2] < pos[3]):
+          if any(p < 0 for p in pos) or any(pos[i] >= pos[i + 1] for i in range(len(pos) - 1)):
               print('[FAIL] v340 toolbar order must be block-input -> privacy -> turn-off-display -> record', pos)
               sys.exit(1)
           print('[OK] v340 turn-off-display button sits between privacy-mode and record')
           PY
           echo "[OK] v340 turn-off-display toolbar button applied"
+          else
+            echo "[SKIP] v340 turn-off-display toolbar button (disabled by build option)"
+          fi
           # V341: terminal readability + two session shortcuts.
           #
           # Contrast: PSReadLine draws the inline prediction (the grey rest of the
@@ -3496,11 +3504,14 @@ jobs:
           grep -qF "self.terminal_admin = terminal.as_admin;" src/server/connection.rs || { echo "[FAIL] v341: as_admin not read"; exit 1; }
           # order must be turn-off-display -> terminal -> camera -> record
           python3 - <<'PY' || exit 1
+          import os
           import sys
           s = open('flutter/lib/desktop/widgets/remote_toolbar.dart', encoding='utf-8').read()
-          order = ['_TurnOffMonitorButton(', '_TerminalAdminButton(', '_ViewCameraButton(', '_RecordMenu(']
+          order = ['_TerminalAdminButton(', '_ViewCameraButton(', '_RecordMenu(']
+          if os.environ.get('TURN_OFF_MONITOR') != 'false':
+              order.insert(0, '_TurnOffMonitorButton(')
           pos = [s.find('toolbarItems.add(%s' % o) for o in order]
-          if any(p < 0 for p in pos) or not (pos[0] < pos[1] < pos[2] < pos[3]):
+          if any(p < 0 for p in pos) or any(pos[i] >= pos[i + 1] for i in range(len(pos) - 1)):
               print('[FAIL] v341 toolbar order must be turn-off-display -> terminal -> camera -> record', pos)
               sys.exit(1)
           print('[OK] v341 terminal and camera buttons sit between turn-off-display and record')
@@ -3518,6 +3529,7 @@ jobs:
           grep -qF "[v342 view-only-unlock-toolbar]" flutter/lib/common/widgets/toolbar.dart || { echo "[FAIL] v342: toolbar gates not unlocked"; exit 1; }
           grep -qF "evenodd" flutter/assets/view_camera.svg || { echo "[FAIL] v342: view_camera.svg is not the round webcam"; exit 1; }
           python3 - <<'PY' || exit 1
+          import os
           import sys
           rt = open('flutter/lib/desktop/widgets/remote_toolbar.dart', encoding='utf-8').read()
           tb = open('flutter/lib/common/widgets/toolbar.dart', encoding='utf-8').read()
@@ -3528,7 +3540,10 @@ jobs:
               if gate in rt or gate in tb:
                   bad.append('enabled gate left: ' + gate)
           # the four custom buttons must not consult viewOnly at all
-          for cls in ('_PrivacyModeToggleButton', '_TurnOffMonitorButton', '_TerminalAdminButton', '_ViewCameraButton'):
+          classes = ['_PrivacyModeToggleButton', '_TerminalAdminButton', '_ViewCameraButton']
+          if os.environ.get('TURN_OFF_MONITOR') != 'false':
+              classes.append('_TurnOffMonitorButton')
+          for cls in classes:
               i = rt.find('class ' + cls + 'State')
               if i < 0:
                   bad.append('missing ' + cls)
@@ -3565,6 +3580,7 @@ jobs:
           test -f flutter/assets/screenshot.svg || { echo "[FAIL] v344: screenshot.svg missing"; exit 1; }
           # order must be view-camera -> screenshot -> record
           python3 - <<'PY' || exit 1
+          import os
           import sys
           s = open('flutter/lib/desktop/widgets/remote_toolbar.dart', encoding='utf-8').read()
           order = ['_ViewCameraButton(', '_ScreenshotButton(', '_RecordMenu(']
@@ -3582,6 +3598,7 @@ jobs:
           # toggles. Terminal, view camera and screenshot are one-shot actions,
           # so they must be blue and must not consult inactiveColor.
           python3 - <<'PY' || exit 1
+          import os
           import sys
           s = open('flutter/lib/desktop/widgets/remote_toolbar.dart', encoding='utf-8').read()
           bad = []
@@ -3598,7 +3615,10 @@ jobs:
               if 'inactiveColor' in block:
                   bad.append(cls + ' still uses inactiveColor')
           # the state toggles must keep the grey/blue transition
-          for cls in ('_PrivacyModeToggleButton', '_TurnOffMonitorButton', '_BlockInputToggleButton'):
+          classes = ['_PrivacyModeToggleButton', '_BlockInputToggleButton']
+          if os.environ.get('TURN_OFF_MONITOR') != 'false':
+              classes.append('_TurnOffMonitorButton')
+          for cls in classes:
               i = s.find('class ' + cls)
               if i < 0:
                   bad.append('missing ' + cls)
