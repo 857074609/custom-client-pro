@@ -2263,7 +2263,17 @@ jobs:
           PYTHONIOENCODING: utf-8
         run: |
           python3 patches/network/patch_deploy_nodes-standard.py .
-          if [ -n "${CUSTOM_RENDEZVOUS_NODES:-}" ]; then
+          node_count=$(python3 - <<'PY'
+          import os
+          nodes = []
+          for raw in os.environ.get("CUSTOM_RENDEZVOUS_NODES", "").split(","):
+              node = raw.strip()
+              if node and node not in nodes:
+                  nodes.append(node)
+          print(len(nodes))
+          PY
+          )
+          if [ "$node_count" -ge 2 ]; then
             grep -qF 'deploy_nodes_order' libs/hbb_common/src/config.rs \
               || { echo "[FAIL] v463: config.rs multi-node ordering missing"; exit 1; }
             grep -q 'RENDEZVOUS_SERVERS: &\[&str\] = &\["[^"]*",' libs/hbb_common/src/config.rs \
@@ -2278,7 +2288,7 @@ jobs:
               || { echo "[FAIL] v463: node picker missing in dialog.dart"; exit 1; }
             echo "[OK] v463 multi-node: table + ordering + picker + standby retry"
           else
-            echo "[SKIP] v463 multi-node: no CUSTOM_RENDEZVOUS_NODES payload (single node build)"
+            echo "[SKIP] v463 gate: $node_count node(s), multi-node patch not applied"
           fi
 
       - name: Apply v471 node-port fix (a node keeps its own port)
