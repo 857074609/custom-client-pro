@@ -6443,7 +6443,19 @@ jobs:
           $out = (Resolve-Path 'SignOutput').Path
           $icon = Join-Path $src 'data\flutter_assets\assets\icon.ico'
           if (!(Test-Path -LiteralPath $icon)) {
-            throw "[FAIL] v608: installer icon missing: $icon"
+            # [v617] iconlink=false (no custom icon) leaves icon.ico unstaged.
+            # The Inno installer still needs a SetupIconFile; use the upstream
+            # app icon from the checked-out source instead of failing at packaging.
+            $fallback = @(
+              (Join-Path (Get-Location).Path 'res\icon.ico'),
+              (Join-Path (Get-Location).Path 'flutter\windows\runner\resources\app_icon.ico'),
+              (Join-Path (Get-Location).Path 'brand\packer-icon.ico')
+            ) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+            if (-not $fallback) {
+              throw "[FAIL] v608: installer icon missing and no default icon found: $icon"
+            }
+            $icon = (Resolve-Path -LiteralPath $fallback).Path
+            Write-Host "[OK] v608: default installer icon = $icon"
           }
           $ver = $env:APP_VERSION
           if ($ver -match '^\d+\.\d+\.\d+$') {
