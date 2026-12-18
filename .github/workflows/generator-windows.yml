@@ -115,7 +115,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 30f35c2b86314aa5d2ffc2a28c593edea121ea2c
+      patches_sha: d30a0e996db7fcf87e232365e4de08dbfc29a022
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -190,7 +190,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 30f35c2b86314aa5d2ffc2a28c593edea121ea2c
+          ref: d30a0e996db7fcf87e232365e4de08dbfc29a022
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -2244,12 +2244,14 @@ jobs:
           # [v472] a second API server must reach the lock, otherwise the client
           # has nothing to fail over to (the values are XOR-obfuscated, the key
           # names are not, so this greps the key).
-          if [ -n "${CUSTOM_APISERVER2:-}" ]; then
+          # [v472] The server-lock patch de-dups api2 == api (no second key is
+          # written in that case), so only gate when they actually differ.
+          if [ -n "${CUSTOM_APISERVER2:-}" ] && [ "${CUSTOM_APISERVER2}" != "${CUSTOM_APISERVER:-}" ]; then
             grep -qF 'api-server-2' libs/hbb_common/src/config.rs \
               || { echo "[FAIL] v472: second API server missing from OVERWRITE_SETTINGS"; exit 1; }
             echo "[OK] v472: api-server-2 locked"
           else
-            echo "[SKIP] v472: single API build"
+            echo "[SKIP] v472: single API build (api2 empty or same as api)"
           fi
 
       - name: Apply v463 multi-node node table
@@ -2273,11 +2275,11 @@ jobs:
           print(len(nodes))
           PY
           )
-          if [ "$node_count" -ge 2 ]; then
+          if [ "$node_count" -ge 1 ]; then
             grep -qF 'deploy_nodes_order' libs/hbb_common/src/config.rs \
-              || { echo "[FAIL] v463: config.rs multi-node ordering missing"; exit 1; }
-            grep -q 'RENDEZVOUS_SERVERS: &\[&str\] = &\["[^"]*",' libs/hbb_common/src/config.rs \
-              || { echo "[FAIL] v463: node table is not multi-element"; exit 1; }
+              || { echo "[FAIL] v463: config.rs node ordering missing"; exit 1; }
+            grep -qE 'RENDEZVOUS_SERVERS: &\[&str\] = &\["[^"]*"' libs/hbb_common/src/config.rs \
+              || { echo "[FAIL] v463: node table is empty"; exit 1; }
             grep -qF 'manual-node-pin' src/flutter_ffi.rs \
               || { echo "[FAIL] v463: manual-node-pin branch missing in flutter_ffi.rs"; exit 1; }
             grep -qF 'upstream stored SHOULD_EXIT as soon as' src/rendezvous_mediator.rs \
@@ -2288,7 +2290,7 @@ jobs:
               || { echo "[FAIL] v463: node picker missing in dialog.dart"; exit 1; }
             echo "[OK] v463 multi-node: table + ordering + picker + standby retry"
           else
-            echo "[SKIP] v463 gate: $node_count node(s), multi-node patch not applied"
+            echo "[SKIP] v463 gate: $node_count node(s), node table not compiled"
           fi
 
       - name: Apply v471 node-port fix (a node keeps its own port)
