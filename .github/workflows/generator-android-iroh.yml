@@ -112,7 +112,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras || '{}').version }}
-      patches_sha: 9a7fa5b78ea2c85d3737493e0ed2f8f2a6b9deda
+      patches_sha: fe505995bd44d7aa81aecedec22a81acb9faa72e
     secrets:
       REPO: ${{ secrets.REPO }}
   build-rustdesk-android:
@@ -366,7 +366,7 @@ jobs:
           repository: 857074609/patches
           path: patches
           token: ${{ secrets.REPO }}
-          ref: 9a7fa5b78ea2c85d3737493e0ed2f8f2a6b9deda
+          ref: fe505995bd44d7aa81aecedec22a81acb9faa72e
           clean: false
 
       - name: Use the customized language files (v461)
@@ -1774,6 +1774,16 @@ jobs:
           grep -qF "[v591] Hide accessible-device cards" flutter/lib/common/widgets/peers_view.dart \
             || { echo "[FAIL] v591: iroh-key device filter not injected (android-iroh)"; exit 1; }
           echo "[OK] v591 hide non-iroh accessible devices (android-iroh)"
+
+      - name: Apply v620 address book online poll (android-iroh)
+        shell: bash
+        run: |
+          python3 patches/network/patch_v620_ab_online-android-iroh.py .
+          grep -qF 'v620Tab != PeerTabIndex.ab.index' flutter/lib/models/group_model.dart \
+            || { echo "[FAIL] v620: poll not extended to address book tab (android-iroh)"; exit 1; }
+          grep -qF 'gFFI.groupModel.startOnlinePoll();' flutter/lib/common/widgets/peer_tab_page.dart \
+            || { echo "[FAIL] v620: address book tab does not start online poll (android-iroh)"; exit 1; }
+          echo "[OK] v620 address book online poll (android-iroh)"
 
       - name: Build rustdesk lib
         env:

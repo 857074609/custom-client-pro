@@ -119,7 +119,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: c90595de75c77414c22795eed8d0da30da0f7526
+      patches_sha: 593e9edac30c98f7c14c9f266c2e62baf53f84e7
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -194,7 +194,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: c90595de75c77414c22795eed8d0da30da0f7526
+          ref: 593e9edac30c98f7c14c9f266c2e62baf53f84e7
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -6094,6 +6094,16 @@ jobs:
             echo "[FAIL] iroh-only build must not patch classic TCP/WS/KCP handshake"; exit 1;
           fi
           echo "[OK] V591 KX v1 + InputGate + video backpressure applied"
+
+      - name: Apply v620 address book online poll (windows-iroh)
+        shell: bash
+        run: |
+          python3 patches/network/patch_v620_ab_online-windows-iroh.py .
+          grep -qF 'v620Tab != PeerTabIndex.ab.index' flutter/lib/models/group_model.dart \
+            || { echo "[FAIL] v620: poll not extended to address book tab (windows-iroh)"; exit 1; }
+          grep -qF 'gFFI.groupModel.startOnlinePoll();' flutter/lib/common/widgets/peer_tab_page.dart \
+            || { echo "[FAIL] v620: address book tab does not start online poll (windows-iroh)"; exit 1; }
+          echo "[OK] v620 address book online poll (windows-iroh)"
 
       - name: Preflight - no placeholder leaked into generated code
         # Three build failures came from a patch writing its own marker variable
