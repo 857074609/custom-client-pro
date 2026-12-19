@@ -112,7 +112,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras || '{}').version }}
-      patches_sha: fd968518b9cc144036aaf9e093866d53f7c4255f
+      patches_sha: 9a7fa5b78ea2c85d3737493e0ed2f8f2a6b9deda
     secrets:
       REPO: ${{ secrets.REPO }}
   build-rustdesk-android:
@@ -366,7 +366,7 @@ jobs:
           repository: 857074609/patches
           path: patches
           token: ${{ secrets.REPO }}
-          ref: fd968518b9cc144036aaf9e093866d53f7c4255f
+          ref: 9a7fa5b78ea2c85d3737493e0ed2f8f2a6b9deda
           clean: false
 
       - name: Use the customized language files (v461)
@@ -1766,6 +1766,14 @@ jobs:
             echo "[FAIL] iroh-only build must not patch classic TCP/WS/KCP handshake"; exit 1;
           fi
           echo "[OK] V591 KX v1 + InputGate + video backpressure applied"
+
+      - name: Hide accessible-device cards without iroh key (v591, android-iroh)
+        shell: bash
+        run: |
+          python3 patches/ui/patch_v591_hide_non_iroh_devices-android-iroh.py .
+          grep -qF "[v591] Hide accessible-device cards" flutter/lib/common/widgets/peers_view.dart \
+            || { echo "[FAIL] v591: iroh-key device filter not injected (android-iroh)"; exit 1; }
+          echo "[OK] v591 hide non-iroh accessible devices (android-iroh)"
 
       - name: Build rustdesk lib
         env:

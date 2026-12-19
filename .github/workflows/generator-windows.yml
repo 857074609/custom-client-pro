@@ -115,7 +115,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: c90595de75c77414c22795eed8d0da30da0f7526
+      patches_sha: d3e73adafd5276c73dbe33341cee20609a68cd7c
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -190,7 +190,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: c90595de75c77414c22795eed8d0da30da0f7526
+          ref: d3e73adafd5276c73dbe33341cee20609a68cd7c
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -5969,6 +5969,16 @@ jobs:
           grep -qF '[v597] State-aware UDP/KCP priority' src/client.rs \
             || { echo "[FAIL] v597: dynamic P2P marker missing"; exit 1; }
           echo "[OK] v597 dynamic P2P priority applied (standard)"
+
+      - name: Apply v619 accessible devices follow API online (standard)
+        shell: bash
+        run: |
+          python3 patches/network/patch_v619_accessible_online-standard.py .
+          grep -qF 'peer.online = (peerPayload.status ?? 1) == 1;' flutter/lib/models/group_model.dart \
+            || { echo "[FAIL] v619: group online from API status missing"; exit 1; }
+          grep -qF "if (loadEvent != 'load_group_peers') {" flutter/lib/models/peer_model.dart \
+            || { echo "[FAIL] v619: group hbbs-offline guard missing"; exit 1; }
+          echo "[OK] v619 accessible devices follow API online (standard)"
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
