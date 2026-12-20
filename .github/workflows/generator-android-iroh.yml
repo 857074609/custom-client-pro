@@ -936,6 +936,17 @@ jobs:
         run: |
           python3 patches/update/patch_mobile_custom_update-android-iroh.py
 
+      - name: Silent auto update when enabled (auto_silent_update, android-iroh)
+        if: ${{ fromJson(inputs.extras || '{}').auto_silent_update == 'true' }}
+        shell: bash
+        run: |
+          python3 patches/update/patch_auto_silent_update.py .
+          grep -qF 'void silentAutoUpdate(String releasePageUrl)' flutter/lib/common.dart \
+            || { echo "[FAIL] auto_silent_update: silentAutoUpdate missing"; exit 1; }
+          grep -qF "silentAutoUpdate(evt['url'] as String);" flutter/lib/common.dart \
+            || { echo "[FAIL] auto_silent_update: silent trigger missing"; exit 1; }
+          echo "[OK] auto_silent_update enabled (android-iroh)"
+
 
 
       - name: hide RustDesk branding (via patches/ui/hide_rustdesk_branding-android-iroh.py)
