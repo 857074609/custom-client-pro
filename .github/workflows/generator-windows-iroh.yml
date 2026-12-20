@@ -119,7 +119,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: cd01e3b68d51b882f0c84fd3fc26750f25421d89
+      patches_sha: f9445b43527d1c2ae07429265380551fa331bc1c
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -194,7 +194,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: cd01e3b68d51b882f0c84fd3fc26750f25421d89
+          ref: f9445b43527d1c2ae07429265380551fa331bc1c
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -6128,6 +6128,20 @@ jobs:
           grep -qF 'await bind.mainSetPeerAlias(id: fid, alias: abAlias);' flutter/lib/common.dart \
             || { echo "[FAIL] v624: alias seed call missing"; exit 1; }
           echo "[OK] v624 session alias seed in connect (windows-iroh)"
+
+      - name: Apply v625 address book alias sync + API online (windows-iroh)
+        shell: bash
+        run: |
+          python3 patches/network/patch_v625_alias_sync_and_ab_online-windows-iroh.py .
+          grep -qF '[v625 alias-sync] Address book alias is authoritative' flutter/lib/models/ab_model.dart \
+            || { echo "[FAIL] v625: alias mirror missing"; exit 1; }
+          grep -qF 'onAddedTo: (Peer p, String abName)' flutter/lib/common/widgets/peer_card.dart \
+            || { echo "[FAIL] v625: add-to-AB target callback missing"; exit 1; }
+          grep -qF 'final Set<String> apiOnlineIds = <String>{};' flutter/lib/models/peer_model.dart \
+            || { echo "[FAIL] v625: iroh ab online set missing"; exit 1; }
+          grep -qF 'apiOnlineSetReady = true;' flutter/lib/models/group_model.dart \
+            || { echo "[FAIL] v625: iroh ab online publish missing"; exit 1; }
+          echo "[OK] v625 address book alias sync + API online (windows-iroh)"
 
       - name: Preflight - no placeholder leaked into generated code
         # Three build failures came from a patch writing its own marker variable
