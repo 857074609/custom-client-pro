@@ -112,7 +112,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras || '{}').version }}
-      patches_sha: 11ff7934312449287843f62f8efed240705c2961
+      patches_sha: 6277e35338b1e8c14d40ed18fc49dbc049847d9d
     secrets:
       REPO: ${{ secrets.REPO }}
   build-rustdesk-android:
@@ -366,7 +366,7 @@ jobs:
           repository: 857074609/patches
           path: patches
           token: ${{ secrets.REPO }}
-          ref: 11ff7934312449287843f62f8efed240705c2961
+          ref: 6277e35338b1e8c14d40ed18fc49dbc049847d9d
           clean: false
 
       - name: Use the customized language files (v461)
@@ -1012,6 +1012,7 @@ jobs:
           echo "[OK] v444: media datagram channel wired (off via IROH_MEDIA=0)"
           grep -q "pub struct Prefer" ./src/iroh_select.rs || { echo "[FAIL] v443: iroh path selector source missing"; exit 1; }
           grep -qF 'iroh-hold-direct-score-ms' ./src/iroh_select.rs || { echo "[FAIL] v621: direct-hold option missing from iroh_select.rs"; exit 1; }
+          grep -qF 'iroh-hold-direct-streak' ./src/iroh_select.rs || { echo "[FAIL] v622: direct-streak option missing from iroh_select.rs"; exit 1; }
           grep -q "pub mod iroh_select;" ./src/lib.rs || { echo "[FAIL] v443: iroh_select not declared in lib.rs"; exit 1; }
           grep -q "unstable-custom-transports" ./Cargo.toml || { echo "[FAIL] v443: iroh feature unstable-custom-transports missing"; exit 1; }
           grep -q "Prefer::new(" ./src/iroh_transport.rs || { echo "[FAIL] v443: selector not installed in the transport"; exit 1; }
