@@ -119,7 +119,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 25b7fa4f1bddb520cebc9a55eafb5883fecf36df
+      patches_sha: cd01e3b68d51b882f0c84fd3fc26750f25421d89
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -194,7 +194,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 25b7fa4f1bddb520cebc9a55eafb5883fecf36df
+          ref: cd01e3b68d51b882f0c84fd3fc26750f25421d89
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -6118,6 +6118,16 @@ jobs:
           grep -qF 'final v623Alias = _v623PeerAlias(peer);' flutter/lib/common/widgets/peer_card.dart \
             || { echo "[FAIL] v623: alias seed missing"; exit 1; }
           echo "[OK] v623 accessible self-filter + session alias seed (windows-iroh)"
+
+      - name: Apply v624 session alias seed in connect() (windows-iroh)
+        shell: bash
+        run: |
+          python3 patches/network/patch_v624_alias_seed_connect-windows-iroh.py .
+          grep -qF '[v624 alias-seed]' flutter/lib/common.dart \
+            || { echo "[FAIL] v624: alias-seed block missing in common.dart"; exit 1; }
+          grep -qF 'await bind.mainSetPeerAlias(id: fid, alias: abAlias);' flutter/lib/common.dart \
+            || { echo "[FAIL] v624: alias seed call missing"; exit 1; }
+          echo "[OK] v624 session alias seed in connect (windows-iroh)"
 
       - name: Preflight - no placeholder leaked into generated code
         # Three build failures came from a patch writing its own marker variable
