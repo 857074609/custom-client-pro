@@ -119,7 +119,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 90de09c4838af85ac37c6a650189173ed1b2a6f0
+      patches_sha: b208e6bfcd75d64d9ed2db4988a32efb97b96d44
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -194,7 +194,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 90de09c4838af85ac37c6a650189173ed1b2a6f0
+          ref: b208e6bfcd75d64d9ed2db4988a32efb97b96d44
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -6154,6 +6154,16 @@ jobs:
           grep -qF "gFFI.groupModel.pull(force: true, quiet: true)" flutter/lib/common/widgets/peer_tab_page.dart \
             || { echo "[FAIL] v626: recent/fav pull callback missing"; exit 1; }
           echo "[OK] v626 recent/fav online via API (windows-iroh)"
+
+      - name: Apply v627 minimum window size for both-direction clients (windows-iroh)
+        shell: bash
+        run: |
+          python3 patches/network/patch_v627_min_window_both-windows-iroh.py .
+          grep -qF '[v627 min-window]' flutter/lib/main.dart \
+            || { echo "[FAIL] v627: min-window marker missing"; exit 1; }
+          grep -qF 'windowManager.setMinimumSize' flutter/lib/main.dart \
+            || { echo "[FAIL] v627: setMinimumSize missing"; exit 1; }
+          echo "[OK] v627 both minimum window 740x640 (windows-iroh)"
 
       - name: Preflight - no placeholder leaked into generated code
         # Three build failures came from a patch writing its own marker variable

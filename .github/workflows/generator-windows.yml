@@ -115,7 +115,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 2eb179a074f47b45020e2fb855a586a3e728179d
+      patches_sha: b208e6bfcd75d64d9ed2db4988a32efb97b96d44
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -190,7 +190,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 2eb179a074f47b45020e2fb855a586a3e728179d
+          ref: b208e6bfcd75d64d9ed2db4988a32efb97b96d44
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -6029,6 +6029,16 @@ jobs:
           grep -qF 'Future<bool> changeAlias(' flutter/lib/models/ab_model.dart \
             || { echo "[FAIL] v625: changeAlias missing"; exit 1; }
           echo "[OK] v625 address book alias sync (standard)"
+
+      - name: Apply v627 minimum window size for both-direction clients (standard)
+        shell: bash
+        run: |
+          python3 patches/network/patch_v627_min_window_both-standard.py .
+          grep -qF '[v627 min-window]' flutter/lib/main.dart \
+            || { echo "[FAIL] v627: min-window marker missing"; exit 1; }
+          grep -qF 'windowManager.setMinimumSize' flutter/lib/main.dart \
+            || { echo "[FAIL] v627: setMinimumSize missing"; exit 1; }
+          echo "[OK] v627 both minimum window 740x640 (standard)"
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
