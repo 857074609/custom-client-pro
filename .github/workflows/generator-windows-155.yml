@@ -2611,7 +2611,7 @@ jobs:
             echo "[FAIL] v320: client send-timeout marker missing in io_loop.rs"
             echo "--- v320 lines actually present ---"
             grep -nF "v320" src/client/io_loop.rs | head -20 || echo "(none)"
-            exit 1
+            v630_gate_fail
           fi
           grep -qF "peer.set_send_timeout(V320_CLIENT_SEND_TIMEOUT_MS);" src/client/io_loop.rs || { echo "[FAIL] v320: client set_send_timeout call missing"; v630_gate_fail; }
           grep -qF "[v320] transfer stall timeout" src/client/io_loop.rs || { echo "[FAIL] v320: transfer stall-timeout marker missing in io_loop.rs"; v630_gate_fail; }
@@ -3459,7 +3459,7 @@ jobs:
             echo "--- kcp-sys anchor area:"; grep -n -A3 'kcp-sys' ./Cargo.toml | head -8 || echo "(no kcp-sys line)"
             echo "--- file stats:"; ls -la Cargo.toml; wc -c < Cargo.toml
             echo "--- tail:"; tail -c 400 Cargo.toml
-            exit 1
+            v630_gate_fail
           fi
           # [v455] the relay map line now prints the real URLs + where each came from,
           # instead of the old hardcoded "self-hosted only (N relays)".
@@ -4229,7 +4229,7 @@ jobs:
               echo "======"
               echo ""
             done
-            exit 1
+            v630_gate_fail
           fi
 
       - name: Verify vcpkg deps (cache-hit path)
@@ -6809,7 +6809,7 @@ jobs:
           if [ -n "$LEAK" ]; then
             echo "[FAIL] v315: binary artifacts leaked into source snapshot:"
             echo "$LEAK"
-            exit 1
+            v630_gate_fail
           fi
           ZIP="./SignOutput/${BUILD_FILENAME}-source.zip"
           if tar -a -c -f "$ZIP" -C . _release_src 2>/dev/null; then
