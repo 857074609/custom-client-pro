@@ -119,7 +119,7 @@ jobs:
       version: '1.5.5'
       # [v630] exclusive patches branch upstream-155; keep patches_sha and the
       # Checkout patches scripts ref below in sync on every fix.
-      patches_sha: 802260b14d2625c689f107f1cab6d1cfb04bbbf7
+      patches_sha: be87d7f0bcf9049e357d85234934e3e702b23e2d
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -195,7 +195,7 @@ jobs:
           path: patches 
           token: ${{ secrets.REPO }}
           # [v630] exclusive patches branch upstream-155 (must match generate-bridge.patches_sha)
-          ref: 802260b14d2625c689f107f1cab6d1cfb04bbbf7
+          ref: be87d7f0bcf9049e357d85234934e3e702b23e2d
 
       - name: Apply 1.5.5 path compatibility shims (v630)
         shell: bash
@@ -2009,7 +2009,7 @@ jobs:
           #   * must run AFTER patch_hot_network_config_ui.py: the anchor is the
           #     apiForNode() helper that patch installs.
           python3 patches/ui/patch_v518_dialog_api_follows_stored_pick-standard.py .
-          bash patches/gates/gate_v518.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v518.sh .
 
       - name: fix win_device SetupDi error spam
         shell: bash
@@ -2412,7 +2412,7 @@ jobs:
       - name: Gate - v478 node health / 30-min probe
         shell: bash
         run: |
-          bash patches/gates/gate_v478.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v478.sh .
       - name: Apply v479 GET-path api failover
         shell: bash
         run: |
@@ -2427,7 +2427,7 @@ jobs:
       - name: Gate - v479 GET-path api failover
         shell: bash
         run: |
-          bash patches/gates/gate_v479.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v479.sh .
 
       - name: Apply v480 public-server guard + dialog height
         shell: bash
@@ -2444,33 +2444,33 @@ jobs:
       - name: Gate - v480 public-server guard / dialog height
         shell: bash
         run: |
-          bash patches/gates/gate_v480.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v480.sh .
 
 
       - name: Gate - v473 api server follows the node (fail fast)
         shell: bash
         run: |
           # [v473] Rust routes to api-server-2 on node 2; the dialog shows it.
-          bash patches/gates/gate_v473.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v473.sh .
       - name: Gate - v474 auto clears a stored node pin (fail fast)
         shell: bash
         run: |
           # [v474] The dialog reopened on the stored node because the write was
           # compared against the normalised local value.
-          bash patches/gates/gate_v474.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v474.sh .
       - name: Gate - v475 dialog actions reachable (fail fast)
         shell: bash
         run: |
           # [v475] Buttons inside the scroll area + Enter confirms.
-          bash patches/gates/gate_v475.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v475.sh .
       - name: Gate - v476 auto sentinel / failover api / dialog height
         shell: bash
         run: |
-          bash patches/gates/gate_v476.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v476.sh .
       - name: Gate - v477 5xx failover / node-port proxy
         shell: bash
         run: |
-          bash patches/gates/gate_v477.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v477.sh .
       - name: Apply keyframe interval patch (v259)
         # [v259] 1s IDR for live sessions: caps H264/H265 mouse-move smear.
         # [v308] This is an image-quality change, so it is gated behind the
@@ -3038,7 +3038,7 @@ jobs:
         shell: bash
         run: |
           chmod +x patches/passpolicy_1.sh
-          bash patches/passpolicy_1.sh
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/passpolicy_1.sh
           python3 patches/security/passpolicy_2-standard.py
       
       - name: Privacy
@@ -4089,7 +4089,7 @@ jobs:
           # 2) nothing inside an `async fn` calls a `#[tokio::main]` entry point
           #     (V466 build f91f died on the first Connect click: "Cannot start a
           #     runtime from within a runtime", panic=abort, window gone).
-          bash patches/gates/gate_v469.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v469.sh .
       - name: Gate - v470 IPv6 probe TTL + server race + acceptor budget (fail fast)
         # [v617] v469/v470 depend on the super-p2p patch; an observe build
         # intentionally skips that patch, so skip its gates too.
@@ -4103,18 +4103,18 @@ jobs:
           #     v6-preferred 148-430 ms to the same host);
           #  3) the acceptor's observation budget drops to 250 ms once the
           #     reflector mapped us - it sits in front of PunchHoleSent.
-          bash patches/gates/gate_v470.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v470.sh .
       - name: Gate - v472 second-API failover (fail fast)
         shell: bash
         run: |
           # [v472] Two API servers, one retry, a 120 s cooldown on a dead primary.
-          bash patches/gates/gate_v472.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v472.sh .
       - name: Gate - v471 node ports survive (fail fast)
         shell: bash
         run: |
           # [v471] A node table entry with its own port must keep it end to end:
           # mediator (udp/tcp), fallback list, connect fallback loop.
-          bash patches/gates/gate_v471.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v471.sh .
       - name: LAN fast path for bare ids (v366)
         shell: bash
         run: |
@@ -5100,7 +5100,7 @@ jobs:
       - name: Gate - v482 LAN flag / dialog scroll
         shell: bash
         run: |
-          bash patches/gates/gate_v482.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v482.sh .
 
       - name: Apply v483 LAN grace (cancel v481/v482 no-relay rule)
         shell: bash
@@ -5118,7 +5118,7 @@ jobs:
       - name: Gate - v483 LAN grace
         shell: bash
         run: |
-          bash patches/gates/gate_v483.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v483.sh .
 
       - name: Apply v484 wan-only gate trusts the punch target
         shell: bash
@@ -5136,7 +5136,7 @@ jobs:
       - name: Gate - v484 local punch keeps TCP
         shell: bash
         run: |
-          bash patches/gates/gate_v484.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v484.sh .
 
       - name: Apply v485 LAN helper type fix
         shell: bash
@@ -5159,7 +5159,7 @@ jobs:
           # either spelling; this is the gate that pins the post-rename form and
           # the borrow at the punch site. Keep the script in patches/gates so it
           # can be run locally against a probe tree like the others.
-          bash patches/gates/gate_v485.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v485.sh .
 
       - name: Apply v486 LAN record wording
         shell: bash
@@ -5170,7 +5170,7 @@ jobs:
           # wording reports the opposite of what the code does, and judgement (1)
           # is read straight off the log during acceptance.
           python3 patches/network/patch_v486_lan_log_wording-standard.py .
-          bash patches/gates/gate_v486.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v486.sh .
 
       - name: Apply v487 latency round (no TCP leg, fast punch, conditional grace)
         shell: bash
@@ -5204,7 +5204,7 @@ jobs:
           # dialled as hint text, with a (down) marker from the v478 health memory.
           python3 patches/ui/patch_v487_dialog_scroll_padding-standard.py .
           python3 patches/network/patch_v487_active_node_info-standard.py .
-          bash patches/gates/gate_v487.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v487.sh .
 
       - name: Apply v488 log hygiene + v6 head start default
         shell: bash
@@ -5221,7 +5221,7 @@ jobs:
           #   4) v6 head start off unless the option is set explicitly (super-p2p's
           #      punch is v4-only; family-match resolved via IPv6 1 time in 60).
           python3 patches/network/patch_v488_log_and_v6-standard.py .
-          bash patches/gates/gate_v488.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v488.sh .
 
       - name: Apply v489 relay port fix
         shell: bash
@@ -5236,7 +5236,7 @@ jobs:
           # Now: keep an existing port; otherwise derive hbbs+1 for the SAME host
           # (compiled node table first), so 16.lingxihome.top resolves to 21127.
           python3 patches/network/patch_v489_relay_port-standard.py .
-          bash patches/gates/gate_v489.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v489.sh .
 
       - name: Apply v490 revert async log writer
         shell: bash
@@ -5250,7 +5250,7 @@ jobs:
           # Revert to the upstream selector so Direct is used again; the short
           # path format from v488 stays.
           python3 patches/network/patch_v490_revert_async_log-standard.py .
-          bash patches/gates/gate_v490.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v490.sh .
 
       - name: Apply v491 restore punch timings
         shell: bash
@@ -5263,7 +5263,7 @@ jobs:
           # V188 window. The rest of v487 (no TCP leg, conditional grace,
           # deferred observe, dialog fixes) stays.
           python3 patches/network/patch_v491_restore_punch_timing-standard.py .
-          bash patches/gates/gate_v491.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v491.sh .
 
       - name: Apply v492 DIRECT_UDP bind backoff
         shell: bash
@@ -5280,7 +5280,7 @@ jobs:
           # Now: exponential backoff capped at 60 s, one WARN then silent, reset
           # on a successful bind. Runs after patch_direct_udp.py (step ~1691).
           python3 patches/network/patch_v492_direct_udp_backoff-standard.py .
-          bash patches/gates/gate_v492.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v492.sh .
 
       - name: Apply v493 punch timing tuning
         shell: bash
@@ -5292,7 +5292,7 @@ jobs:
           # protection, without the ~270 ms a fixed window costs when ready).
           # punch_udp stays at 1500 ms.
           python3 patches/network/patch_v493_punch_tuning-standard.py .
-          bash patches/gates/gate_v493.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v493.sh .
 
       - name: Apply v494 logon-path timing
         shell: bash
@@ -5303,7 +5303,7 @@ jobs:
           # from 4.3 s to 3.2 s, so a synchronous logon call holds the thread.
           # Six marks (t1..t6) name the step in the next field log. Diagnostic.
           python3 patches/network/patch_v494_logon_timing-standard.py .
-          bash patches/gates/gate_v494.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v494.sh .
 
       - name: Apply v495 restore classic TCP punch leg
         shell: bash
@@ -5317,7 +5317,7 @@ jobs:
           # The leg is restored UNGATED (upstream behaviour): select_ok takes the
           # first success, so racing it costs nothing when it loses.
           python3 patches/network/patch_v495_restore_tcp_leg-standard.py .
-          bash patches/gates/gate_v495.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v495.sh .
 
       - name: Apply v496 cache the SCM service probe
         shell: bash
@@ -5331,7 +5331,7 @@ jobs:
           # cannot change whether the service runs, and a stale capability hint
           # is harmless next to 3+ seconds on every connection.
           python3 patches/network/patch_v496_cache_service_probe-standard.py .
-          bash patches/gates/gate_v496.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v496.sh .
 
       - name: Apply v497 5xx fast failover
         shell: bash
@@ -5344,7 +5344,7 @@ jobs:
           # error and fails over to the alternate immediately; the proxy stays for
           # real transport errors.
           python3 patches/network/patch_v497_502_no_proxy_retry-standard.py .
-          bash patches/gates/gate_v497.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v497.sh .
 
       - name: Apply v498 sub-logon breakdown
         shell: bash
@@ -5355,7 +5355,7 @@ jobs:
           # privacy_mode::get_supported_privacy_mode_impl so the log names the one
           # that costs the time.
           python3 patches/network/patch_v498_sub_logon_breakdown-standard.py .
-          bash patches/gates/gate_v498.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v498.sh .
 
       - name: Apply v499 no primary ping-pong
         shell: bash
@@ -5367,7 +5367,7 @@ jobs:
           # Now: secondary failure keeps the mark; primary failure fails over as
           # before. Fixed in BOTH the POST and the GET path (v479 had copied it).
           python3 patches/network/patch_v499_no_primary_pingpong-standard.py .
-          bash patches/gates/gate_v499.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v499.sh .
 
       - name: Apply v500 cache virtual display probe
         shell: bash
@@ -5379,7 +5379,7 @@ jobs:
           # which ran on every logon and blocks for seconds on a slow display
           # driver. Cache the map for 300 s; log any enumeration over 100 ms.
           python3 patches/network/patch_v500_cache_virtual_display_probe-standard.py .
-          bash patches/gates/gate_v500.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v500.sh .
 
       - name: Apply v501 failover direction from the URL
         shell: bash
@@ -5392,7 +5392,7 @@ jobs:
           # URL itself; started_on_secondary is recomputed from the real target.
           # Same fix in the GET/PUT path.
           python3 patches/network/patch_v501_failover_direction-standard.py .
-          bash patches/gates/gate_v501.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v501.sh .
 
       - name: Apply v502 node isolation until restart
         shell: bash
@@ -5404,7 +5404,7 @@ jobs:
           # sorting last in deploy_nodes_order() and drop out until the client
           # exits. The probe stays as a diagnostic only.
           python3 patches/network/patch_v502_node_isolation_until_restart-standard.py .
-          bash patches/gates/gate_v502.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v502.sh .
 
       - name: Apply v503 consecutive-failure threshold
         shell: bash
@@ -5416,7 +5416,7 @@ jobs:
           # the count the moment the node answers. v502's rule still applies once the
           # threshold is crossed, and the prober still never re-admits.
           python3 patches/network/patch_v503_failure_threshold-standard.py .
-          bash patches/gates/gate_v503.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v503.sh .
 
       - name: Apply v504 node priority chain
         shell: bash
@@ -5428,7 +5428,7 @@ jobs:
           # explicit pick > account pin > healthy, because a signed-in controller
           # silently falling back to another node looks like "login does not switch".
           python3 patches/network/patch_v504_node_priority_chain-standard.py .
-          bash patches/gates/gate_v504.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v504.sh .
 
       - name: Apply v505 probe is_installed once
         shell: bash
@@ -5439,7 +5439,7 @@ jobs:
           # the SECOND is_installed() - registry lookups paid twice per logon.
           # Probe once, reuse the value.
           python3 patches/network/patch_v505_installed_once-standard.py .
-          bash patches/gates/gate_v505.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v505.sh .
 
       - name: Gate - v506 reflector fallback window
         shell: bash
@@ -5449,7 +5449,7 @@ jobs:
           # 3x margin while the "primary reflector is down" path drops from
           # 120+300 to 120+150 ms. PRIMARY_WINDOW_MS stays 120 ms (self-hosted
           # reflectors answer in 5-25 ms). The change lives in the super_p2p template.
-          bash patches/gates/gate_v506.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v506.sh .
 
       - name: Gate - v507 seeded probe sweep
         shell: bash
@@ -5460,7 +5460,7 @@ jobs:
           # TTL 10 -> 60 s and the remembered address now goes to index 0 of the
           # sweep as CandidateKind::Remembered. A wrong seed costs one packet; the
           # full sweep still follows, so nothing is removed.
-          bash patches/gates/gate_v507.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v507.sh .
 
       - name: Apply v508 NAT port direction
         shell: bash
@@ -5472,7 +5472,7 @@ jobs:
           # Only used to make the sweep cheaper: 64 -> 20 (41 ports vs 129) when the
           # direction is known, untouched otherwise.
           python3 patches/network/patch_v508_nat_port_direction-standard.py .
-          bash patches/gates/gate_v508.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v508.sh .
 
       - name: Apply v509 NAT test wait window
         shell: bash
@@ -5486,7 +5486,7 @@ jobs:
           # Address family is NOT changed: hbbs is bound to :::21116 inside the
           # container, so v6 is legitimate and an IPv4-only probe would hide this.
           python3 patches/network/patch_v509_nat_test_window-standard.py .
-          bash patches/gates/gate_v509.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v509.sh .
 
       - name: Apply v510 node health keyed by host
         shell: bash
@@ -5500,7 +5500,7 @@ jobs:
           # Compare by host, keep the port for the v478 prober, and log what the
           # filter dropped so the switch is visible in the field log.
           python3 patches/network/patch_v510_node_key_normalize-standard.py .
-          bash patches/gates/gate_v510.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v510.sh .
 
       - name: Apply v511 easy-sym stride window
         shell: bash
@@ -5515,7 +5515,7 @@ jobs:
           # step short of the address that answers, which is why probe success
           # stayed at 24% and most sessions fell back to relay.
           python3 patches/network/patch_v511_easy_sym_stride-standard.py .
-          bash patches/gates/gate_v511.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v511.sh .
 
       - name: Apply v512 nat direction warm without tokio::spawn
         shell: bash
@@ -5534,7 +5534,7 @@ jobs:
           # Fix: the warmer owns a small current-thread runtime, so no caller can
           # panic; behaviour is identical from std::thread / spawn_blocking / async.
           python3 patches/network/patch_v512_nat_dir_no_tokio_spawn-standard.py .
-          bash patches/gates/gate_v512.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v512.sh .
 
       - name: Apply v513 signaling carrier (client as coordinator, step 1)
         shell: bash
@@ -5551,7 +5551,7 @@ jobs:
           #     Limiter, with unit tests (MAX_HOP=1, 20 req/min, 800 ms reply).
           # Wiring it into io_loop / server connection is v514.
           python3 patches/network/patch_v513_signaling_proto-standard.py .
-          bash patches/gates/gate_v513.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v513.sh .
 
       - name: Apply v514 signaling wiring (responder + reply capture)
         shell: bash
@@ -5568,7 +5568,7 @@ jobs:
           # signalling step needs a per-peer session registry first), so the
           # connection flow is untouched. v516/v517 below are unrelated to this.
           python3 patches/network/patch_v514_signaling_wiring-standard.py .
-          bash patches/gates/gate_v514.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v514.sh .
 
       - name: Apply v515 punch-failure failover + service-side node health
         shell: bash
@@ -5585,7 +5585,7 @@ jobs:
           #   * ipc.rs: the answer leads with deploy_nodes_order()'s head instead of
           #     the persisted CONFIG2 pick, keeping the "pick,pick,rest" shape.
           python3 patches/network/patch_v515_failover_retry-standard.py .
-          bash patches/gates/gate_v515.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v515.sh .
 
       - name: Apply v516 bounded isolation + RegisterPeer liveness probe
         shell: bash
@@ -5611,7 +5611,7 @@ jobs:
           #   * every probe logs `[v516] node probe ... (attempt N, ok k/2, next
           #     in Ms)` so the field log answers "is A back yet".
           python3 patches/network/patch_v516_probe_recovery_backoff-standard.py .
-          bash patches/gates/gate_v516.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v516.sh .
 
       - name: Apply v517 IPv6 receive-failure demote
         shell: bash
@@ -5631,7 +5631,7 @@ jobs:
           #     bailing, so the next round resolves A and dials IPv4.
           #   * iroh is deliberately NOT touched (it has its own address lookup).
           python3 patches/network/patch_v517_ipv6_receive_demote-standard.py .
-          bash patches/gates/gate_v517.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v517.sh .
 
       - name: Apply v519 explicit node pick beats the latency winner
         shell: bash
@@ -5654,7 +5654,7 @@ jobs:
           #     (host:port vs bare host) and log a discarded pick instead of
           #     dropping it silently.
           python3 patches/network/patch_v519_pin_beats_latency-standard.py .
-          bash patches/gates/gate_v519.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v519.sh .
 
       - name: Apply v520 explicit pick wins on the READ side too
         shell: bash
@@ -5676,7 +5676,7 @@ jobs:
           #     table, which is logged). The standby stays reachable via v515's
           #     punch-failure retry, which asks for the full list at connect time.
           python3 patches/network/patch_v520_pick_wins_on_read-standard.py .
-          bash patches/gates/gate_v520.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v520.sh .
 
       - name: Apply v521 pin forced in the app, all nodes register, online union, relay 3s
         shell: bash
@@ -5706,7 +5706,7 @@ jobs:
           #    18.014 s / 18.003 s stalls before the built-in retry connected in
           #    78 ms / 80 ms. A dedicated 3 s timeout is used instead.
           python3 patches/network/patch_v521_pin_online_union_relay-standard.py .
-          bash patches/gates/gate_v521.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v521.sh .
 
       - name: Apply v522 dial starts on the node that reported the peer online
         shell: bash
@@ -5731,7 +5731,7 @@ jobs:
           # v515's punch-failure retry already covers the case where it points
           # elsewhere. Without the guard this would silently fight the picker again.
           python3 patches/network/patch_v522_dial_follows_peer_node-standard.py .
-          bash patches/gates/gate_v522.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v522.sh .
 
       - name: Apply v523 pin durable and pin locks the node
         shell: bash
@@ -5739,7 +5739,7 @@ jobs:
           # [v523] pin must survive an option-map push and must lock the node.
           python3 patches/network/patch_v523_pin_is_a_lock-standard.py .
           python3 patches/ui/patch_v523_node_one_writes_pin-standard.py .
-          bash patches/gates/gate_v523.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v523.sh .
 
       - name: Apply v524 pinned node narrows the visible device set
         shell: bash
@@ -5747,7 +5747,7 @@ jobs:
           # [v524] Pinned node shows only its own online devices; Auto keeps the
           # v521 union. Rationale in patches/network/patch_v524_pinned_online_scope-standard.py.
           python3 patches/network/patch_v524_pinned_online_scope-standard.py .
-          bash patches/gates/gate_v524.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v524.sh .
 
       - name: Apply v525 iroh default and pin guard
         shell: bash
@@ -5755,7 +5755,7 @@ jobs:
           # [v525] iroh defaults to Y with the UI authoritative; v522 dials the
           # peer's own node in Auto again; a missing LAN cache is not an error.
           python3 patches/network/patch_v525_iroh_default_pin_guard_lan_cache-standard.py .
-          bash patches/gates/gate_v525.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v525.sh .
 
       - name: Apply v526 pin port normalise
         shell: bash
@@ -5763,7 +5763,7 @@ jobs:
           # [v526] A stored pin without a port follows the compiled table, so a node
           # that moved to 21126 is dialled there instead of the closed 21116.
           python3 patches/network/patch_v526_pin_port_normalize-standard.py .
-          bash patches/gates/gate_v526.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v526.sh .
 
       - name: Apply v527 iroh default on install
         shell: bash
@@ -5771,7 +5771,7 @@ jobs:
           # [v527] iroh is ON by default for every install (upgrades included); the
           # Settings toggle is authoritative afterwards.
           python3 patches/network/patch_v527_iroh_default_on_install-standard.py .
-          bash patches/gates/gate_v527.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v527.sh .
 
       - name: Apply v528 auto is not a pin
         shell: bash
@@ -5779,7 +5779,7 @@ jobs:
           # [v528] Auto is not a pin: only manual-node-pin locks the node, so v515
           # failover works again in Auto mode.
           python3 patches/network/patch_v528_auto_is_not_a_pin-standard.py .
-          bash patches/gates/gate_v528.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v528.sh .
 
       - name: Apply v529 iroh default off the connect thread
         shell: bash
@@ -5787,7 +5787,7 @@ jobs:
           # [v529] The iroh default is persisted from a detached thread: set_option
           # on the connect path aborted the app (panic=abort).
           python3 patches/network/patch_v529_iroh_default_no_abort-standard.py .
-          bash patches/gates/gate_v529.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v529.sh .
 
       - name: Apply v530 keep id when enc_id is broken
         shell: bash
@@ -5795,7 +5795,7 @@ jobs:
           # [v530] Keep the stored id when enc_id is undecryptable, so the machine
           # stops minting a new identity on every launch.
           python3 patches/network/patch_v530_keep_id_when_enc_id_broken-standard.py .
-          bash patches/gates/gate_v530.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v530.sh .
 
       - name: Apply v531 new install resets UI options
         shell: bash
@@ -5803,7 +5803,7 @@ jobs:
           # [v531] A new build (fingerprint = exe build time) resets the UI option
           # map, so a reinstall no longer inherits the old pin / iroh toggle.
           python3 patches/network/patch_v531_new_install_reset_options-standard.py .
-          bash patches/gates/gate_v531.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v531.sh .
 
       - name: Apply v533 isolated node never dialled
         shell: bash
@@ -5811,7 +5811,7 @@ jobs:
           # [v533] get_rendezvous_server must not return a node the health list has
           # isolated (A isolated -> every dial still went to A, B never tried).
           python3 patches/network/patch_v533_isolated_node_not_dialled-standard.py .
-          bash patches/gates/gate_v533.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v533.sh .
 
       - name: Apply v534 relay grace and v535 ONLINE refresh
         shell: bash
@@ -5820,9 +5820,9 @@ jobs:
           # mediator rounds and refreshes every 5 s (status bar no longer sticks at
           # "connecting" while sessions work).
           python3 patches/network/patch_v534_relay_hold_short-standard.py .
-          bash patches/gates/gate_v534.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v534.sh .
           python3 patches/network/patch_v535_online_refresh-standard.py .
-          bash patches/gates/gate_v535.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v535.sh .
 
       - name: Apply v536 relay grace default
         shell: bash
@@ -5830,7 +5830,7 @@ jobs:
           # [v536] super-p2p relay grace default 800 -> 150 ms: v534's 150 was
           # max'd away by pre_relay_grace_ms.
           python3 patches/network/patch_v536_relay_grace_default_short-standard.py .
-          bash patches/gates/gate_v536.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v536.sh .
 
       - name: Apply v537 IPC honours isolation
         shell: bash
@@ -5843,7 +5843,7 @@ jobs:
           # [v537] The IPC rendezvous answer filters isolated nodes too; v533 alone
           # was bypassed because the app dials the first entry of that list.
           python3 patches/network/patch_v537_ipc_honours_isolation-standard.py .
-          bash patches/gates/gate_v537.sh .
+          python3 patches/tooling/patch_v630_compat_runner.py bash patches/gates/gate_v537.sh .
 
           # [v580] Scrubs the persisted rendezvous_server. Gated on
           # option_env!("RD_IROH_ONLY"), which the standard line does not set, so
