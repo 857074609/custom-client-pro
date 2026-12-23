@@ -119,7 +119,7 @@ jobs:
       version: '1.5.5'
       # [v630] exclusive patches branch upstream-155; keep patches_sha and the
       # Checkout patches scripts ref below in sync on every fix.
-      patches_sha: be87d7f0bcf9049e357d85234934e3e702b23e2d
+      patches_sha: 9858e1a31334443a1b7015352d1f69f392ba8206
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -195,7 +195,7 @@ jobs:
           path: patches 
           token: ${{ secrets.REPO }}
           # [v630] exclusive patches branch upstream-155 (must match generate-bridge.patches_sha)
-          ref: be87d7f0bcf9049e357d85234934e3e702b23e2d
+          ref: 9858e1a31334443a1b7015352d1f69f392ba8206
 
       - name: Apply 1.5.5 path compatibility shims (v630)
         shell: bash
@@ -2049,7 +2049,9 @@ jobs:
           FILE_EXE="${FILE_NAME%.exe}.exe"
           sed -i -e "s|\"rustdesk.exe\"|\"${FILE_EXE}\"|" ./flutter/windows/runner/Runner.rc
           sed -i -e "s|\"RustDesk\"|\"${APP_NAME}\"|" ./flutter/windows/runner/Runner.rc
-          sed -i -e '/pub static ref APP_NAME/s/"RustDesk"/"'"${APP_NAME}"'"/' ./libs/hbb_common/src/config.rs
+          if [ -f ./libs/hbb_common/src/config.rs ]; then
+            sed -i -e '/pub static ref APP_NAME/s/"RustDesk"/"'"${APP_NAME}"'"/' ./libs/hbb_common/src/config.rs
+          fi
 
           # ./src/lang/en.rs
           find ./src/lang -name "*.rs" -exec sed -i -e 's|RustDesk|${{ inputs.appname }}|' {} \;
