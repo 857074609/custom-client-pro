@@ -582,7 +582,7 @@ jobs:
           grep -q "force-control-launch" flutter/lib/desktop/pages/remote_page.dart || { echo "[FAIL] v117 remote window does not consume force-control-launch"; v630_gate_fail; }
           if grep -qF "mainSetPeerOption(id: targetId, key: 'view_only'" flutter/lib/desktop/pages/connection_page.dart; then
             echo "[FAIL] v117 control button still relies on the no-op options-table write"
-            exit 1
+            v630_gate_fail
           fi
           grep -q "copyPill" flutter/lib/desktop/pages/desktop_home_page.dart || { echo "[FAIL] v227c: copyPill missing (single top-right copy reverted)"; v630_gate_fail; }
           grep -q "mainUpdateTemporaryPassword" flutter/lib/desktop/pages/desktop_home_page.dart || { echo "[FAIL] v227c: temp-password refresh button missing"; v630_gate_fail; }
@@ -730,9 +730,9 @@ jobs:
           grep -q "String? wallId" flutter/lib/utils/multi_window_manager.dart || { echo "[FAIL] multi_window_manager.dart 缺少 v108 wallId 参数"; v630_gate_fail; }
           # 反向断言：v109 的 SW__ 密码哨兵已整条下线（Dart 不再加前缀，
           # Rust 侧 is_screen_wall 也随 V119 死代码清理移除），任何一侧残留都判失败。
-          if grep -q "SW__" flutter/lib/desktop/widgets/mini_remote_view.dart; then echo "[FAIL] mini_remote_view.dart 仍包含 v109 密码哨兵前缀"; exit 1; fi
-          if grep -q "SW__" flutter/lib/utils/multi_window_manager.dart; then echo "[FAIL] multi_window_manager.dart 仍包含 v109 哨兵剥离"; exit 1; fi
-          if grep -q "is_screen_wall\|SW__" src/server/connection.rs; then echo "[FAIL] connection.rs 仍残留 v109 is_screen_wall / SW__ 死代码"; exit 1; fi
+          if grep -q "SW__" flutter/lib/desktop/widgets/mini_remote_view.dart; then echo "[FAIL] mini_remote_view.dart 仍包含 v109 密码哨兵前缀"; v630_gate_fail; fi
+          if grep -q "SW__" flutter/lib/utils/multi_window_manager.dart; then echo "[FAIL] multi_window_manager.dart 仍包含 v109 哨兵剥离"; v630_gate_fail; fi
+          if grep -q "is_screen_wall\|SW__" src/server/connection.rs; then echo "[FAIL] connection.rs 仍残留 v109 is_screen_wall / SW__ 死代码"; v630_gate_fail; fi
           echo "[OK] 屏幕墙 v107 整合链（多实例/预览/添加入口）注入完成"
           # [v119] 屏幕墙会话不自动进入隐私模式（握手期豁免，零闪黑）
           python3 patches/ui/patch_screen_wall_v119-standard.py .
@@ -746,7 +746,7 @@ jobs:
           # icon in both toolbars now sits on the same 14 px pitch (the
           # "block input -> mute" template). Guard the negative.
           if grep -q "kScreenWallToolbarGap \* 2" flutter/lib/desktop/widgets/mini_remote_view.dart; then
-            echo "[FAIL] mini_remote_view.dart: uneven 2x icon gap is back (v369 wants one pitch)"; exit 1;
+            echo "[FAIL] mini_remote_view.dart: uneven 2x icon gap is back (v369 wants one pitch)"; v630_gate_fail;
           fi
           grep -q "_viewOriginal" flutter/lib/desktop/widgets/mini_remote_view.dart || { echo "[FAIL] mini_remote_view.dart 缺少 v120 view-style 切换"; v630_gate_fail; }
           # 首帧强制关闭隐私模式（清掉主窗口残留的全局 PrivacyModeState 单例，避免图标错显「已开隐私」）。
@@ -756,7 +756,7 @@ jobs:
           grep -q "_privacyOn" flutter/lib/desktop/widgets/mini_remote_view.dart || { echo "[FAIL] mini_remote_view.dart 缺少 v120 屏幕墙隐私图标私有状态"; v630_gate_fail; }
           # 反向断言：图标不得再读 PrivacyModeState.find(widget.id)（主界面污染源）。
           if grep -q "PrivacyModeState.find(widget.id)" flutter/lib/desktop/widgets/mini_remote_view.dart; then
-            echo "[FAIL] mini_remote_view.dart 隐私图标仍读全局 PrivacyModeState 单例"; exit 1;
+            echo "[FAIL] mini_remote_view.dart 隐私图标仍读全局 PrivacyModeState 单例"; v630_gate_fail;
           fi
           echo "[OK] 屏幕墙 v119（隐私模式豁免）+ v120（隐私开关保留 + 图标间隔 + view-style 切换 + 首帧强制关隐私 + 图标私有状态）注入完成"
 
@@ -942,7 +942,7 @@ jobs:
           grep -qF 'pub const MGMT_PORT: u16 = 21130' "$BF" \
             || { echo "[FAIL] v374: management port is not 21130"; v630_gate_fail; }
           if grep -qE 'u16 = 2112[678]' "$BF"; then
-            echo "[FAIL] v374: file share took a direct-access port"; exit 1;
+            echo "[FAIL] v374: file share took a direct-access port"; v630_gate_fail;
           fi
           grep -qF 'mod broadcast_file;' src/lib.rs \
             || { echo "[FAIL] v374: lib.rs: module not declared"; v630_gate_fail; }
@@ -984,7 +984,7 @@ jobs:
           grep -qF 'let mut buf = vec![0u8; 65536];' "$BF" \
             || { echo "[FAIL] v379: a long repair request is still truncated"; v630_gate_fail; }
           if grep -qF 'let mut buf = vec![0u8; 4096];' "$BF"; then
-            echo "[FAIL] v379: the 4096 byte management buffer is back"; exit 1
+            echo "[FAIL] v379: the 4096 byte management buffer is back"; v630_gate_fail
           fi
           grep -qF 'const NAK_MAX_BODY: usize = 1200;' "$BF" \
             || { echo "[FAIL] v379: there is no cap on the repair datagram body"; v630_gate_fail; }
@@ -997,7 +997,7 @@ jobs:
           grep -qF 'let write_errors = writer.join().unwrap_or_default();' "$BF" \
             || { echo "[FAIL] v379: the file is verified before the writer flushed"; v630_gate_fail; }
           if grep -qF 'fn write_chunk(path: &Path, chunk: u64, data: &[u8])' "$BF"; then
-            echo "[FAIL] v379: the per-chunk open is back"; exit 1
+            echo "[FAIL] v379: the per-chunk open is back"; v630_gate_fail
           fi
           grep -qF 'const SEND_DEADLINE: Duration = Duration::from_secs(600);' "$BF" \
             || { echo "[FAIL] v379: a long repair is still cut off at two minutes"; v630_gate_fail; }
@@ -1010,7 +1010,7 @@ jobs:
           grep -qF 'let raw = crate::common::get_app_name();' "$BF" \
             || { echo "[FAIL] v380: the folder name does not come from the app name"; v630_gate_fail; }
           if grep -qF 'LnDeskFiles' "$BF"; then
-            echo "[FAIL] v380: a hard-coded receive folder name is back"; exit 1
+            echo "[FAIL] v380: a hard-coded receive folder name is back"; v630_gate_fail
           fi
           grep -qF 'if gaps < best_gaps {' "$BF" \
             || { echo "[FAIL] v379: the receiver does not track repair progress"; v630_gate_fail; }
@@ -1026,7 +1026,7 @@ jobs:
           grep -qF 'crate::broadcast_file::handle(&c.text, Some(&self.ip))' src/server/connection.rs \
             || { echo "[FAIL] v375: the receiver does not answer over the session"; v630_gate_fail; }
           if grep -qF 'crate::broadcast_file::handle(&c.text, Some(&self.ip));' src/server/connection.rs; then
-            echo "[FAIL] v375: the receiver still throws the answer away"; exit 1
+            echo "[FAIL] v375: the receiver still throws the answer away"; v630_gate_fail
           fi
           grep -qF 'crate::broadcast_file::handle_reply(&c.text, &peer);' src/client/io_loop.rs \
             || { echo "[FAIL] v375: the teacher side never reads the answer"; v630_gate_fail; }
@@ -1035,7 +1035,7 @@ jobs:
           grep -qF 'if let Some(map) = guard.as_mut() {' "$BF" \
             || { echo "[FAIL] v375: the stream is registered outside the lock"; v630_gate_fail; }
           if grep -qF 'if why == "ack" {' "$BF"; then
-            echo "[FAIL] v375: the dead ack branch in the status arm is still there"; exit 1
+            echo "[FAIL] v375: the dead ack branch in the status arm is still there"; v630_gate_fail
           fi
           grep -qF 'fn split_status(body: &[u8])' "$BF" \
             || { echo "[FAIL] v375: a status cannot be attributed to a device"; v630_gate_fail; }
@@ -1093,7 +1093,7 @@ jobs:
           grep -qF 'value: kRemoteImageQualityBalanced' "$MV" \
             || { echo "[FAIL] v380: wall cells are not on balanced quality"; v630_gate_fail; }
           if grep -qF 'kRemoteImageQualityLow' "$MV"; then
-            echo "[FAIL] v380: a wall cell still asks for low quality"; exit 1
+            echo "[FAIL] v380: a wall cell still asks for low quality"; v630_gate_fail
           fi
           echo "[OK] v374: visible ladder, settled hand-off, file share UI"
 
@@ -1154,7 +1154,7 @@ jobs:
           grep -qF "tip: translate('Send Files')," "$W" \
             || { echo "[FAIL] v375: the per-device button is not called send files"; v630_gate_fail; }
           if [ "$(grep -c 'icon: Icons.upload_file,' "$W")" -ne 1 ]; then
-            echo "[FAIL] v375: upload_file is still used by more than one button"; exit 1
+            echo "[FAIL] v375: upload_file is still used by more than one button"; v630_gate_fail
           fi
           grep -qF '("Manifest received", "Manifest received", "已收到清单"),' patches/ui/patch_screen_wall-standard.py \
             || { echo "[FAIL] v375: missing lang key for the acknowledgement"; v630_gate_fail; }
@@ -1247,10 +1247,10 @@ jobs:
           grep -q "IconFont.faSort" flutter/lib/common/widgets/peer_tab_page.dart || { echo "[FAIL] v224: sort dropdown not switched to FA"; v630_gate_fail; }
           grep -q "IconFont.faRefresh" flutter/lib/common/widgets/peer_tab_page.dart || { echo "[FAIL] v224: refresh button not switched to FA"; v630_gate_fail; }
           if grep -q "Icons.sort_rounded," flutter/lib/common/widgets/peer_tab_page.dart; then
-            echo "[FAIL] v224: old sort glyph still present"; exit 1
+            echo "[FAIL] v224: old sort glyph still present"; v630_gate_fail
           fi
           if grep -q "Icons.refresh," flutter/lib/common/widgets/peer_tab_page.dart; then
-            echo "[FAIL] v224: old refresh glyph still present"; exit 1
+            echo "[FAIL] v224: old refresh glyph still present"; v630_gate_fail
           fi
           grep -qF "[v224 font-awesome icons]" flutter/lib/common.dart || { echo "[FAIL] v224: FA marker not injected"; v630_gate_fail; }
           echo "[OK] v224: Font Awesome 4.7 图标已接入"
@@ -1263,10 +1263,10 @@ jobs:
         run: |
           python3 patches/ui/patch_peer_tab_style-standard.py .
           if grep -q "decoSelected" flutter/lib/common/widgets/peer_tab_page.dart; then
-            echo "[FAIL] v227: tab chip decoration (decoSelected) not removed"; exit 1
+            echo "[FAIL] v227: tab chip decoration (decoSelected) not removed"; v630_gate_fail
           fi
           if grep -q "decoBorder" flutter/lib/common/widgets/peer_tab_page.dart; then
-            echo "[FAIL] v225: old bottom-line tab indicator still present"; exit 1
+            echo "[FAIL] v225: old bottom-line tab indicator still present"; v630_gate_fail
           fi
           grep -q "decoration: null" flutter/lib/common/widgets/peer_tab_page.dart || { echo "[FAIL] v227: tab container background not removed (decoration:null)"; v630_gate_fail; }
           grep -q "Divider(height: 1, thickness: 1)" flutter/lib/common/widgets/peer_tab_page.dart || { echo "[FAIL] v227: tab top full-width divider missing"; v630_gate_fail; }
@@ -1328,22 +1328,22 @@ jobs:
             grep -q "assets/card_mark.png" flutter/lib/common/widgets/connection_page_title.dart || { echo "[FAIL] v336: card mark not injected"; v630_gate_fail; }
           else
             if grep -q "assets/card_mark.png" flutter/lib/common/widgets/connection_page_title.dart; then
-              echo "[FAIL] v336: card mark injected without upload"; exit 1
+              echo "[FAIL] v336: card mark injected without upload"; v630_gate_fail
             fi
           fi
           if [ "$LOGO_LINK" = "true" ]; then
             grep -q "assets/logo.png" flutter/lib/common/widgets/connection_page_title.dart || { echo "[FAIL] v336: logo container not injected"; v630_gate_fail; }
           else
             if grep -q "assets/logo.png" flutter/lib/common/widgets/connection_page_title.dart; then
-              echo "[FAIL] v336: logo container injected without logolink"; exit 1
+              echo "[FAIL] v336: logo container injected without logolink"; v630_gate_fail
             fi
           fi
           if grep -q "Icons.help_outline_outlined" flutter/lib/common/widgets/connection_page_title.dart; then
-            echo "[FAIL] v224: old help glyph still present"; exit 1
+            echo "[FAIL] v224: old help glyph still present"; v630_gate_fail
           fi
           grep -qF "[v336 both title]" flutter/lib/common/widgets/connection_page_title.dart || { echo "[FAIL] v336: title marker missing"; v630_gate_fail; }
           if grep -qF "'assets/logo_v15_cn.png'" flutter/lib/desktop/pages/connection_page.dart; then
-            echo "[FAIL] v244: right-card LOGO container still present"; exit 1
+            echo "[FAIL] v244: right-card LOGO container still present"; v630_gate_fail
           fi
           grep -q "_cardHeight = 172" flutter/lib/desktop/pages/desktop_home_page.dart || { echo "[FAIL] v245: card height not 172"; v630_gate_fail; }
           grep -q 'Official Website' src/lang/en.rs || { echo "[FAIL] v224: Official Website key missing in en.rs"; v630_gate_fail; }
@@ -1462,8 +1462,8 @@ jobs:
           #     letterboxed and the two rows' slack merged into one wide gap.
           #     A cell is now toolbar + 16:9 picture, packed from the top.
           grep -qF 'discoverLanPeers' flutter/lib/desktop/widgets/lan_scan.dart || { echo "[FAIL] lan_scan.dart: discovery entry missing"; v630_gate_fail; }
-          if grep -qF 'probePeerPassword' flutter/lib/desktop/widgets/lan_scan.dart; then echo "[FAIL] lan_scan.dart: password probe is still there"; exit 1; fi
-          if grep -qF 'probeCandidate' flutter/lib/desktop/widgets/wall_import.dart; then echo "[FAIL] wall_import.dart: import still probes every peer"; exit 1; fi
+          if grep -qF 'probePeerPassword' flutter/lib/desktop/widgets/lan_scan.dart; then echo "[FAIL] lan_scan.dart: password probe is still there"; v630_gate_fail; fi
+          if grep -qF 'probeCandidate' flutter/lib/desktop/widgets/wall_import.dart; then echo "[FAIL] wall_import.dart: import still probes every peer"; v630_gate_fail; fi
           grep -qF 'discoverLanPeers' flutter/lib/desktop/pages/screen_wall_page.dart || { echo "[FAIL] screen_wall_page.dart: scan does not call the discovery entry"; v630_gate_fail; }
           grep -qF 'kScreenWallViews' flutter/lib/desktop/pages/screen_wall_page.dart || { echo "[FAIL] screen_wall_page.dart: view modes missing"; v630_gate_fail; }
           grep -qF 'void _cycleView()' flutter/lib/desktop/pages/screen_wall_page.dart || { echo "[FAIL] screen_wall_page.dart: view cycle button missing"; v630_gate_fail; }
@@ -1496,7 +1496,7 @@ jobs:
           grep -qF "_onLoginAccepted" flutter/lib/desktop/widgets/mini_remote_view.dart || { echo "[FAIL] mini_remote_view.dart: peer-info login signal missing"; v630_gate_fail; }
           grep -qF "_peerInfoTimer" flutter/lib/desktop/widgets/mini_remote_view.dart || { echo "[FAIL] mini_remote_view.dart: peer-info poll missing"; v630_gate_fail; }
           grep -qF "devices ?? <WallDevice>[]" flutter/lib/desktop/pages/screen_wall_page.dart || { echo "[FAIL] screen_wall_page.dart: wall device list is still immutable"; v630_gate_fail; }
-          if grep -qF "this.devices = const []," flutter/lib/desktop/pages/screen_wall_page.dart; then echo "[FAIL] screen_wall_page.dart: devices still defaults to a const list"; exit 1; fi
+          if grep -qF "this.devices = const []," flutter/lib/desktop/pages/screen_wall_page.dart; then echo "[FAIL] screen_wall_page.dart: devices still defaults to a const list"; v630_gate_fail; fi
           grep -qF "_addAllScanned" flutter/lib/desktop/pages/screen_wall_page.dart || { echo "[FAIL] screen_wall_page.dart: scan rows are not actionable"; v630_gate_fail; }
           grep -qF "left = col * cellW;" flutter/lib/desktop/pages/screen_wall_page.dart || { echo "[FAIL] screen_wall_page.dart: cells are not packed to the top-left"; v630_gate_fail; }
           echo "[OK] v364: cell login verdict, growable wall, actionable scan rows"
@@ -1537,8 +1537,8 @@ jobs:
           grep -qF 'final maxH = H / rows;' flutter/lib/desktop/pages/screen_wall_page.dart || { echo "[FAIL] screen_wall_page.dart: row height still reserves spacing"; v630_gate_fail; }
           grep -qF 'left = col * cellW;' flutter/lib/desktop/pages/screen_wall_page.dart || { echo "[FAIL] screen_wall_page.dart: cells are not packed to the left edge"; v630_gate_fail; }
           grep -qF 'top = row * cellH;' flutter/lib/desktop/pages/screen_wall_page.dart || { echo "[FAIL] screen_wall_page.dart: cells are not packed to the top edge"; v630_gate_fail; }
-          if grep -qF 'const double gap' flutter/lib/desktop/pages/screen_wall_page.dart; then echo "[FAIL] screen_wall_page.dart: cell spacing is back"; exit 1; fi
-          if grep -qF 'final blockH = rows * cellH' flutter/lib/desktop/pages/screen_wall_page.dart; then echo "[FAIL] screen_wall_page.dart: cell block is still centred"; exit 1; fi
+          if grep -qF 'const double gap' flutter/lib/desktop/pages/screen_wall_page.dart; then echo "[FAIL] screen_wall_page.dart: cell spacing is back"; v630_gate_fail; fi
+          if grep -qF 'final blockH = rows * cellH' flutter/lib/desktop/pages/screen_wall_page.dart; then echo "[FAIL] screen_wall_page.dart: cell block is still centred"; v630_gate_fail; fi
           echo "[OK] v365: password box is topmost and owns the keyboard, cells pack top-left with no gaps"
       - name: Screen wall six-slot columns, keyed cells, LAN address dial (v366)
         if: inputs.screen_wall == 'true' && env.UI_VARIANT == 'control_custom'
@@ -1557,7 +1557,7 @@ jobs:
           # paid the whole id ladder. The discovery table is the fallback now,
           # and the cell title shows the address it actually dials.
           grep -qF 'int _colsForView(int view) => view >= 6 ? 3 : (view >= 4 ? 2 : 1);' flutter/lib/desktop/pages/screen_wall_page.dart || { echo "[FAIL] screen_wall_page.dart: six-slot view still reports two columns"; v630_gate_fail; }
-          if grep -qF 'view >= 9 ? 3 : (view >= 4 ? 2 : 1)' flutter/lib/desktop/pages/screen_wall_page.dart; then echo "[FAIL] screen_wall_page.dart: old column rule is back"; exit 1; fi
+          if grep -qF 'view >= 9 ? 3 : (view >= 4 ? 2 : 1)' flutter/lib/desktop/pages/screen_wall_page.dart; then echo "[FAIL] screen_wall_page.dart: old column rule is back"; v630_gate_fail; fi
           grep -qF "key: ValueKey('cell_" flutter/lib/desktop/pages/screen_wall_page.dart || { echo "[FAIL] screen_wall_page.dart: cells are unkeyed, deleting one re-dials the tail"; v630_gate_fail; }
           grep -qF "key: ValueKey('\${d.id}#\$dial#" flutter/lib/desktop/pages/screen_wall_page.dart || { echo "[FAIL] screen_wall_page.dart: cell key ignores the dialled address"; v630_gate_fail; }
           grep -qF 'final dial = ip.isNotEmpty ? ip : d.id;' flutter/lib/desktop/pages/screen_wall_page.dart || { echo "[FAIL] screen_wall_page.dart: cell does not dial the discovered address"; v630_gate_fail; }
@@ -1587,14 +1587,14 @@ jobs:
           grep -qF '_appType == kAppTypeDesktopScreenWall)' flutter/lib/models/native_model.dart \
             || { echo "[FAIL] v367: screen wall app type is not part of the channel name"; v630_gate_fail; }
           if grep -qF 'kAppTypeDesktopRemote ?' flutter/lib/models/native_model.dart; then
-            echo "[FAIL] v367: old single-line channel expression is back"; exit 1;
+            echo "[FAIL] v367: old single-line channel expression is back"; v630_gate_fail;
           fi
           grep -qF 'String _resolveNickname(String id)' flutter/lib/desktop/pages/screen_wall_page.dart \
             || { echo "[FAIL] v367: address-book nickname lookup missing"; v630_gate_fail; }
           grep -qF 'name: _cellTitle(d.id, ip),' flutter/lib/desktop/pages/screen_wall_page.dart \
             || { echo "[FAIL] v367: cell title still prefers the address over the nickname"; v630_gate_fail; }
           if grep -qF 'name: ip.isNotEmpty ? ip :' flutter/lib/desktop/pages/screen_wall_page.dart; then
-            echo "[FAIL] v367: address-over-nickname title is back"; exit 1;
+            echo "[FAIL] v367: address-over-nickname title is back"; v630_gate_fail;
           fi
           grep -qF 'return ip.isNotEmpty ? ip : id;' flutter/lib/desktop/pages/screen_wall_page.dart \
             || { echo "[FAIL] v367: title no longer falls back address -> id"; v630_gate_fail; }
@@ -1632,14 +1632,14 @@ jobs:
           grep -qF 'const double kWallToolbarGap = 14;' flutter/lib/desktop/pages/screen_wall_page.dart \
             || { echo "[FAIL] v369: wall toolbar gap constant missing"; v630_gate_fail; }
           if grep -qF 'kScreenWallToolbarGap * 2' flutter/lib/desktop/widgets/mini_remote_view.dart; then
-            echo "[FAIL] v369: uneven 2x icon gap is back in the cell toolbar"; exit 1;
+            echo "[FAIL] v369: uneven 2x icon gap is back in the cell toolbar"; v630_gate_fail;
           fi
           # Cells fill their slot now. The old "keep the cell at 16:9 and shrink
           # the grid" rule left a 248 px black band on the right in 4 view.
           grep -qF 'final cellW = slotW;' flutter/lib/desktop/pages/screen_wall_page.dart \
             || { echo "[FAIL] v369: cells no longer fill their slot"; v630_gate_fail; }
           if grep -qF 'cellW = (cellH - kCellToolbarHeight) * 16 / 9;' flutter/lib/desktop/pages/screen_wall_page.dart; then
-            echo "[FAIL] v369: old shrink-to-fit cell rule is back"; exit 1;
+            echo "[FAIL] v369: old shrink-to-fit cell rule is back"; v630_gate_fail;
           fi
           echo "[OK] v369: cell actions, wall tools, one icon pitch, cells fill the slot"
 
@@ -1669,7 +1669,7 @@ jobs:
           # Task manager is a keystroke into the live wall session now, not a
           # terminal window: Ctrl+Shift+Esc needs no SendSAS and no new FFI.
           if grep -qF '_openTerminalCommand(d, command:' "$W"; then
-            echo "[FAIL] v370: task manager still goes through a terminal window"; exit 1;
+            echo "[FAIL] v370: task manager still goes through a terminal window"; v630_gate_fail;
           fi
           grep -qF "name: 'VK_ESCAPE'" "$W" \
             || { echo "[FAIL] v370: Ctrl+Shift+Esc keystroke missing"; v630_gate_fail; }
@@ -1704,7 +1704,7 @@ jobs:
           grep -qF 'select_ok(probes)' src/client.rs \
             || { echo "[FAIL] v370: udp probe is not parallel"; v630_gate_fail; }
           if grep -qF "'probe: for wait_ms" src/client.rs; then
-            echo "[FAIL] v370: sequential udp probe is back"; exit 1;
+            echo "[FAIL] v370: sequential udp probe is back"; v630_gate_fail;
           fi
           grep -qF 'pub fn local_mac' src/lan.rs \
             || { echo "[FAIL] v370: local_mac missing"; v630_gate_fail; }
@@ -1750,7 +1750,7 @@ jobs:
           grep -qF "translate('Running')" "$A" \
             || { echo "[FAIL] v371: running label missing"; v630_gate_fail; }
           if grep -qF 'width: 620,' "$A"; then
-            echo "[FAIL] v371: launcher is still 620 wide"; exit 1;
+            echo "[FAIL] v371: launcher is still 620 wide"; v630_gate_fail;
           fi
           # [v372] Size and progress moved: the launcher is an OS window now
           # (fixed 560x460, set by multi_window_manager) and progress travels
@@ -1771,12 +1771,12 @@ jobs:
           grep -qF 'for wait_ms in [800u64, 2000u64]' src/client.rs \
             || { echo "[FAIL] v371: probe round two is not 2 s"; v630_gate_fail; }
           if grep -qF '[800u64, 4000u64]' src/client.rs; then
-            echo "[FAIL] v371: probe round two is still 4 s"; exit 1;
+            echo "[FAIL] v371: probe round two is still 4 s"; v630_gate_fail;
           fi
           grep -qF 'connect_tcp_local(addr, None, 5_000)' src/client.rs \
             || { echo "[FAIL] v371: direct tcp fallback is not 5 s"; v630_gate_fail; }
           if grep -qF 'connect_tcp_local(addr, None, CONNECT_TIMEOUT)' src/client.rs; then
-            echo "[FAIL] v371: direct tcp fallback still uses CONNECT_TIMEOUT"; exit 1;
+            echo "[FAIL] v371: direct tcp fallback still uses CONNECT_TIMEOUT"; v630_gate_fail;
           fi
           echo "[OK] v371: 2 s probe round two, 5 s direct tcp fallback"
 
@@ -1800,14 +1800,14 @@ jobs:
           grep -qF 'width: 232,' "$W" \
             || { echo "[FAIL] v372: sidebar is not back to 232"; v630_gate_fail; }
           if grep -qF 'width: 116,' "$W"; then
-            echo "[FAIL] v372: sidebar is still halved"; exit 1;
+            echo "[FAIL] v372: sidebar is still halved"; v630_gate_fail;
           fi
           # Address book groups must be loaded by their own function, not from
           # inside the _abPeers fallback branch.
           grep -qF 'Future<void> _loadAbGroups() async' "$W" \
             || { echo "[FAIL] v372: no independent address book group loader"; v630_gate_fail; }
           if ! sed -n '/Future<void> _loadAbGroups() async/,/^  }/p' "$W" | grep -qF '_abGroups = groups'; then
-            echo "[FAIL] v372: address book groups are never assigned"; exit 1;
+            echo "[FAIL] v372: address book groups are never assigned"; v630_gate_fail;
           fi
           grep -qF '_buildAbGroupList(ctx, setDlgState, abExpanded)' "$W" \
             || { echo "[FAIL] v372: address book not wired to the group list"; v630_gate_fail; }
@@ -1867,7 +1867,7 @@ jobs:
           grep -qF '>= SEC10 {' src/client/io_loop.rs \
             || { echo "[FAIL] v372: client watchdog is not 10 s"; v630_gate_fail; }
           if grep -qF '>= SEC30 {' src/client/io_loop.rs; then
-            echo "[FAIL] v372: client watchdog is still 30 s"; exit 1;
+            echo "[FAIL] v372: client watchdog is still 30 s"; v630_gate_fail;
           fi
           grep -qF 'if resend_test_delay && !(conn.port_forward_socket.is_some() && conn.authorized) {' src/server/connection.rs \
             || { echo "[FAIL] v372: TestDelay resend guard missing"; v630_gate_fail; }
@@ -1901,10 +1901,10 @@ jobs:
           grep -qF 'Future<List<WallAbGroup>> _fetchAbGroupsFromApi()' "$W" \
             || { echo "[FAIL] v373: no api address book loader"; v630_gate_fail; }
           if ! sed -n '/Future<void> _loadAbGroups() async {/,/^  }/p' "$W" | grep -qF '_fetchAbGroupsFromApi()'; then
-            echo "[FAIL] v373: the wall still loads groups from the cache"; exit 1;
+            echo "[FAIL] v373: the wall still loads groups from the cache"; v630_gate_fail;
           fi
           if grep -qF 'bind.mainClearAb' "$W"; then
-            echo "[FAIL] v373: the wall must never clear the address book"; exit 1;
+            echo "[FAIL] v373: the wall must never clear the address book"; v630_gate_fail;
           fi
           # The ladder from the field: now, 3, 6, 12, 20, 60, then every 5 min.
           grep -qF 'static const List<int> _kRetryLadderSeconds = <int>[0, 3, 6, 12, 20, 60];' "$W" \
@@ -1914,7 +1914,7 @@ jobs:
           grep -qF '_kAttemptTimeout = Duration(seconds: 20)' "$W" \
             || { echo "[FAIL] v373: no per-attempt watchdog"; v630_gate_fail; }
           if grep -qF '_retryTimers' "$W"; then
-            echo "[FAIL] v373: per-device retry timers still present"; exit 1;
+            echo "[FAIL] v373: per-device retry timers still present"; v630_gate_fail;
           fi
           # One reconciler drives every attempt, so a cell that reports nothing
           # cannot stop the ladder.
@@ -2639,8 +2639,8 @@ jobs:
           [ "$_v334_floor" -eq 4 ] || { echo "[FAIL] v334: expected 4 peer_ver_floor refs, got $_v334_floor"; v630_gate_fail; }
           grep -qF "can_enable_overwrite_detection(peer_ver_floor);" src/client/io_loop.rs || { echo "[FAIL] v334: od gates must consume the floored value"; v630_gate_fail; }
           grep -qF "is_support_resume," src/client/io_loop.rs || { echo "[FAIL] v334: NeedConfirm input must drop job.is_resume"; v630_gate_fail; }
-          grep -qF "is_support_resume && job.is_resume" src/client/io_loop.rs && { echo "[FAIL] v334: old NeedConfirm arg still present"; exit 1; }
-          grep -qF "if digest.is_identical && job.is_resume {" src/client/io_loop.rs && { echo "[FAIL] v334: old sender resume condition still present"; exit 1; }
+          grep -qF "is_support_resume && job.is_resume" src/client/io_loop.rs && { echo "[FAIL] v334: old NeedConfirm arg still present"; v630_gate_fail; }
+          grep -qF "if digest.is_identical && job.is_resume {" src/client/io_loop.rs && { echo "[FAIL] v334: old sender resume condition still present"; v630_gate_fail; }
           _v334_res=$(grep -c "&& digest.transferred_size > 0" src/client/io_loop.rs)
           [ "$_v334_res" -ge 2 ] || { echo "[FAIL] v334: expected >=2 resume-offset sites, got $_v334_res"; v630_gate_fail; }
           echo "[OK] v334: peer-version floor + fresh-job resume in place"
@@ -2691,7 +2691,7 @@ jobs:
           grep -q "qr-payload-force" src/qr_payload.rs || { echo "[FAIL] qr_payload.rs is missing the force-refresh branch"; v630_gate_fail; }
           grep -q "fn join_qr_html" src/qr_payload.rs || { echo "[FAIL] qr_payload.rs is missing the join_qr_html helper"; v630_gate_fail; }
           grep -q 'Config::get_option("api-server")' src/qr_payload.rs || { echo "[FAIL] qr_payload.rs does not read the api-server option (v140)"; v630_gate_fail; }
-          if grep -q "custom-rendezvous-server" src/qr_payload.rs; then echo "[FAIL] qr_payload.rs still falls back to the rendezvous server (v140 dropped it)"; exit 1; fi
+          if grep -q "custom-rendezvous-server" src/qr_payload.rs; then echo "[FAIL] qr_payload.rs still falls back to the rendezvous server (v140 dropped it)"; v630_gate_fail; fi
           grep -q "prod-line v140" src/qr_payload.rs || { echo "[FAIL] qr_payload.rs base_url is not the v140 api-server chain"; v630_gate_fail; }
           grep -q "if (isIncomingOnly) const _ConnectionQrBoard()," flutter/lib/desktop/pages/desktop_home_page.dart || { echo "[FAIL] QR band is not mounted on the incoming-only branch"; v630_gate_fail; }
           grep -q "class _ConnectionQrBoard extends StatefulWidget" flutter/lib/desktop/pages/desktop_home_page.dart || { echo "[FAIL] desktop_home_page.dart is missing the _ConnectionQrBoard widget"; v630_gate_fail; }
@@ -3115,7 +3115,7 @@ jobs:
           python3 patches/privacy/patch_broker_name-standard.py .
           grep -q "Broker.exe" src/privacy_mode/win_topmost_window.rs || { echo "[FAIL] v385: broker name not injected"; v630_gate_fail; }
           if grep -q "RuntimeBroker_rustdesk" src/privacy_mode/win_topmost_window.rs; then
-            echo "[FAIL] v385: old broker name still present"; exit 1
+            echo "[FAIL] v385: old broker name still present"; v630_gate_fail
           fi
 
       - name: Portable prefix, direct install copy (v386, CRT reverted in v388)
@@ -3159,7 +3159,7 @@ jobs:
           grep -q "brandExeDir()" flutter/lib/common.dart || { echo "[FAIL] v387: exe dir helper missing"; v630_gate_fail; }
           grep -q "_externalLogoFile(" flutter/lib/common.dart || { echo "[FAIL] v387: external logo lookup missing"; v630_gate_fail; }
           if grep -q "'assets/logo.png'" flutter/lib/common/widgets/connection_page_title.dart; then
-            echo "[FAIL] v387: bundled logo reference left on the connection page"; exit 1
+            echo "[FAIL] v387: bundled logo reference left on the connection page"; v630_gate_fail
           fi
 
       - name: Brand icons follow the brand folder (v388)
@@ -3291,7 +3291,7 @@ jobs:
           python3 patches/security/patch_linux_otp_http_alias-standard.py .
           if grep -q "utils/http_service.dart' as http;" ./flutter/lib/common/widgets/peer_card.dart \
              && grep -q "package:http/http.dart' as http;" ./flutter/lib/common/widgets/peer_card.dart; then
-            echo "[FAIL] v131: peer_card.dart still binds two libraries to 'http' (ambiguous)"; exit 1
+            echo "[FAIL] v131: peer_card.dart still binds two libraries to 'http' (ambiguous)"; v630_gate_fail
           fi
           grep -q "http.post(" ./flutter/lib/common/widgets/peer_card.dart || { echo "[FAIL] v131: no http.post() left in peer_card.dart"; v630_gate_fail; }
           grep -q "_requestOtp" ./flutter/lib/common/widgets/peer_card.dart || { echo "[FAIL] v131: OTP helper (_requestOtp) missing"; v630_gate_fail; }
@@ -3615,15 +3615,15 @@ jobs:
           fi
           if awk '/Future<void> _irohDirectConnect\(/{f=1} f{print} f&&/^  }$/{exit}' ./flutter/lib/common/widgets/peer_card.dart | grep -q "mainForgetPassword"; then
             echo "[FAIL] v119: _irohDirectConnect still deletes the saved password"
-            exit 1
+            v630_gate_fail
           fi
           if grep -q "iroh_node_id_to_rustdesk_password" src/client.rs; then
             echo "[FAIL] v119: iroh saved-password fallback must be removed from client.rs"
-            exit 1
+            v630_gate_fail
           fi
           if grep -q "Saved password FIRST" ./flutter/lib/common/widgets/peer_card.dart; then
             echo "[FAIL] v117-revert: iroh saved-password-first must be removed"
-            exit 1
+            v630_gate_fail
           fi
 
       - name: Neutral ALPN for the standard iroh transport (v599, standard)
@@ -3656,14 +3656,14 @@ jobs:
           grep -q "LAN_ULTRA_IMAGE_QUALITY" ./src/client.rs || { echo "[FAIL] v116 lan quality missing in client.rs"; v630_gate_fail; }
           grep -q "kOptionImageSharpening" ./flutter/lib/common/widgets/dialog.dart || { echo "[FAIL] v116 sharpening slider missing in custom-quality dialog"; v630_gate_fail; }
           grep -q "saveSharpening" ./flutter/lib/common/widgets/dialog.dart || { echo "[FAIL] v116 sharpening persistence missing in custom-quality dialog"; v630_gate_fail; }
-          if grep -q "imageSharpeningDialog" ./flutter/lib/common/widgets/toolbar.dart; then echo "[FAIL] v116 sharpening must not sit in the action menu"; exit 1; fi
+          if grep -q "imageSharpeningDialog" ./flutter/lib/common/widgets/toolbar.dart; then echo "[FAIL] v116 sharpening must not sit in the action menu"; v630_gate_fail; fi
           grep -q "apply_image_sharpening" ./src/client.rs || { echo "[FAIL] v116 sharpening filter missing in client.rs"; v630_gate_fail; }
           # [v118] The sharpening knob must use the same row layout as the
           # bitrate / FPS rows (slider3/value1/label2) and the grey tip
           # paragraph must be gone. The layout token is the only searchable
           # proof that the row was restyled instead of left full-width.
           grep -q "slider3/value1/label2" ./flutter/lib/common/widgets/setting_widgets.dart || { echo "[FAIL] v118: sharpening row layout not restyled"; v630_gate_fail; }
-          if grep -q "Image sharpening tip" ./flutter/lib/common/widgets/dialog.dart; then echo "[FAIL] v118: sharpening tip paragraph must be removed"; exit 1; fi
+          if grep -q "Image sharpening tip" ./flutter/lib/common/widgets/dialog.dart; then echo "[FAIL] v118: sharpening tip paragraph must be removed"; v630_gate_fail; fi
 
       # [v380] A screen-wall cell must not write the peer's settings back to
       # disk. The cell forces its own quality and view style for bandwidth
@@ -3732,10 +3732,10 @@ jobs:
           printf '%s' "$NICK" | grep -qF 'if (p.alias.isNotEmpty) return p.alias;' \
             || { echo "[FAIL] v381: the live address-book alias lookup is gone"; v630_gate_fail; }
           if printf '%s' "$NICK" | grep -qF 'username.isNotEmpty'; then
-            echo "[FAIL] v381: the cell title still falls back to the account name"; exit 1
+            echo "[FAIL] v381: the cell title still falls back to the account name"; v630_gate_fail
           fi
           if printf '%s' "$NICK" | grep -qF 'hostname.isNotEmpty'; then
-            echo "[FAIL] v381: the cell title still falls back to the host name"; exit 1
+            echo "[FAIL] v381: the cell title still falls back to the host name"; v630_gate_fail
           fi
           echo "[OK] v381: scan list carries dialable peers only, titles use the alias only"
 
@@ -3774,7 +3774,7 @@ jobs:
             || { echo "[FAIL] v382: expected exactly one I420 pin"; v630_gate_fail; }
           test "$(grep -cF 'decoding.prefer_chroma = Chroma::I444.into();' "$C")" -eq 1 \
             || { echo "[FAIL] v382: the v116 I444 branch must stay intact for non-wall sessions"; v630_gate_fail; }
-          python3 - "$C" <<'PY' || exit 1
+          python3 - "$C" <<'PY' || v630_gate_fail
           import sys
           s = open(sys.argv[1], encoding='utf-8').read()
           i = s.find('fn get_supported_decoding')
@@ -3817,7 +3817,7 @@ jobs:
             || { echo "[FAIL] v383: the capturer constructor ignores the flag"; v630_gate_fail; }
           test "$(grep -cF 'scrap::dxgi::set_force_gdi(true);' "$VS")" -eq 2 \
             || { echo "[FAIL] v383: expected exactly two trigger points"; v630_gate_fail; }
-          python3 - "$VS" <<'PY' || exit 1
+          python3 - "$VS" <<'PY' || v630_gate_fail
           import sys
           s = open(sys.argv[1], encoding='utf-8').read()
           i = s.find('fn get_capturer_monitor')
@@ -3864,10 +3864,10 @@ jobs:
           grep -qF 'Duration(milliseconds: 15000 + widget.openDelayMs), _onConnectTimeout);' "$M" \
             || { echo "[FAIL] v383: the connect budget ignores the staggered dial"; v630_gate_fail; }
           if grep -qF 'Timer(const Duration(seconds: 15), () async {' "$M"; then
-            echo "[FAIL] v383: the old inline 15 s verdict is back"; exit 1
+            echo "[FAIL] v383: the old inline 15 s verdict is back"; v630_gate_fail
           fi
           if grep -qF 'logged in but no picture after 15s' "$M"; then
-            echo "[FAIL] v383: the old 15 s verdict is still there"; exit 1
+            echo "[FAIL] v383: the old 15 s verdict is still there"; v630_gate_fail
           fi
           grep -qF "'Getting Picture'" "$M" \
             || { echo "[FAIL] v383: the cell never says it is getting a picture"; v630_gate_fail; }
@@ -4360,7 +4360,7 @@ jobs:
           grep -qF "[v342 view-only-unlock-toolbar]" flutter/lib/desktop/widgets/remote_toolbar.dart || { echo "[FAIL] v342: remote_toolbar gates not unlocked"; v630_gate_fail; }
           grep -qF "[v342 view-only-unlock-toolbar]" flutter/lib/common/widgets/toolbar.dart || { echo "[FAIL] v342: toolbar gates not unlocked"; v630_gate_fail; }
           grep -qF "evenodd" flutter/assets/view_camera.svg || { echo "[FAIL] v342: view_camera.svg is not the round webcam"; v630_gate_fail; }
-          python3 - <<'PY' || exit 1
+          python3 - <<'PY' || v630_gate_fail
           import os
           import sys
           rt = open('flutter/lib/desktop/widgets/remote_toolbar.dart', encoding='utf-8').read()
@@ -4527,7 +4527,7 @@ jobs:
           grep -qF "AiBuddyPanel(ffi: _ffi)" flutter/lib/desktop/pages/remote_page.dart || { echo "[FAIL] v346: assistant panel widget missing"; v630_gate_fail; }
           grep -qF "class _AiBuddyButton extends StatelessWidget" flutter/lib/desktop/widgets/remote_toolbar.dart || { echo "[FAIL] v346: assistant toolbar button missing"; v630_gate_fail; }
           grep -qF "toolbarItems.add(_AiBuddyButton(" flutter/lib/desktop/widgets/remote_toolbar.dart || { echo "[FAIL] v346: assistant button not registered"; v630_gate_fail; }
-          python3 - <<'PY' || exit 1
+          python3 - <<'PY' || v630_gate_fail
           import sys
           s = open('flutter/lib/desktop/widgets/remote_toolbar.dart', encoding='utf-8').read()
           order = ['_ScreenshotButton(', '_AiBuddyButton(', '_RecordMenu(']
@@ -4559,7 +4559,7 @@ jobs:
           grep -qF "class AiAttachment" flutter/lib/ai/ai_models.dart || { echo "[FAIL] v347: attachment model missing"; v630_gate_fail; }
           grep -qF "aiClassify" flutter/lib/ai/ai_attach.dart || { echo "[FAIL] v347: attachment classifier missing"; v630_gate_fail; }
           grep -qF "image_url" flutter/lib/ai/ai_agent.dart || { echo "[FAIL] v347: vision part not sent"; v630_gate_fail; }
-          python3 - <<'PY' || exit 1
+          python3 - <<'PY' || v630_gate_fail
           import sys
           s = open('flutter/lib/ai/ai_page.dart', encoding='utf-8').read()
           a = s.find('Icons.add_photo_alternate_outlined')
@@ -4587,7 +4587,7 @@ jobs:
           grep -qF "focusedErrorBorder" flutter/lib/ai/ai_page.dart || { echo "[FAIL] v349: not every field state pins the fill"; v630_gate_fail; }
           grep -qF "_modelSuggest" flutter/lib/ai/ai_page.dart || { echo "[FAIL] v349: model autocomplete missing"; v630_gate_fail; }
           grep -qF "kAiOptionModels" flutter/lib/ai/ai_settings.dart || { echo "[FAIL] v349: model cache missing"; v630_gate_fail; }
-          python3 - <<'PY' || exit 1
+          python3 - <<'PY' || v630_gate_fail
           import sys
           page = open('flutter/lib/ai/ai_page.dart', encoding='utf-8').read()
           if 'fillColor: _kInputBg' not in page:
@@ -4604,7 +4604,7 @@ jobs:
           grep -qF "backgroundColor: _kDialogBg" flutter/lib/ai/ai_page.dart || { echo "[FAIL] v350: settings card is not dark"; v630_gate_fail; }
           grep -qF "surfaceTintColor: Colors.transparent" flutter/lib/ai/ai_page.dart || { echo "[FAIL] v350: M3 tint still washes the card"; v630_gate_fail; }
           grep -qF "_kLabelFg" flutter/lib/ai/ai_page.dart || { echo "[FAIL] v350: labels not re-coloured for dark"; v630_gate_fail; }
-          python3 - <<'PY' || exit 1
+          python3 - <<'PY' || v630_gate_fail
           import sys
           raw = open('flutter/lib/ai/ai_page.dart', encoding='utf-8').read()
           page = '\n'.join(l for l in raw.splitlines() if not l.strip().startswith('//'))
@@ -4630,7 +4630,7 @@ jobs:
           grep -qF "aiRiskFamily" flutter/lib/ai/ai_tools.dart || { echo "[FAIL] v352: risk family lookup missing"; v630_gate_fail; }
           grep -qF "family != _approveFamily" flutter/lib/ai/ai_agent.dart || { echo "[FAIL] v352: approved command is asked again"; v630_gate_fail; }
           grep -qF "final Set<int> _openCards" flutter/lib/ai/ai_page.dart || { echo "[FAIL] v352: tool cards are not collapsible"; v630_gate_fail; }
-          python3 - <<'PY' || exit 1
+          python3 - <<'PY' || v630_gate_fail
           import sys
           page = open('flutter/lib/ai/ai_page.dart', encoding='utf-8').read()
           if 'maxWidth: 330' in page:
@@ -4683,7 +4683,7 @@ jobs:
               sys.exit(1)
           PY
           grep -qF "_copyIcon" flutter/lib/ai/ai_page.dart || { echo "[FAIL] v348: copy button missing"; v630_gate_fail; }
-          python3 - <<'PY' || exit 1
+          python3 - <<'PY' || v630_gate_fail
           import sys
           page = open('flutter/lib/ai/ai_page.dart', encoding='utf-8').read()
           if 'labelText:' in page:
@@ -4889,7 +4889,7 @@ jobs:
           grep -qF "demote_ipv6_for" libs/hbb_common/src/socket_client.rs || { echo "[FAIL] socket_client.rs missing the v465 IPv6 demotion API"; v630_gate_fail; }
           grep -qF "local_has_global_ipv6" libs/hbb_common/src/socket_client.rs || { echo "[FAIL] socket_client.rs: v465 still gates on bind-only local_has_ipv6"; v630_gate_fail; }
           grep -qF "demote_ipv6_for" src/rendezvous_mediator.rs || { echo "[FAIL] rendezvous_mediator.rs: v465 never demotes a dead v6 path"; v630_gate_fail; }
-          if grep -qF "local_has_ipv6()" libs/hbb_common/src/socket_client.rs; then echo "[FAIL] socket_client.rs: the bind-only local_has_ipv6() probe survived v465"; exit 1; fi
+          if grep -qF "local_has_ipv6()" libs/hbb_common/src/socket_client.rs; then echo "[FAIL] socket_client.rs: the bind-only local_has_ipv6() probe survived v465"; v630_gate_fail; fi
           echo "[OK] V100 rendezvous family-match (IPv6 preferred, default-on DNS probe)"
 
       - name: Rendezvous family-match settings toggle (v100 UI)
@@ -4931,7 +4931,7 @@ jobs:
           # working. Guard the SHAPE, not just the presence of the hook.
           grep -q "final fid = trimID(id);" ./flutter/lib/common.dart || { echo "[FAIL] v177: auto-iroh must key off the raw id (trimID)"; v630_gate_fail; }
           if grep -q "final fid = formatID(id);" ./flutter/lib/common.dart; then
-            echo "[FAIL] v177: auto-iroh still keyed off the display formatter (formatID)"; exit 1
+            echo "[FAIL] v177: auto-iroh still keyed off the display formatter (formatID)"; v630_gate_fail
           fi
           grep -q "if (autoNodeId.isNotEmpty) {" ./flutter/lib/common.dart || { echo "[FAIL] v177: auto-iroh must not wipe a known NodeId on an empty lookup"; v630_gate_fail; }
           # [v175] same translate() path as the family-match toggle: the key and
@@ -4974,7 +4974,7 @@ jobs:
           grep -qF "float cpu_usage = 10;" libs/hbb_common/protos/message.proto || { echo "[FAIL] v338: TestDelay cpu_usage field missing"; v630_gate_fail; }
           grep -qF "sys_usage::sample()" src/server/connection.rs || { echo "[FAIL] v338: server-side sample call missing"; v630_gate_fail; }
           grep -qF "cpu: if t.cpu_usage >= 0.0" src/ui_session_interface.rs || { echo "[FAIL] v338: handle_test_delay read missing"; v630_gate_fail; }
-          if grep -qF "sys_usage::sample()" src/client/io_loop.rs; then echo "[FAIL] v338: V337 client-side sampling still present"; exit 1; fi
+          if grep -qF "sys_usage::sample()" src/client/io_loop.rs; then echo "[FAIL] v338: V337 client-side sampling still present"; v630_gate_fail; fi
           grep -qF "pub cpu: Option<f32>," src/client/helper.rs || { echo "[FAIL] v338: QualityStatus cpu field missing"; v630_gate_fail; }
           grep -qF "pub gpu: Option<f32>," src/client/helper.rs || { echo "[FAIL] v338: QualityStatus gpu field missing"; v630_gate_fail; }
           grep -qF "pub mod sys_usage;" src/client.rs || { echo "[FAIL] v338: sys_usage module not registered"; v630_gate_fail; }
@@ -4985,8 +4985,8 @@ jobs:
           grep -qF '_row("处理器"' flutter/lib/common/widgets/overlay.dart || { echo "[FAIL] v338: overlay 处理器 row missing"; v630_gate_fail; }
           grep -qF '_row("显卡"' flutter/lib/common/widgets/overlay.dart || { echo "[FAIL] v338: overlay 显卡 row missing"; v630_gate_fail; }
           [ "$(grep -c '_sysColor(' flutter/lib/common/widgets/overlay.dart)" -ge 5 ] || { echo "[FAIL] v338: _sysColor not wired to 5 rows"; v630_gate_fail; }
-          if grep -qF '_row("Chroma"' flutter/lib/common/widgets/overlay.dart; then echo "[FAIL] v338: old Chroma label still present"; exit 1; fi
-          if grep -qF '_row("Speed"' flutter/lib/common/widgets/overlay.dart; then echo "[FAIL] v338: old Speed label still present"; exit 1; fi
+          if grep -qF '_row("Chroma"' flutter/lib/common/widgets/overlay.dart; then echo "[FAIL] v338: old Chroma label still present"; v630_gate_fail; fi
+          if grep -qF '_row("Speed"' flutter/lib/common/widgets/overlay.dart; then echo "[FAIL] v338: old Speed label still present"; v630_gate_fail; fi
           # row order must be label-length ascending (shortest first)
           python3 - <<'PY'
           import re, sys
@@ -5075,7 +5075,7 @@ jobs:
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
             echo "[FAIL] flutter analyze reported Dart errors - see the job summary"
-            exit 1
+            v630_gate_fail
           fi
           echo "[OK] flutter analyze clean (no Dart errors)"
           cd ..
@@ -5879,7 +5879,7 @@ jobs:
             || { echo "[FAIL] v585: native_model.dart still opens the old dll"; v630_gate_fail; }
           if grep -rn 'librustdesk' flutter/windows/runner/main.cpp flutter/lib/models/native_model.dart; then
             echo "[FAIL] v585: a librustdesk literal survives - the exe will not start"
-            exit 1
+            v630_gate_fail
           fi
 
           # [v607] Fixed core identity = nnDesk.dll.  This is an exclusive
@@ -5894,7 +5894,7 @@ jobs:
           grep -qF 'RENAME nnDesk.dll' flutter/windows/CMakeLists.txt \
             || { echo "[FAIL] v607: windows CMakeLists does not rename nnDesk.dll"; v630_gate_fail; }
           if grep -rn 'libcore\|librustdesk' flutter/windows/runner/main.cpp flutter/lib/models/native_model.dart Cargo.toml flutter/windows/CMakeLists.txt; then
-            echo "[FAIL] v607: an old core literal survived"; exit 1
+            echo "[FAIL] v607: an old core literal survived"; v630_gate_fail
           fi
           echo "[OK] v607 core identity = nnDesk"
 
@@ -6788,7 +6788,7 @@ jobs:
           set -e
           if [ ! -d "./_release_src" ]; then
             echo "[FAIL] v315: ./_release_src missing (snapshot step did not run?)"
-            exit 1
+            v630_gate_fail
           fi
           # [v315-fix] Structure gate: a real snapshot must contain the
           # source roots plus the placeholder README. Catches a wrong
@@ -6826,7 +6826,7 @@ jobs:
           SZ="$(du -m "$ZIP" | cut -f1)"
           if [ "$SZ" -gt 60 ]; then
             echo "[FAIL] v315: source zip is ${SZ}MB (>60MB), likely a leak"
-            exit 1
+            v630_gate_fail
           fi
           echo "SOURCE_ZIP=$ZIP" >> "$GITHUB_ENV"
           ls -lh "$ZIP"
@@ -6926,7 +6926,7 @@ jobs:
           fi
           if [ "$rc_exe" -ne 0 ] || [ "$rc_msi" -ne 0 ]; then
             echo "[FAIL] file server upload failed (EXE rc=$rc_exe, MSI rc=$rc_msi)"
-            exit 1
+            v630_gate_fail
           fi
           echo "[OK] both artifacts uploaded to file server"
            
