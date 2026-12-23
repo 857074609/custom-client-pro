@@ -228,13 +228,17 @@ jobs:
           echo "[OK] invite Dart module + brand.dart installed (watcher not started)"
 
       - name: Apply activate_os no-right-click patch
+        shell: bash
         run: python3 patches/input/patch_activate_os_fix-standard.py .
       - name: Apply connection text patch
+        shell: bash
         run: python3 patches/ui/patch_connection_text-standard.py .
 
       - name: Apply clipboard session sync patch
+        shell: bash
         run: python3 patches/ui/patch_clipboard_session_sync-standard.py .
       - name: Apply audio playback refactor patch
+        shell: bash
         run: python3 patches/audio/patch_audio_playback_refactor-standard.py .
       
       - name: Report Status
@@ -2130,6 +2134,7 @@ jobs:
 
       
       - name: Apply patches for custom update
+        shell: bash
         if:  env.UPDATE_LINK != 'https://api.rustdesk.com/version/latest' || env.DOWNLOAD_LINK != 'https://rustdesk.com/download'
         run: |
           python3 patches/update/enable_custom_client_update-standard.py
@@ -2147,6 +2152,7 @@ jobs:
           python3 patches/update/fix_update_tip-standard.py
 
       - name: Apply patch for auto silent update
+        shell: bash
         if: ${{ fromJson(inputs.extras).auto_silent_update == 'true' && (env.UPDATE_LINK != 'https://api.rustdesk.com/version/latest' || env.DOWNLOAD_LINK != 'https://rustdesk.com/download') }}
         run: |
           python3 patches/update/patch_auto_silent_update-standard.py
@@ -2166,6 +2172,7 @@ jobs:
           grep -q "fn auto_open_main_window_after_install" src/core_main.rs || { echo "[FAIL] core_main.rs missing auto-open hook"; v630_gate_fail; }
 
       - name: Apply patches for fix__updateWindowSize
+        shell: bash
         if: ${{(env.UPDATE_LINK != 'https://api.rustdesk.com/version/latest' || env.DOWNLOAD_LINK != 'https://rustdesk.com/download') && inputs.ui_mode == 'false' }}
         run: |
           python3 patches/update/fix__updateWindowSize-standard.py
