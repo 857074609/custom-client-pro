@@ -119,7 +119,7 @@ jobs:
       version: '1.5.5'
       # [v630] exclusive patches branch upstream-155; keep patches_sha and the
       # Checkout patches scripts ref below in sync on every fix.
-      patches_sha: fac30fb39e1d22ad13aacb6b333fa28d8dd7440a
+      patches_sha: 6ecedb6506efcb9ee40c5193eeb901fdbb1ab1b4
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -195,7 +195,7 @@ jobs:
           path: patches 
           token: ${{ secrets.REPO }}
           # [v630] exclusive patches branch upstream-155 (must match generate-bridge.patches_sha)
-          ref: fac30fb39e1d22ad13aacb6b333fa28d8dd7440a
+          ref: 6ecedb6506efcb9ee40c5193eeb901fdbb1ab1b4
 
       - name: Apply 1.5.5 path compatibility shims (v630)
         shell: bash
@@ -895,11 +895,11 @@ jobs:
           # table to pick the right card.
           grep -q "handle(&c.text, Some(&self.ip))" src/server/connection.rs || { echo "[FAIL] connection.rs: student does not echo the teacher address"; v630_gate_fail; }
           grep -q "let bind_ip: Option<std::net::Ipv4Addr>" src/broadcast_push.rs || { echo "[FAIL] broadcast_push.rs: no explicit bind address"; v630_gate_fail; }
-          [ "$(grep -c 'push_event(peer, \"viewer_up\"' src/broadcast_push.rs)" = "1" ] || { echo "[FAIL] broadcast_push.rs: viewer_up verdict emitted more than once"; v630_gate_fail; }
+          [ "$(grep -c 'push_event(peer, \"viewer_up\"' src/broadcast_push.rs || true)" = "1" ] || { echo "[FAIL] broadcast_push.rs: viewer_up verdict emitted more than once"; v630_gate_fail; }
           # The reply handler must name the peer it was handed, an underscore
           # prefixed name leaves the body referring to a value that is not there.
           grep -q "pub fn handle_reply(text: &str, peer: &str)" src/broadcast_push.rs || { echo "[FAIL] broadcast_push.rs: reply handler must name its peer argument"; v630_gate_fail; }
-          [ "$(grep -c 'join_multicast_v4(&.*&Ipv4Addr::UNSPECIFIED)' src/broadcast_viewer.rs)" = "2" ] || { echo "[FAIL] broadcast_viewer.rs: multicast joins must borrow both the group and the interface"; v630_gate_fail; }
+          [ "$(grep -c 'join_multicast_v4(&.*&Ipv4Addr::UNSPECIFIED)' src/broadcast_viewer.rs || true)" = "2" ] || { echo "[FAIL] broadcast_viewer.rs: multicast joins must borrow both the group and the interface"; v630_gate_fail; }
            # [v356] process lifecycle: stop event + Ok(None) success + VP9 + watchdog
            grep -q "signal_stop_event" src/broadcast_push.rs || { echo "[FAIL] v356: stop event missing"; v630_gate_fail; }
            grep -q "reset_stop_event" src/broadcast_push.rs || { echo "[FAIL] v356: reset event missing"; v630_gate_fail; }
@@ -1153,7 +1153,7 @@ jobs:
             || { echo "[FAIL] v375: the multicast button is not called file distribution"; v630_gate_fail; }
           grep -qF "tip: translate('Send Files')," "$W" \
             || { echo "[FAIL] v375: the per-device button is not called send files"; v630_gate_fail; }
-          if [ "$(grep -c 'icon: Icons.upload_file,' "$W")" -ne 1 ]; then
+          if [ "$(grep -c 'icon: Icons.upload_file,' "$W" || true)" -ne 1 ]; then
             echo "[FAIL] v375: upload_file is still used by more than one button"; v630_gate_fail
           fi
           grep -qF '("Manifest received", "Manifest received", "已收到清单"),' patches/ui/patch_screen_wall-standard.py \
@@ -2633,15 +2633,15 @@ jobs:
           # Semantic guards (counts + absence of the old form, NOT text-match of
           # intermediate layout) so a later harmless reformat cannot false-FAIL.
           grep -qF "[v334]" src/client/io_loop.rs || { echo "[FAIL] v334: marker missing in io_loop.rs"; v630_gate_fail; }
-          _v334_m=$(grep -c "\[v334\]" src/client/io_loop.rs)
+          _v334_m=$(grep -c "\[v334\]" src/client/io_loop.rs || true)
           [ "$_v334_m" -eq 6 ] || { echo "[FAIL] v334: expected 6 markers, got $_v334_m"; v630_gate_fail; }
-          _v334_floor=$(grep -c "peer_ver_floor" src/client/io_loop.rs)
+          _v334_floor=$(grep -c "peer_ver_floor" src/client/io_loop.rs || true)
           [ "$_v334_floor" -eq 4 ] || { echo "[FAIL] v334: expected 4 peer_ver_floor refs, got $_v334_floor"; v630_gate_fail; }
           grep -qF "can_enable_overwrite_detection(peer_ver_floor);" src/client/io_loop.rs || { echo "[FAIL] v334: od gates must consume the floored value"; v630_gate_fail; }
           grep -qF "is_support_resume," src/client/io_loop.rs || { echo "[FAIL] v334: NeedConfirm input must drop job.is_resume"; v630_gate_fail; }
           grep -qF "is_support_resume && job.is_resume" src/client/io_loop.rs && { echo "[FAIL] v334: old NeedConfirm arg still present"; v630_gate_fail; }
           grep -qF "if digest.is_identical && job.is_resume {" src/client/io_loop.rs && { echo "[FAIL] v334: old sender resume condition still present"; v630_gate_fail; }
-          _v334_res=$(grep -c "&& digest.transferred_size > 0" src/client/io_loop.rs)
+          _v334_res=$(grep -c "&& digest.transferred_size > 0" src/client/io_loop.rs || true)
           [ "$_v334_res" -ge 2 ] || { echo "[FAIL] v334: expected >=2 resume-offset sites, got $_v334_res"; v630_gate_fail; }
           echo "[OK] v334: peer-version floor + fresh-job resume in place"
 
@@ -3376,17 +3376,17 @@ jobs:
           # of destroying its engine. Assert what must survive - a silent
           # skip leaves invitations dead while CI stays green.
           grep -q "pub mod invite_watch" ./src/lib.rs || { echo "[FAIL] v150: invite_watch module not declared"; v630_gate_fail; }
-          test $(grep -c "start_invite_watch_blocking" ./src/tray.rs) -eq 2 || { echo "[FAIL] v150: tray watcher call sites != 2"; v630_gate_fail; }
+          test $(grep -c "start_invite_watch_blocking" ./src/tray.rs || true) -eq 2 || { echo "[FAIL] v150: tray watcher call sites != 2"; v630_gate_fail; }
           grep -q "get_option_from_file" ./src/invite_watch.rs || { echo "[FAIL] v150: fresh token read missing"; v630_gate_fail; }
           grep -q "/api/invitation/incoming" ./src/invite_watch.rs || { echo "[FAIL] v150: incoming poll missing"; v630_gate_fail; }
           grep -q "windowManager.hide()" ./flutter/lib/desktop/pages/server_page.dart || { echo "[FAIL] v150: main window must hide on close"; v630_gate_fail; }
-          test $(grep -c "gFFI.close()" ./flutter/lib/desktop/pages/server_page.dart) -eq 1 || { echo "[FAIL] v150: engine teardown must remain macOS-only"; v630_gate_fail; }
+          test $(grep -c "gFFI.close()" ./flutter/lib/desktop/pages/server_page.dart || true) -eq 1 || { echo "[FAIL] v150: engine teardown must remain macOS-only"; v630_gate_fail; }
           grep -q "_runWithInviteDialogWidth" ./flutter/lib/common/invite.dart || { echo "[FAIL] v150: invite dialog window widen helper missing"; v630_gate_fail; }
           grep -q "inviteDialogWindowLocked" ./flutter/lib/common/invite.dart || { echo "[FAIL] v150: invite dialog window lock missing"; v630_gate_fail; }
           grep -q "inviteDialogWindowLocked" ./patches/ui/desktop_home_page_new.dart || { echo "[FAIL] v150: home page auto-size guard missing"; v630_gate_fail; }
           grep -q "setResizable(true)" ./flutter/lib/common/invite.dart || { echo "[FAIL] v150: resizable lift missing"; v630_gate_fail; }
           grep -q "_applyIrohPreference" ./flutter/lib/common/invite.dart || { echo "[FAIL] v150: invite iroh preference helper missing"; v630_gate_fail; }
-          test $(grep -c "_applyIrohPreference" ./flutter/lib/common/invite.dart) -eq 2 || { echo "[FAIL] v150: iroh preference must be applied on the main-window accept path"; v630_gate_fail; }
+          test $(grep -c "_applyIrohPreference" ./flutter/lib/common/invite.dart || true) -eq 2 || { echo "[FAIL] v150: iroh preference must be applied on the main-window accept path"; v630_gate_fail; }
           # [V216] connection_page_both.dart 仅 both 模式(control_custom)被 cp 使用。
           # [v288] V240 起「官网」按键退役、改回「分享」(onShare -> showShareDialog)，
           # 原 hydesk.cn 断言随之失效（明文域名已被 V227c 字符码化并随按键一并移除）；
@@ -3646,7 +3646,7 @@ jobs:
         shell: bash
         run: |
           python3 patches/quality/patch_winp_dxgi-standard.py .
-          test $(grep -c "prod-line v116" ./libs/scrap/src/common/dxgi.rs) -ge 4 || { echo "[FAIL] v116 winp dxgi markers missing"; v630_gate_fail; }
+          test $(grep -c "prod-line v116" ./libs/scrap/src/common/dxgi.rs || true) -ge 4 || { echo "[FAIL] v116 winp dxgi markers missing"; v630_gate_fail; }
 
       - name: lan quality (v116)
         if: fromJson(inputs.extras || '{}').image_quality_opt == 'true'
@@ -3954,7 +3954,7 @@ jobs:
           # wrong. What still matters: exactly one iroh line, pinned to 1.5.0, and no
           # 0.35-era forks left behind.
           if grep -q '^iroh' ./Cargo.toml; then
-            test "$(grep -c '^iroh = ' ./Cargo.toml)" -eq 1 || { echo "[FAIL] duplicate iroh dependency line"; v630_gate_fail; }
+            test "$(grep -c '^iroh = ' ./Cargo.toml || true)" -eq 1 || { echo "[FAIL] duplicate iroh dependency line"; v630_gate_fail; }
             # [v443] the dep is a table now (unstable-custom-transports); accept both forms.
             grep -qE '^iroh = (\{.*"1\.5\.0"|"1\.5\.0")' ./Cargo.toml || { echo "[FAIL] iroh is not pinned to 1.5.0"; v630_gate_fail; }
             ! grep -q 'idna_adapter' ./Cargo.toml || { echo "[FAIL] stale idna_adapter pin still in Cargo.toml"; v630_gate_fail; }
@@ -4984,7 +4984,7 @@ jobs:
           grep -qF '_row("色彩"' flutter/lib/common/widgets/overlay.dart || { echo "[FAIL] v338: overlay 色彩 label missing"; v630_gate_fail; }
           grep -qF '_row("处理器"' flutter/lib/common/widgets/overlay.dart || { echo "[FAIL] v338: overlay 处理器 row missing"; v630_gate_fail; }
           grep -qF '_row("显卡"' flutter/lib/common/widgets/overlay.dart || { echo "[FAIL] v338: overlay 显卡 row missing"; v630_gate_fail; }
-          [ "$(grep -c '_sysColor(' flutter/lib/common/widgets/overlay.dart)" -ge 5 ] || { echo "[FAIL] v338: _sysColor not wired to 5 rows"; v630_gate_fail; }
+          [ "$(grep -c '_sysColor(' flutter/lib/common/widgets/overlay.dart || true)" -ge 5 ] || { echo "[FAIL] v338: _sysColor not wired to 5 rows"; v630_gate_fail; }
           if grep -qF '_row("Chroma"' flutter/lib/common/widgets/overlay.dart; then echo "[FAIL] v338: old Chroma label still present"; v630_gate_fail; fi
           if grep -qF '_row("Speed"' flutter/lib/common/widgets/overlay.dart; then echo "[FAIL] v338: old Speed label still present"; v630_gate_fail; fi
           # row order must be label-length ascending (shortest first)
