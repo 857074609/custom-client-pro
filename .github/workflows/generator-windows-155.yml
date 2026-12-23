@@ -119,7 +119,7 @@ jobs:
       version: '1.5.5'
       # [v630] exclusive patches branch upstream-155; keep patches_sha and the
       # Checkout patches scripts ref below in sync on every fix.
-      patches_sha: f8c89faa9b1bf5e64a5376f537953b297799ee40
+      patches_sha: 2d6886714d57d45340ebbcf75a2b411bfd1c025a
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -195,12 +195,19 @@ jobs:
           path: patches 
           token: ${{ secrets.REPO }}
           # [v630] exclusive patches branch upstream-155 (must match generate-bridge.patches_sha)
-          ref: f8c89faa9b1bf5e64a5376f537953b297799ee40
+          ref: 2d6886714d57d45340ebbcf75a2b411bfd1c025a
 
       - name: Apply 1.5.5 path compatibility shims (v630)
         shell: bash
         run: |
           python3 patches/tooling/patch_v630_compat_155-standard.py .
+
+      - name: Enable 1.5.5 patch compatibility wrappers (v630)
+        shell: bash
+        run: |
+          _bin="$PWD/patches/tooling/compat155_bin"
+          if command -v cygpath >/dev/null 2>&1; then _bin="$(cygpath -w "$_bin")"; fi
+          echo "$_bin" >> "$GITHUB_PATH"
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
