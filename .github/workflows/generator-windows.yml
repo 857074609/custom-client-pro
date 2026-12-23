@@ -115,7 +115,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: b208e6bfcd75d64d9ed2db4988a32efb97b96d44
+      patches_sha: 7771b41c5cd78261e73006ba7aadbd6ce1b34b45
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -190,7 +190,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: b208e6bfcd75d64d9ed2db4988a32efb97b96d44
+          ref: 7771b41c5cd78261e73006ba7aadbd6ce1b34b45
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -6039,6 +6039,16 @@ jobs:
           grep -qF 'windowManager.setMinimumSize' flutter/lib/main.dart \
             || { echo "[FAIL] v627: setMinimumSize missing"; exit 1; }
           echo "[OK] v627 both minimum window 740x640 (standard)"
+
+      - name: Apply v628 native render PoC (standard)
+        shell: bash
+        run: |
+          python3 patches/client/patch_v628_native_render-standard.py .
+          grep -qF '[v628] native-render' src/client/native_render.rs \
+            || { echo "[FAIL] v628: native render module missing"; exit 1; }
+          grep -qF 'NativeRenderer::start' src/client/io_loop.rs \
+            || { echo "[FAIL] v628: native render hook missing"; exit 1; }
+          echo "[OK] v628 native render PoC (standard)"
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
