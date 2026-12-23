@@ -93,8 +93,8 @@ env:
   FLUTTER_ELINUX_VERSION: "3.16.9"
   TAG_NAME: "${{ inputs.upload-tag }}"
   VCPKG_BINARY_SOURCES: "clear;x-gha,readwrite"
-  # vcpkg version: 2024.07.12
-  VCPKG_COMMIT_ID: "120deac3062162151622ca4860575a33844ba10b"
+  # vcpkg: newer baseline required by upstream 1.5.5 port versions
+  VCPKG_COMMIT_ID: "86ca3afa1af6ac43be1ecebd4245aa129a82b278"
   ARMV7_VCPKG_COMMIT_ID: "6f29f12e82a8293156836ad81cc9bf5af41fe836"
   VERSION: "1.5.5" # [v630] pinned upstream tag 1.5.5; bridge and source checkout both use refs/tags/1.5.5
   RUSTDESK_BUILD_NUMBER: "${{ fromJson(inputs.extras || '{}').build_number || '0' }}"
