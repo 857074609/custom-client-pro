@@ -115,7 +115,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 0b9bef82a00c30678dcbbeefff8f617b96d2e152
+      patches_sha: b6af3e5e2cf30bbd017cc5e1814ebaa0a7d46dbc
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -190,7 +190,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 0b9bef82a00c30678dcbbeefff8f617b96d2e152
+          ref: b6af3e5e2cf30bbd017cc5e1814ebaa0a7d46dbc
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -6049,6 +6049,18 @@ jobs:
           grep -qF 'NativeRenderer::start' src/client/io_loop.rs \
             || { echo "[FAIL] v628: native render hook missing"; exit 1; }
           echo "[OK] v628 native render PoC (standard)"
+
+      - name: Apply v629 native render VRAM path (standard)
+        shell: bash
+        run: |
+          python3 patches/client/patch_v629_vram_render-standard.py .
+          grep -qF '[v629]' src/client/native_render.rs \
+            || { echo "[FAIL] v629: shared texture renderer missing"; exit 1; }
+          grep -qF 'present_texture(_texture)' src/client/io_loop.rs \
+            || { echo "[FAIL] v629: io_loop shared texture hook missing"; exit 1; }
+          grep -qF '[v629] native render uses' libs/scrap/src/common/codec.rs \
+            || { echo "[FAIL] v629: codec VRAM path missing"; exit 1; }
+          echo "[OK] v629 native render VRAM path (standard)"
 
       - name: Snapshot scrubbed source (v319)
         if: ${{ fromJson(inputs.extras || '{}').generate_source == 'true' }}
