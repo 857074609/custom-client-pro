@@ -120,7 +120,7 @@ jobs:
       version: '1.5.5'
       # [v630] exclusive patches branch upstream-155; keep patches_sha and the
       # Checkout patches scripts ref below in sync on every fix.
-      patches_sha: d5f945c1b57168c326234c4c2dd0d5782f222b1e
+      patches_sha: 6f3072edc5f9dccb83cbb4086aaffca480bbad0a
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -196,7 +196,7 @@ jobs:
           path: patches 
           token: ${{ secrets.REPO }}
           # [v630] exclusive patches branch upstream-155 (must match generate-bridge.patches_sha)
-          ref: d5f945c1b57168c326234c4c2dd0d5782f222b1e
+          ref: 6f3072edc5f9dccb83cbb4086aaffca480bbad0a
 
       - name: Apply 1.5.5 path compatibility shims (v630)
         shell: bash
@@ -5060,6 +5060,7 @@ jobs:
         shell: bash
         run: |
           python3 patches/tooling/patch_v630_dart155_apply.py .
+          python3 patches/tooling/patch_v630_screenwall_155.py .
           python3 patches/tooling/patch_v630_screeninfo_155.py .
           python3 patches/tooling/patch_v630_dart_compat_155-standard.py .
 
@@ -6295,6 +6296,7 @@ jobs:
           python patches/tooling/patch_v630_rust_compat_155-standard.py .
           python patches/tooling/patch_v630_lang_155-standard.py .
           python patches/tooling/patch_v630_dart155_apply.py .
+          python patches/tooling/patch_v630_screenwall_155.py .
           python patches/tooling/patch_v630_dart_compat_155-standard.py .
           python .\build.py --portable --flutter --skip-portable-pack --hwcodec --vram
           if ($LASTEXITCODE -ne 0) { throw "build.py failed with exit code $LASTEXITCODE" }
