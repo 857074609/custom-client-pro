@@ -120,7 +120,7 @@ jobs:
       version: '1.5.5'
       # [v630] exclusive patches branch upstream-155; keep patches_sha and the
       # Checkout patches scripts ref below in sync on every fix.
-      patches_sha: 7b756cebf4407a12ddac27a3d47e5b37e2a03408
+      patches_sha: 7eed8149a488bec157c97ee615ee724f01e73f6a
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -196,7 +196,7 @@ jobs:
           path: patches 
           token: ${{ secrets.REPO }}
           # [v630] exclusive patches branch upstream-155 (must match generate-bridge.patches_sha)
-          ref: 7b756cebf4407a12ddac27a3d47e5b37e2a03408
+          ref: 7eed8149a488bec157c97ee615ee724f01e73f6a
 
       - name: Apply 1.5.5 path compatibility shims (v630)
         shell: bash
@@ -2146,15 +2146,14 @@ jobs:
           python3 patches/update/disabled_custom_client-standard.py
           python3 patches/update/patch_bool2option-standard.py .
           grep -qF "[PATCH-bool2option-YN]" flutter/lib/common.dart || { echo "[FAIL] bool2option Y/N fix not applied"; v630_gate_fail; }
-          python3 patches/update/patch_handle_update_url_1-standard.py
           python3 patches/update/patch_redirect_update_url-standard.py
           python3 patches/update/patch_inject_client_type-standard.py
           python3 patches/network/patch_accept_invalid_cert-standard.py
-          python3 patches/update/patch_filename_based_update-standard.py
           python3 patches/update/patch_handle_update_url_2-standard.py
           python3 patches/update/patch_custom_client_update_check-standard.py
           python3 patches/update/patch_enable_auto_update-standard.py
           python3 patches/update/fix_update_tip-standard.py
+          python3 patches/tooling/patch_v630_update_155.py .
 
       - name: Apply patch for auto silent update
         shell: bash
