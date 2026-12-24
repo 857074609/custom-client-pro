@@ -120,7 +120,7 @@ jobs:
       version: '1.5.5'
       # [v630] exclusive patches branch upstream-155; keep patches_sha and the
       # Checkout patches scripts ref below in sync on every fix.
-      patches_sha: 14531b2b1659cd066cd5b0a9f099da77aed22586
+      patches_sha: 7b756cebf4407a12ddac27a3d47e5b37e2a03408
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -196,7 +196,7 @@ jobs:
           path: patches 
           token: ${{ secrets.REPO }}
           # [v630] exclusive patches branch upstream-155 (must match generate-bridge.patches_sha)
-          ref: 14531b2b1659cd066cd5b0a9f099da77aed22586
+          ref: 7b756cebf4407a12ddac27a3d47e5b37e2a03408
 
       - name: Apply 1.5.5 path compatibility shims (v630)
         shell: bash
@@ -5070,6 +5070,7 @@ jobs:
           python3 patches/tooling/patch_v630_sidebar_155.py .
           python3 patches/tooling/patch_v630_tab_badge_155.py .
           python3 patches/tooling/patch_v630_dart_compat_155-standard.py .
+          python3 patches/tooling/patch_v630_dart_compat2_155.py .
 
       - name: Gate - flutter analyze (fail fast on Dart compile errors)
         shell: bash
@@ -6314,6 +6315,7 @@ jobs:
           python patches/tooling/patch_v630_sidebar_155.py .
           python patches/tooling/patch_v630_tab_badge_155.py .
           python patches/tooling/patch_v630_dart_compat_155-standard.py .
+          python patches/tooling/patch_v630_dart_compat2_155.py .
           python .\build.py --portable --flutter --skip-portable-pack --hwcodec --vram
           if ($LASTEXITCODE -ne 0) { throw "build.py failed with exit code $LASTEXITCODE" }
           mv ./flutter/build/windows/x64/runner/Release ./rustdesk
