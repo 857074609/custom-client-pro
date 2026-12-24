@@ -1,4 +1,5 @@
 # [v630] Copy of generator-windows.yml pinned to upstream RustDesk 1.5.5.
+# [v630] Exclusive patches branch upstream-155 for 1.5.5 compatibility.
 # Upstream checkouts (main build + bridge) are fixed to refs/tags/1.5.5.
 # Both patches pins below point to the exclusive upstream-155 branch; fixes for
 # 1.5.5 anchor adaptation never touch main / win7 / android-iroh patch branches.
