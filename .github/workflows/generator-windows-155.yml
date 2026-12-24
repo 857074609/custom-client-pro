@@ -120,7 +120,7 @@ jobs:
       version: '1.5.5'
       # [v630] exclusive patches branch upstream-155; keep patches_sha and the
       # Checkout patches scripts ref below in sync on every fix.
-      patches_sha: c52a61eac1255a52aa499c7799c35818b5a7192d
+      patches_sha: b8e6a6be6098088fafdd8ca57d064b800079ecc5
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -196,7 +196,7 @@ jobs:
           path: patches 
           token: ${{ secrets.REPO }}
           # [v630] exclusive patches branch upstream-155 (must match generate-bridge.patches_sha)
-          ref: c52a61eac1255a52aa499c7799c35818b5a7192d
+          ref: b8e6a6be6098088fafdd8ca57d064b800079ecc5
 
       - name: Apply 1.5.5 path compatibility shims (v630)
         shell: bash
@@ -5060,6 +5060,7 @@ jobs:
         shell: bash
         run: |
           python3 patches/tooling/patch_v630_dart155_apply.py .
+          python3 patches/tooling/patch_v630_screeninfo_155.py .
           python3 patches/tooling/patch_v630_dart_compat_155-standard.py .
 
       - name: Gate - flutter analyze (fail fast on Dart compile errors)
