@@ -120,7 +120,7 @@ jobs:
       version: '1.5.5'
       # [v630] exclusive patches branch upstream-155; keep patches_sha and the
       # Checkout patches scripts ref below in sync on every fix.
-      patches_sha: 04cae63c2160db3ccaa530f57d34a6cc89ae2723
+      patches_sha: ea9904658baaed156a30dbc0b5ba33e55a315487
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -196,7 +196,7 @@ jobs:
           path: patches 
           token: ${{ secrets.REPO }}
           # [v630] exclusive patches branch upstream-155 (must match generate-bridge.patches_sha)
-          ref: 04cae63c2160db3ccaa530f57d34a6cc89ae2723
+          ref: ea9904658baaed156a30dbc0b5ba33e55a315487
 
       - name: Apply 1.5.5 path compatibility shims (v630)
         shell: bash
@@ -4327,6 +4327,7 @@ jobs:
           python3 patches/terminal/patch_terminal_contrast-standard.py .
           python3 patches/ui/patch_session_tools_buttons-standard.py .
           python3 patches/terminal/patch_terminal_admin_skip-standard.py .
+          python3 patches/tooling/patch_v630_terminal_admin_skip_155.py .
           grep -qF "kTerminalThemeGithubDark" flutter/lib/desktop/pages/terminal_page.dart || { echo "[FAIL] v341: terminal theme not wired"; v630_gate_fail; }
           grep -qF "fontSize: 16" flutter/lib/common/widgets/terminal_theme.dart || { echo "[FAIL] v341: terminal font size missing"; v630_gate_fail; }
           grep -qF "0xFF8B949E" flutter/lib/common/widgets/terminal_theme.dart || { echo "[FAIL] v341: brightBlack not raised"; v630_gate_fail; }
@@ -4523,6 +4524,7 @@ jobs:
           python3 patches/ai/patch_ai_buddy_terminal-standard.py .
           grep -qF "[v346 ai-buddy-terminal]" src/server/connection.rs || { echo "[FAIL] v346: remote session terminal not authorised"; v630_gate_fail; }
           python3 patches/ai/patch_ai_buddy_ui-standard.py .
+          python3 patches/tooling/patch_v630_ai_buddy_ui_155.py .
           # [v426 ai-buddy-api] Third-party agent layer: keys, the local
           # HTTP endpoint and the switch that moves analysis off this
           # process. The checks live in the script, not here (README §7.3).
