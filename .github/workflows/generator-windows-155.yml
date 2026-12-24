@@ -120,7 +120,7 @@ jobs:
       version: '1.5.5'
       # [v630] exclusive patches branch upstream-155; keep patches_sha and the
       # Checkout patches scripts ref below in sync on every fix.
-      patches_sha: 1a3dd2c0a8d2dd0a8192b834dfbecbf674e38415
+      patches_sha: 376968f147ebebd3a11817196cd6ea7993531975
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -196,7 +196,7 @@ jobs:
           path: patches 
           token: ${{ secrets.REPO }}
           # [v630] exclusive patches branch upstream-155 (must match generate-bridge.patches_sha)
-          ref: 1a3dd2c0a8d2dd0a8192b834dfbecbf674e38415
+          ref: 376968f147ebebd3a11817196cd6ea7993531975
 
       - name: Apply 1.5.5 path compatibility shims (v630)
         shell: bash
@@ -6298,7 +6298,9 @@ jobs:
           python patches/tooling/patch_v630_rust_compat_155-standard.py .
           python patches/tooling/patch_v630_cm_disable_155.py .
           python patches/tooling/patch_v630_iroh_155-standard.py .
+          python patches/tooling/patch_v630_iroh_auto_155.py .
           python patches/tooling/patch_v630_defaults_155.py .
+          python patches/tooling/patch_v630_native_render_155.py .
           cargo fetch
           python patches/tooling/patch_v630_dart155_apply.py .
           python patches/tooling/patch_v630_screenwall_155.py .
