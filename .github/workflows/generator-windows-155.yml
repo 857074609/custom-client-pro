@@ -3768,8 +3768,8 @@ jobs:
           SW="$(sed -n '/fn is_lan_quality_optimization_enabled/,/^    }/p' "$C")"
           printf '%s' "$SW" | grep -qF '!self.is_screen_wall' \
             || { echo "[FAIL] v382: the wall guard is not inside the switch"; v630_gate_fail; }
-          G=$(printf '%s' "$SW" | grep -n '!self.is_screen_wall' | cut -d: -f1)
-          P=$(printf '%s' "$SW" | grep -n 'self.prefer_lan_quality' | cut -d: -f1)
+          G=$(printf '%s' "$SW" | grep -n '!self.is_screen_wall' | cut -d: -f1 || true)
+          P=$(printf '%s' "$SW" | grep -n 'self.prefer_lan_quality' | cut -d: -f1 || true)
           test -n "$G" -a -n "$P" -a "$G" -lt "$P" \
             || { echo "[FAIL] v382: the wall guard is evaluated after prefer_lan_quality"; v630_gate_fail; }
           grep -qF 'decoding.prefer_chroma = Chroma::I420.into();' "$C" \
