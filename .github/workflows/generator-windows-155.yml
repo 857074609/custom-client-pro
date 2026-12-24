@@ -120,7 +120,7 @@ jobs:
       version: '1.5.5'
       # [v630] exclusive patches branch upstream-155; keep patches_sha and the
       # Checkout patches scripts ref below in sync on every fix.
-      patches_sha: 376968f147ebebd3a11817196cd6ea7993531975
+      patches_sha: 04cae63c2160db3ccaa530f57d34a6cc89ae2723
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -196,7 +196,7 @@ jobs:
           path: patches 
           token: ${{ secrets.REPO }}
           # [v630] exclusive patches branch upstream-155 (must match generate-bridge.patches_sha)
-          ref: 376968f147ebebd3a11817196cd6ea7993531975
+          ref: 04cae63c2160db3ccaa530f57d34a6cc89ae2723
 
       - name: Apply 1.5.5 path compatibility shims (v630)
         shell: bash
@@ -5064,6 +5064,8 @@ jobs:
           python3 patches/tooling/patch_v630_screenwall_core_155.py .
           python3 patches/tooling/patch_v630_screeninfo_155.py .
           python3 patches/tooling/patch_v630_onlinepoll_155.py .
+          python3 patches/tooling/patch_v630_sidebar_155.py .
+          python3 patches/tooling/patch_v630_tab_badge_155.py .
           python3 patches/tooling/patch_v630_dart_compat_155-standard.py .
 
       - name: Gate - flutter analyze (fail fast on Dart compile errors)
@@ -6306,6 +6308,8 @@ jobs:
           python patches/tooling/patch_v630_screenwall_155.py .
           python patches/tooling/patch_v630_screenwall_core_155.py .
           python patches/tooling/patch_v630_onlinepoll_155.py .
+          python patches/tooling/patch_v630_sidebar_155.py .
+          python patches/tooling/patch_v630_tab_badge_155.py .
           python patches/tooling/patch_v630_dart_compat_155-standard.py .
           python .\build.py --portable --flutter --skip-portable-pack --hwcodec --vram
           if ($LASTEXITCODE -ne 0) { throw "build.py failed with exit code $LASTEXITCODE" }
