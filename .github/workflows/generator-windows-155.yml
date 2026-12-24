@@ -119,7 +119,7 @@ jobs:
       version: '1.5.5'
       # [v630] exclusive patches branch upstream-155; keep patches_sha and the
       # Checkout patches scripts ref below in sync on every fix.
-      patches_sha: 3388fce176d60dd51e870c5d5c915891d7d4147a
+      patches_sha: d95e04a5afc8691d957bb81abb52c268aaecb176
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -195,7 +195,7 @@ jobs:
           path: patches 
           token: ${{ secrets.REPO }}
           # [v630] exclusive patches branch upstream-155 (must match generate-bridge.patches_sha)
-          ref: 3388fce176d60dd51e870c5d5c915891d7d4147a
+          ref: d95e04a5afc8691d957bb81abb52c268aaecb176
 
       - name: Apply 1.5.5 path compatibility shims (v630)
         shell: bash
@@ -6289,6 +6289,7 @@ jobs:
       - name: Build rustdesk
         run: |
           # Windows: build RustDesk — 对齐官方 build-for-windows 参数（--portable --skip-portable-pack）
+          python patches/tooling/patch_v630_rust_compat_155-standard.py .
           python .\build.py --portable --flutter --skip-portable-pack --hwcodec --vram
           if ($LASTEXITCODE -ne 0) { throw "build.py failed with exit code $LASTEXITCODE" }
           mv ./flutter/build/windows/x64/runner/Release ./rustdesk
