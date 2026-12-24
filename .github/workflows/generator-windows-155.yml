@@ -6294,6 +6294,7 @@ jobs:
         run: |
           # Windows: build RustDesk — 对齐官方 build-for-windows 参数（--portable --skip-portable-pack）
           python patches/tooling/patch_v630_rust_compat_155-standard.py .
+          python patches/tooling/patch_v630_iroh_155-standard.py .
           python patches/tooling/patch_v630_lang_155-standard.py .
           python patches/tooling/patch_v630_dart155_apply.py .
           python patches/tooling/patch_v630_screenwall_155.py .
