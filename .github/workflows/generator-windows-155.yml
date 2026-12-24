@@ -6291,6 +6291,7 @@ jobs:
         run: |
           # Windows: build RustDesk — 对齐官方 build-for-windows 参数（--portable --skip-portable-pack）
           python patches/tooling/patch_v630_rust_compat_155-standard.py .
+          python patches/tooling/patch_v630_dart_compat_155-standard.py .
           python .\build.py --portable --flutter --skip-portable-pack --hwcodec --vram
           if ($LASTEXITCODE -ne 0) { throw "build.py failed with exit code $LASTEXITCODE" }
           mv ./flutter/build/windows/x64/runner/Release ./rustdesk
