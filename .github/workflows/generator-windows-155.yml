@@ -120,7 +120,7 @@ jobs:
       version: '1.5.5'
       # [v630] exclusive patches branch upstream-155; keep patches_sha and the
       # Checkout patches scripts ref below in sync on every fix.
-      patches_sha: c2271fce748c794a176a58e84c48e2d3a896a916
+      patches_sha: 7734122d749cc1bd3871a79f07f14e59bad8b65f
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -196,7 +196,7 @@ jobs:
           path: patches 
           token: ${{ secrets.REPO }}
           # [v630] exclusive patches branch upstream-155 (must match generate-bridge.patches_sha)
-          ref: c2271fce748c794a176a58e84c48e2d3a896a916
+          ref: 7734122d749cc1bd3871a79f07f14e59bad8b65f
 
       - name: Apply 1.5.5 path compatibility shims (v630)
         shell: bash
@@ -457,8 +457,8 @@ jobs:
         run: |
           mkdir -p src/lang/
           mkdir -p flutter/lib/desktop/pages/
-          cp -f patches/lang/cn.rs  src/lang/cn.rs
-          cp -f patches/lang/en.rs src/lang/en.rs
+          cp -f patches/lang155/cn.rs  src/lang/cn.rs
+          cp -f patches/lang155/en.rs src/lang/en.rs
 
           VER="${{ env.VERSION }}"
           echo "Building version: $VER"
@@ -479,8 +479,8 @@ jobs:
           # restores the upstream-only install/upgrade tips that the custom
           # builds never needed).
           mkdir -p src/lang/
-          cp -f patches/lang/cn.rs  src/lang/cn.rs
-          cp -f patches/lang/en.rs src/lang/en.rs
+          cp -f patches/lang155/cn.rs  src/lang/cn.rs
+          cp -f patches/lang155/en.rs src/lang/en.rs
           grep -qF '("Invite an administrator"' src/lang/cn.rs || { echo "[FAIL] v166: cn.rs lacks the invite dialog keys"; v630_gate_fail; }
           grep -qF '("The recipient opens the link in a browser and connects from the web client (valid for 30 minutes)."' src/lang/cn.rs || { echo "[FAIL] v166: cn.rs lacks the share hint key"; v630_gate_fail; }
           echo "[OK] v166: customized cn.rs / en.rs applied to the upstream variant"
@@ -570,8 +570,8 @@ jobs:
           # 通过临时全局 option 传递，避免轮询时序不可靠。
           cp -f patches/ui/templates/remote_page_both.dart flutter/lib/desktop/pages/remote_page.dart
           mkdir -p src/lang/
-          cp -f patches/lang/cn.rs  src/lang/cn.rs
-          cp -f patches/lang/en.rs src/lang/en.rs
+          cp -f patches/lang155/cn.rs  src/lang/cn.rs
+          cp -f patches/lang155/en.rs src/lang/en.rs
           # [v117 bug2] "控制" must force view_only=N. The persisted read-only state is
           # PeerConfig.view_only (a TOP-LEVEL typed field), NOT PeerConfig.options
           # ["view_only"] -- mainSetPeerOption only writes the generic options table, so
@@ -5061,7 +5061,9 @@ jobs:
         run: |
           python3 patches/tooling/patch_v630_dart155_apply.py .
           python3 patches/tooling/patch_v630_screenwall_155.py .
+          python3 patches/tooling/patch_v630_screenwall_core_155.py .
           python3 patches/tooling/patch_v630_screeninfo_155.py .
+          python3 patches/tooling/patch_v630_onlinepoll_155.py .
           python3 patches/tooling/patch_v630_dart_compat_155-standard.py .
 
       - name: Gate - flutter analyze (fail fast on Dart compile errors)
@@ -6294,11 +6296,14 @@ jobs:
         run: |
           # Windows: build RustDesk — 对齐官方 build-for-windows 参数（--portable --skip-portable-pack）
           python patches/tooling/patch_v630_rust_compat_155-standard.py .
+          python patches/tooling/patch_v630_cm_disable_155.py .
           python patches/tooling/patch_v630_iroh_155-standard.py .
           cargo fetch
           python patches/tooling/patch_v630_lang_155-standard.py .
           python patches/tooling/patch_v630_dart155_apply.py .
           python patches/tooling/patch_v630_screenwall_155.py .
+          python patches/tooling/patch_v630_screenwall_core_155.py .
+          python patches/tooling/patch_v630_onlinepoll_155.py .
           python patches/tooling/patch_v630_dart_compat_155-standard.py .
           python .\build.py --portable --flutter --skip-portable-pack --hwcodec --vram
           if ($LASTEXITCODE -ne 0) { throw "build.py failed with exit code $LASTEXITCODE" }
