@@ -120,7 +120,7 @@ jobs:
       version: '1.5.5'
       # [v630] exclusive patches branch upstream-155; keep patches_sha and the
       # Checkout patches scripts ref below in sync on every fix.
-      patches_sha: 06ea2a603ea7cff6f1916a578f90065d064744a5
+      patches_sha: 14531b2b1659cd066cd5b0a9f099da77aed22586
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -196,12 +196,13 @@ jobs:
           path: patches 
           token: ${{ secrets.REPO }}
           # [v630] exclusive patches branch upstream-155 (must match generate-bridge.patches_sha)
-          ref: 06ea2a603ea7cff6f1916a578f90065d064744a5
+          ref: 14531b2b1659cd066cd5b0a9f099da77aed22586
 
       - name: Apply 1.5.5 path compatibility shims (v630)
         shell: bash
         run: |
           python3 patches/tooling/patch_v630_compat_155-standard.py .
+          python3 patches/tooling/patch_v630_path_aliases_155.py .
 
       - name: Enable 1.5.5 patch compatibility wrappers (v630)
         shell: bash
