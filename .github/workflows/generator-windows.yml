@@ -115,7 +115,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 9cf43f1b9b70bc94d631af4412f88e64b4c468bf
+      patches_sha: 7883726a62b0540612463a33c5a1a4de5f251d5c
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -190,7 +190,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 9cf43f1b9b70bc94d631af4412f88e64b4c468bf
+          ref: 7883726a62b0540612463a33c5a1a4de5f251d5c
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -3394,6 +3394,11 @@ jobs:
           python3 patches/iroh/iroh_path_selector-standard.py .
           python3 patches/media/media-standard.py .
           python3 patches/iroh/iroh_media-standard.py .
+          python3 patches/network/patch_v630_iroh_media_peer-standard.py .
+          grep -qF '[v630] sink is enough' ./src/rc_media_bridge.rs \
+            || { echo "[FAIL] v630: peer-driven media gate missing"; exit 1; }
+          grep -qF '[v630] peer requested the media ALPN' ./src/iroh_transport.rs \
+            || { echo "[FAIL] v630: peer media accept missing"; exit 1; }
           grep -q "pub mod rc_media_bridge;" ./src/lib.rs || { echo "[FAIL] v444: rc_media_bridge not declared"; exit 1; }
           grep -q "media_tx_for(id" ./src/server/connection.rs || { echo "[FAIL] v444: media_tx not wired into the session"; exit 1; }
           grep -q "media_target_bps" ./src/server/video_service.rs || { echo "[FAIL] v445: encoder does not follow the media bitrate"; exit 1; }
