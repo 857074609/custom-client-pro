@@ -120,7 +120,7 @@ jobs:
       version: '1.5.5'
       # [v630] exclusive patches branch upstream-155; keep patches_sha and the
       # Checkout patches scripts ref below in sync on every fix.
-      patches_sha: 3b852eff76d2a024fa35e4ecd3aee32684ebec30
+      patches_sha: 2aa2422ffb6330430e293c4681a09b620d418bb1
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -196,7 +196,7 @@ jobs:
           path: patches 
           token: ${{ secrets.REPO }}
           # [v630] exclusive patches branch upstream-155 (must match generate-bridge.patches_sha)
-          ref: 3b852eff76d2a024fa35e4ecd3aee32684ebec30
+          ref: 2aa2422ffb6330430e293c4681a09b620d418bb1
 
       - name: Apply 1.5.5 path compatibility shims (v630)
         shell: bash
@@ -4754,6 +4754,7 @@ jobs:
           # 保持可见，用其原生缩小版进度卡），由文件传输页复用「发送」按钮链路
           # 自动上传（静默，无授权弹窗）。
           # 必须放在所有 *_both / _new / _old 布局文件 cp 覆盖之后，否则注入被覆盖。
+          python3 patches/tooling/patch_v630_path_aliases_155.py .
           python3 patches/file_transfer/patch_remote_drop_file-standard.py .
           grep -q "_onDropFilesToRemote" flutter/lib/desktop/pages/remote_page.dart || { echo "[FAIL] remote_page.dart missing drop handler"; v630_gate_fail; }
           # Fallback entry: UIPI blocks drag-drop into elevated (admin) windows, so the
