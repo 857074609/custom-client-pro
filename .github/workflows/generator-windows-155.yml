@@ -120,7 +120,7 @@ jobs:
       version: '1.5.5'
       # [v630] exclusive patches branch upstream-155; keep patches_sha and the
       # Checkout patches scripts ref below in sync on every fix.
-      patches_sha: 4679590d7cea0b3b30fbbd56ea94691e4eefe4fd
+      patches_sha: b8f3e7992d9ba8aeece2f2048fd8838cfdf56dae
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -196,7 +196,7 @@ jobs:
           path: patches 
           token: ${{ secrets.REPO }}
           # [v630] exclusive patches branch upstream-155 (must match generate-bridge.patches_sha)
-          ref: 4679590d7cea0b3b30fbbd56ea94691e4eefe4fd
+          ref: b8f3e7992d9ba8aeece2f2048fd8838cfdf56dae
 
       - name: Apply 1.5.5 path compatibility shims (v630)
         shell: bash
