@@ -119,7 +119,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 5d0c5687485dd422b9e3a555b6b55f8271878a3d
+      patches_sha: b94cd0dd7372729c368570967485470ac68894e5
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -194,7 +194,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 5d0c5687485dd422b9e3a555b6b55f8271878a3d
+          ref: b94cd0dd7372729c368570967485470ac68894e5
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -6190,6 +6190,8 @@ jobs:
             || { echo "[FAIL] v629: io_loop shared texture hook missing"; exit 1; }
           grep -qF '[v629] native render uses' libs/scrap/src/common/codec.rs \
             || { echo "[FAIL] v629: codec VRAM path missing"; exit 1; }
+          bash patches/gates/gate_v628.sh .
+          bash patches/gates/gate_v629.sh .
           echo "[OK] v629 native render VRAM path (windows-iroh)"
 
       - name: Preflight - no placeholder leaked into generated code
