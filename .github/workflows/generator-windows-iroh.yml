@@ -119,7 +119,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: c1b29af8eb84a2d7d27bdaf0db2d87228609b748
+      patches_sha: ee56fb0bddd521914e3faed5d7fc8ad7f4959e68
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -194,7 +194,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: c1b29af8eb84a2d7d27bdaf0db2d87228609b748
+          ref: ee56fb0bddd521914e3faed5d7fc8ad7f4959e68
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -6191,6 +6191,7 @@ jobs:
           grep -qF '[v629] native render uses' libs/scrap/src/common/codec.rs \
             || { echo "[FAIL] v629: codec VRAM path missing"; exit 1; }
           python3 patches/client/patch_v641_merge155.py .
+          python3 patches/client/patch_v642_merge155b.py .
           bash patches/gates/gate_v628.sh .
           bash patches/gates/gate_v629.sh .
           echo "[OK] v629 native render VRAM path (windows-iroh)"
