@@ -99,7 +99,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras).version }}
-      patches_sha: 7d86d08ed664bd3a410b7acc30bbd085a8a87479
+      patches_sha: 9d5e19214c507199362110f2b9c23c1edf8e6e51
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -173,7 +173,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 7d86d08ed664bd3a410b7acc30bbd085a8a87479
+          ref: 9d5e19214c507199362110f2b9c23c1edf8e6e51
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
