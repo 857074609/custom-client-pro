@@ -112,7 +112,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras || '{}').version }}
-      patches_sha: fdbe7efb3e1889ecc650e0b73866d0e37d2fbdb3
+      patches_sha: d866ef744d34b967aee86ecf969374d0696a8b96
     secrets:
       REPO: ${{ secrets.REPO }}
   build-rustdesk-android:
@@ -366,7 +366,7 @@ jobs:
           repository: 857074609/patches
           path: patches
           token: ${{ secrets.REPO }}
-          ref: fdbe7efb3e1889ecc650e0b73866d0e37d2fbdb3
+          ref: d866ef744d34b967aee86ecf969374d0696a8b96
           clean: false
 
       - name: Use the customized language files (v461)
@@ -1807,6 +1807,22 @@ jobs:
           grep -qF 'if (v623IsSelfPeer(peer)) {' flutter/lib/models/group_model.dart \
             || { echo "[FAIL] v623: self filter skip missing"; exit 1; }
           echo "[OK] v623 accessible self-filter (android-iroh)"
+
+      - name: Apply v624 Windows-line merge (android-iroh)
+        shell: bash
+        run: |
+          python3 patches/quality/patch_v624_winline_merge-android-iroh.py .
+          grep -qF 'let last_auto_fps = self.last_auto_fps;' src/client/io_loop.rs \
+            || { echo "[FAIL] v624: auto FPS state move missing"; exit 1; }
+          grep -qF "clearWaitingForImage(dialogManager, sessionId);" flutter/lib/models/model.dart \
+            || { echo "[FAIL] v624: waiting-image dialog cleanup missing"; exit 1; }
+          grep -qF 'backgroundOpacity: 1.0,' flutter/lib/mobile/pages/terminal_page.dart \
+            || { echo "[FAIL] v624: terminal background opacity missing"; exit 1; }
+          grep -qF 'self.data.as_ref().cloned()' src/client/screenshot.rs \
+            || { echo "[FAIL] v624: screenshot cache fix missing"; exit 1; }
+          grep -qF '[v624] panic:' libs/hbb_common/src/lib.rs \
+            || { echo "[FAIL] v624: panic hook missing"; exit 1; }
+          echo "[OK] v624 windows-line merge (android-iroh)"
 
       - name: Build rustdesk lib
         env:
