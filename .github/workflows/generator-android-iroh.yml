@@ -112,7 +112,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras || '{}').version }}
-      patches_sha: d866ef744d34b967aee86ecf969374d0696a8b96
+      patches_sha: 4749ebf687a55d3d2a3f9aaec4aa8b6a04f69c91
     secrets:
       REPO: ${{ secrets.REPO }}
   build-rustdesk-android:
@@ -366,7 +366,7 @@ jobs:
           repository: 857074609/patches
           path: patches
           token: ${{ secrets.REPO }}
-          ref: d866ef744d34b967aee86ecf969374d0696a8b96
+          ref: 4749ebf687a55d3d2a3f9aaec4aa8b6a04f69c91
           clean: false
 
       - name: Use the customized language files (v461)
@@ -1823,6 +1823,22 @@ jobs:
           grep -qF '[v624] panic:' libs/hbb_common/src/lib.rs \
             || { echo "[FAIL] v624: panic hook missing"; exit 1; }
           echo "[OK] v624 windows-line merge (android-iroh)"
+
+      - name: Apply v625 diagnostic export + sysinfo (android-iroh)
+        shell: bash
+        run: |
+          python3 patches/quality/patch_v625_android_diag_export-android-iroh.py .
+          grep -qF 'pub fn main_export_diagnostic_logs' src/flutter_ffi.rs \
+            || { echo "[FAIL] v625: diagnostic export FFI missing"; exit 1; }
+          grep -qF 'sysinfo: {}' src/flutter_ffi.rs \
+            || { echo "[FAIL] v625: sysinfo line missing"; exit 1; }
+          grep -qF 'export-diagnostic-logs-result' src/flutter_ffi.rs \
+            || { echo "[FAIL] v625: diagnostic option bridge missing"; exit 1; }
+          grep -qF 'getExternalStorageDirectory' flutter/lib/mobile/pages/settings_page.dart \
+            || { echo "[FAIL] v625: mobile export dir missing"; exit 1; }
+          grep -qF '导出诊断日志' flutter/lib/mobile/pages/settings_page.dart \
+            || { echo "[FAIL] v625: mobile export entry missing"; exit 1; }
+          echo "[OK] v625 android diagnostic export + sysinfo (android-iroh)"
 
       - name: Build rustdesk lib
         env:
