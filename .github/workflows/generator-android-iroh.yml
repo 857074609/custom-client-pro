@@ -112,7 +112,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras || '{}').version }}
-      patches_sha: 9831489dab2e1ba2aeb8be1ee3bd9d31c75b929c
+      patches_sha: 9542dcb28e43b2a6d47c04fb4ef08f8c4fdccd9c
     secrets:
       REPO: ${{ secrets.REPO }}
   build-rustdesk-android:
@@ -366,7 +366,7 @@ jobs:
           repository: 857074609/patches
           path: patches
           token: ${{ secrets.REPO }}
-          ref: 9831489dab2e1ba2aeb8be1ee3bd9d31c75b929c
+          ref: 9542dcb28e43b2a6d47c04fb4ef08f8c4fdccd9c
           clean: false
 
       - name: Use the customized language files (v461)
@@ -1839,6 +1839,18 @@ jobs:
           grep -qF '导出诊断日志' flutter/lib/mobile/pages/settings_page.dart \
             || { echo "[FAIL] v625: mobile export entry missing"; exit 1; }
           echo "[OK] v625 android diagnostic export + sysinfo (android-iroh)"
+
+      - name: Apply v626 mobile mouse fixes (android-iroh)
+        shell: bash
+        run: |
+          python3 patches/quality/patch_v626_mobile_mouse_fix-android-iroh.py .
+          grep -qF '_remoteButtonDown' flutter/lib/mobile/widgets/floating_mouse_widgets.dart \
+            || { echo "[FAIL] v626: virtual mouse button state fix missing"; exit 1; }
+          grep -qF 'if (!mounted || !identical(_activePress, press)) return;' flutter/lib/mobile/widgets/floating_mouse_widgets.dart \
+            || { echo "[FAIL] v626: late mouse-down guard missing"; exit 1; }
+          grep -qF 'widget.ffi.canvasModel.getAdjustY()' flutter/lib/mobile/widgets/floating_mouse.dart \
+            || { echo "[FAIL] v626: virtual mouse canvas coordinate fix missing"; exit 1; }
+          echo "[OK] v626 mobile mouse fixes (android-iroh)"
 
       - name: Build rustdesk lib
         env:
