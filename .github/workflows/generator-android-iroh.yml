@@ -112,7 +112,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras || '{}').version }}
-      patches_sha: 0d63a70ba0f7a275d7c31e502bea1daf62cdabf2
+      patches_sha: f35fe1d9d15e32e0f8930863402a3d7ce40efc02
     secrets:
       REPO: ${{ secrets.REPO }}
   build-rustdesk-android:
@@ -366,7 +366,7 @@ jobs:
           repository: 857074609/patches
           path: patches
           token: ${{ secrets.REPO }}
-          ref: 0d63a70ba0f7a275d7c31e502bea1daf62cdabf2
+          ref: f35fe1d9d15e32e0f8930863402a3d7ce40efc02
           clean: false
 
       - name: Use the customized language files (v461)
@@ -1871,6 +1871,18 @@ jobs:
           grep -qF '_buildSearchBar' flutter/lib/mobile/pages/terminal_page.dart \
             || { echo "[FAIL] v628: mobile terminal search missing"; exit 1; }
           echo "[OK] v628 mobile terminal UX (android-iroh)"
+
+      - name: Apply v629 android input fixes (android-iroh)
+        shell: bash
+        run: |
+          python3 patches/quality/patch_v629_android_input_fixes-android-iroh.py .
+          grep -qF 'withKeyHelpTools' flutter/lib/mobile/pages/remote_page.dart \
+            || { echo "[FAIL] v629: key bar gesture region fix missing"; exit 1; }
+          grep -qF 'setInputServiceOpen' src/flutter_ffi.rs \
+            || { echo "[FAIL] v629: input service sync missing"; exit 1; }
+          grep -qF 'MOUSE_TYPE_WHEEL' flutter/android/app/src/main/kotlin/com/carriez/flutter_hbb/InputService.kt \
+            || { echo "[FAIL] v629: wheel tick handler missing"; exit 1; }
+          echo "[OK] v629 android input fixes (android-iroh)"
 
       - name: Build rustdesk lib
         env:
