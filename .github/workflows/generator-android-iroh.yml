@@ -112,7 +112,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras || '{}').version }}
-      patches_sha: a36bb02eb616b72628e4c54f506a2bb09bade6d0
+      patches_sha: 03386de1571558528ea9ba355340740c0b5ebf35
     secrets:
       REPO: ${{ secrets.REPO }}
   build-rustdesk-android:
@@ -366,7 +366,7 @@ jobs:
           repository: 857074609/patches
           path: patches
           token: ${{ secrets.REPO }}
-          ref: a36bb02eb616b72628e4c54f506a2bb09bade6d0
+          ref: 03386de1571558528ea9ba355340740c0b5ebf35
           clean: false
 
       - name: Use the customized language files (v461)
@@ -1913,6 +1913,14 @@ jobs:
           grep -qF '[v632] a cancelled pan' flutter/lib/common/widgets/remote_input.dart \
             || { echo "[FAIL] v632: pointer cancel self-heal missing"; exit 1; }
           echo "[OK] v632 pointer cancel self-heal (android-iroh)"
+
+      - name: Apply v633 pointer stale self-heal (android-iroh)
+        shell: bash
+        run: |
+          python3 patches/quality/patch_v633_pointer_stale_selfheal-android-iroh.py .
+          grep -qF '[v633] last event time per live pointer' flutter/lib/common/widgets/remote_input.dart \
+            || { echo "[FAIL] v633: pointer stale tracker missing"; exit 1; }
+          echo "[OK] v633 pointer stale self-heal (android-iroh)"
 
       - name: Build rustdesk lib
         env:
