@@ -112,7 +112,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras || '{}').version }}
-      patches_sha: 9dcd46b6b300ca38a30e3f0650c67744e8056d49
+      patches_sha: 33524fa8262fa9bb2b3e0087c81eee99404ed203
     secrets:
       REPO: ${{ secrets.REPO }}
   build-rustdesk-android:
@@ -366,7 +366,7 @@ jobs:
           repository: 857074609/patches
           path: patches
           token: ${{ secrets.REPO }}
-          ref: 9dcd46b6b300ca38a30e3f0650c67744e8056d49
+          ref: 33524fa8262fa9bb2b3e0087c81eee99404ed203
           clean: false
 
       - name: Use the customized language files (v461)
@@ -1898,8 +1898,8 @@ jobs:
         shell: bash
         run: |
           python3 patches/quality/patch_v631_native_ime-android-iroh.py .
-          test -f flutter/android/app/src/main/kotlin/com/carriez/flutter_hbb/RemoteImeEditText.kt \
-            || { echo "[FAIL] v631: RemoteImeEditText.kt missing"; exit 1; }
+          grep -qF 'class RemoteImeEditText' flutter/android/app/src/main/kotlin/com/carriez/flutter_hbb/MainActivity.kt \
+            || { echo "[FAIL] v631: RemoteImeEditText class missing"; exit 1; }
           grep -qF 'rustdesk_native_ime' flutter/android/app/src/main/kotlin/com/carriez/flutter_hbb/MainActivity.kt \
             || { echo "[FAIL] v631: native IME channel missing"; exit 1; }
           grep -qF '_sendNativeImeText' flutter/lib/mobile/pages/remote_page.dart \
