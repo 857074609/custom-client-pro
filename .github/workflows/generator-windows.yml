@@ -115,7 +115,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 062e8ff99c6c38c96c8dd911aa275ecaed58af7f
+      patches_sha: a072e873d1fb5c6bcfce1677bfc4b3cfafc07144
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -190,7 +190,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 062e8ff99c6c38c96c8dd911aa275ecaed58af7f
+          ref: a072e873d1fb5c6bcfce1677bfc4b3cfafc07144
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -6084,6 +6084,7 @@ jobs:
           python3 patches/client/patch_v660_search_btn_debug.py .
           python3 patches/client/patch_v661_drop_search_shortcut.py .
           python3 patches/client/patch_v662_terminal_polish.py .
+          python3 patches/client/patch_v663_diag_icon_align.py .
           bash patches/gates/gate_v628.sh .
           bash patches/gates/gate_v629.sh .
           echo "[OK] v629 native render VRAM path (standard)"
