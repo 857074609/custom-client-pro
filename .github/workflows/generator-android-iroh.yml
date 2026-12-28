@@ -112,7 +112,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras || '{}').version }}
-      patches_sha: d4ef144e71ec52e73456b5e7d137c8d601b43176
+      patches_sha: a9f0a36de856c69fe7d977ca31e9a7a122e430c0
     secrets:
       REPO: ${{ secrets.REPO }}
   build-rustdesk-android:
@@ -366,7 +366,7 @@ jobs:
           repository: 857074609/patches
           path: patches
           token: ${{ secrets.REPO }}
-          ref: d4ef144e71ec52e73456b5e7d137c8d601b43176
+          ref: a9f0a36de856c69fe7d977ca31e9a7a122e430c0
           clean: false
 
       - name: Use the customized language files (v461)
@@ -1883,6 +1883,16 @@ jobs:
           grep -qF 'MOUSE_TYPE_WHEEL' flutter/android/app/src/main/kotlin/com/carriez/flutter_hbb/InputService.kt \
             || { echo "[FAIL] v629: wheel tick handler missing"; exit 1; }
           echo "[OK] v629 android input fixes (android-iroh)"
+
+      - name: Apply v630 remote orientation (android-iroh)
+        shell: bash
+        run: |
+          python3 patches/quality/patch_v630_android_orientation-android-iroh.py .
+          grep -qF '[v630] allow sensor auto-rotate during the remote session' flutter/lib/mobile/pages/remote_page.dart \
+            || { echo "[FAIL] v630: remote auto-rotate missing"; exit 1; }
+          grep -qF '[v630] restore portrait lock after leaving the remote session' flutter/lib/mobile/pages/remote_page.dart \
+            || { echo "[FAIL] v630: portrait restore missing"; exit 1; }
+          echo "[OK] v630 remote orientation (android-iroh)"
 
       - name: Build rustdesk lib
         env:
