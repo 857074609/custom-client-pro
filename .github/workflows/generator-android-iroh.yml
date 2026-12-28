@@ -112,7 +112,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras || '{}').version }}
-      patches_sha: 9542dcb28e43b2a6d47c04fb4ef08f8c4fdccd9c
+      patches_sha: 986a6f8e92164aa37d5b6987947671a8e7e228f9
     secrets:
       REPO: ${{ secrets.REPO }}
   build-rustdesk-android:
@@ -366,7 +366,7 @@ jobs:
           repository: 857074609/patches
           path: patches
           token: ${{ secrets.REPO }}
-          ref: 9542dcb28e43b2a6d47c04fb4ef08f8c4fdccd9c
+          ref: 986a6f8e92164aa37d5b6987947671a8e7e228f9
           clean: false
 
       - name: Use the customized language files (v461)
@@ -1851,6 +1851,16 @@ jobs:
           grep -qF 'widget.ffi.canvasModel.getAdjustY()' flutter/lib/mobile/widgets/floating_mouse.dart \
             || { echo "[FAIL] v626: virtual mouse canvas coordinate fix missing"; exit 1; }
           echo "[OK] v626 mobile mouse fixes (android-iroh)"
+
+      - name: Apply v627 floating button jitter fix (android-iroh)
+        shell: bash
+        run: |
+          python3 patches/quality/patch_v627_floating_button_jitter-android-iroh.py .
+          grep -qF '_pressStart' flutter/lib/mobile/widgets/floating_mouse_widgets.dart \
+            || { echo "[FAIL] v627: press origin missing"; exit 1; }
+          grep -qF '(event.position - _pressStart!).distance <= 12.0' flutter/lib/mobile/widgets/floating_mouse_widgets.dart \
+            || { echo "[FAIL] v627: jitter slop missing"; exit 1; }
+          echo "[OK] v627 floating button jitter fix (android-iroh)"
 
       - name: Build rustdesk lib
         env:
