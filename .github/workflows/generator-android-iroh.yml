@@ -112,7 +112,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras || '{}').version }}
-      patches_sha: 986a6f8e92164aa37d5b6987947671a8e7e228f9
+      patches_sha: 0d63a70ba0f7a275d7c31e502bea1daf62cdabf2
     secrets:
       REPO: ${{ secrets.REPO }}
   build-rustdesk-android:
@@ -366,7 +366,7 @@ jobs:
           repository: 857074609/patches
           path: patches
           token: ${{ secrets.REPO }}
-          ref: 986a6f8e92164aa37d5b6987947671a8e7e228f9
+          ref: 0d63a70ba0f7a275d7c31e502bea1daf62cdabf2
           clean: false
 
       - name: Use the customized language files (v461)
@@ -1861,6 +1861,16 @@ jobs:
           grep -qF '(event.position - _pressStart!).distance <= 12.0' flutter/lib/mobile/widgets/floating_mouse_widgets.dart \
             || { echo "[FAIL] v627: jitter slop missing"; exit 1; }
           echo "[OK] v627 floating button jitter fix (android-iroh)"
+
+      - name: Apply v628 mobile terminal UX (android-iroh)
+        shell: bash
+        run: |
+          python3 patches/quality/patch_v628_mobile_terminal_ux-android-iroh.py .
+          grep -qF '_showTerminalSettings' flutter/lib/mobile/pages/terminal_page.dart \
+            || { echo "[FAIL] v628: mobile terminal settings missing"; exit 1; }
+          grep -qF '_buildSearchBar' flutter/lib/mobile/pages/terminal_page.dart \
+            || { echo "[FAIL] v628: mobile terminal search missing"; exit 1; }
+          echo "[OK] v628 mobile terminal UX (android-iroh)"
 
       - name: Build rustdesk lib
         env:
