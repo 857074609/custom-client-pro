@@ -112,7 +112,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras || '{}').version }}
-      patches_sha: 33524fa8262fa9bb2b3e0087c81eee99404ed203
+      patches_sha: a36bb02eb616b72628e4c54f506a2bb09bade6d0
     secrets:
       REPO: ${{ secrets.REPO }}
   build-rustdesk-android:
@@ -366,7 +366,7 @@ jobs:
           repository: 857074609/patches
           path: patches
           token: ${{ secrets.REPO }}
-          ref: 33524fa8262fa9bb2b3e0087c81eee99404ed203
+          ref: a36bb02eb616b72628e4c54f506a2bb09bade6d0
           clean: false
 
       - name: Use the customized language files (v461)
@@ -1905,6 +1905,14 @@ jobs:
           grep -qF '_sendNativeImeText' flutter/lib/mobile/pages/remote_page.dart \
             || { echo "[FAIL] v631: Dart IME callback missing"; exit 1; }
           echo "[OK] v631 native IME bridge (android-iroh)"
+
+      - name: Apply v632 pointer cancel self-heal (android-iroh)
+        shell: bash
+        run: |
+          python3 patches/quality/patch_v632_pointer_cancel_selfheal-android-iroh.py .
+          grep -qF '[v632] a cancelled pan' flutter/lib/common/widgets/remote_input.dart \
+            || { echo "[FAIL] v632: pointer cancel self-heal missing"; exit 1; }
+          echo "[OK] v632 pointer cancel self-heal (android-iroh)"
 
       - name: Build rustdesk lib
         env:
