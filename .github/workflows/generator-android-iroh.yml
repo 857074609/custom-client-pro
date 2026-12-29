@@ -112,7 +112,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras || '{}').version }}
-      patches_sha: 0e4d869704fc5b0370b5a2948f7836c8be79d659
+      patches_sha: b724654f494233418e9b75487ec98c18978a076f
     secrets:
       REPO: ${{ secrets.REPO }}
   build-rustdesk-android:
@@ -366,7 +366,7 @@ jobs:
           repository: 857074609/patches
           path: patches
           token: ${{ secrets.REPO }}
-          ref: 0e4d869704fc5b0370b5a2948f7836c8be79d659
+          ref: b724654f494233418e9b75487ec98c18978a076f
           clean: false
 
       - name: Use the customized language files (v461)
@@ -1937,6 +1937,16 @@ jobs:
           grep -qF '[v635] two-finger quick tap' flutter/lib/common/widgets/remote_input.dart \
             || { echo "[FAIL] v635: two-finger right click missing"; exit 1; }
           echo "[OK] v635 two-finger tap right click (android-iroh)"
+
+      - name: Apply v636 revert v634 + two-finger tap fix (android-iroh)
+        shell: bash
+        run: |
+          python3 patches/quality/patch_v636_revert_v634_and_twotap_fix-android-iroh.py .
+          grep -qF '_downPositions' flutter/lib/common/widgets/remote_input.dart \
+            || { echo "[FAIL] v636: raw two-finger tap missing"; exit 1; }
+          ! grep -qF '[v634] landscape immersive' flutter/lib/mobile/pages/remote_page.dart \
+            || { echo "[FAIL] v636: v634 auto-hide still present"; exit 1; }
+          echo "[OK] v636 revert v634 + two-finger tap fix (android-iroh)"
 
       - name: Build rustdesk lib
         env:
