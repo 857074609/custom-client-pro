@@ -119,7 +119,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 54111e009738bbb71313963db8fa90c5413fafc5
+      patches_sha: 3a4f744ef3ea38af2dfff114f6cb63ba7c4a57a3
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -194,7 +194,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 54111e009738bbb71313963db8fa90c5413fafc5
+          ref: 3a4f744ef3ea38af2dfff114f6cb63ba7c4a57a3
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -2526,6 +2526,14 @@ jobs:
           grep -qF 'LOW_LATENCY_DELAY_THRESHOLD_MS' src/server/video_qos.rs \
             || { echo "[FAIL] v667: low-latency delay threshold missing"; exit 1; }
           echo "[OK] v667 enhanced low_latency QoS params (windows-iroh)"
+
+      - name: Apply queue strategy switch (v669)
+        shell: bash
+        run: |
+          python3 patches/quality/patch_v669_queue_strategy_switch.py .
+          grep -qF 'fn low_latency_queue_limit' src/client.rs \
+            || { echo "[FAIL] v669: queue strategy helper missing"; exit 1; }
+          echo "[OK] v669 queue strategy switch (windows-iroh)"
       - name: Apply cursor prediction patch (v269)
         shell: bash
         env:
