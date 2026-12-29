@@ -2517,6 +2517,20 @@ jobs:
           python3 patches/quality/patch_qos_ratio_asymmetry.py .
           echo "[OK] v666 v297 qos ratio asymmetry restored (windows-iroh)"
 
+      - name: Apply low-latency queue patch (v450)
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          # v669 consumes v450's VIDEO_QUEUE_SIZE=30 and LOW_LATENCY_QUEUE.
+          # Keep v450 after the v666/v269 restore and before v669.
+          python3 patches/quality/patch_low_latency_queue-windows-iroh.py .
+          grep -qF 'pub const LOW_LATENCY_QUEUE: usize = 5;' src/client.rs \
+            || { echo "[FAIL] v450: LOW_LATENCY_QUEUE missing"; exit 1; }
+          grep -qF 'video_queue.len() >= crate::client::LOW_LATENCY_QUEUE' src/client/io_loop.rs \
+            || { echo "[FAIL] v450: queue low-watermark missing"; exit 1; }
+          echo "[OK] v450 low-latency queue (windows-iroh)"
+
       - name: Apply enhanced low_latency QoS params (v667)
         shell: bash
         run: |
@@ -5026,7 +5040,6 @@ jobs:
           python3 patches/quality/patch_quality_monitor_c-windows-iroh.py .
           python3 patches/quality/patch_quality_monitor_sysload-windows-iroh.py .
           python3 patches/quality/patch_quality_status_merge-windows-iroh.py .
-          python3 patches/quality/patch_low_latency_queue-windows-iroh.py .
           python3 patches/quality/patch_frame_cost_probe-windows-iroh.py .
           # V338: the 5 system-load rows (CPU/mem/disk/net/GPU) are now sampled on the
           # CONTROLLED end (server) and carried to the controlling end over the V277
