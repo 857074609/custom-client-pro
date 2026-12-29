@@ -2461,10 +2461,13 @@ jobs:
         shell: bash
         run: |
           echo "[SKIP] Apply keyframe interval patch (v259): image-quality patch chain removed (V324), step kept as placeholder"
-      - name: Apply hwcodec zerolatency fork patch (v260)
+      - name: Apply hwcodec zerolatency fork patch (v260) [v668 restore]
         shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
         run: |
-          echo "[SKIP] Apply hwcodec zerolatency fork patch (v260): image-quality patch chain removed (V324), step kept as placeholder"
+          python3 patches/quality/patch_hwcodec_zerolatency.py .
+          echo "[OK] v668 v260 hwcodec zerolatency restored (windows-iroh)"
       - name: Apply AV1 hardware encoding patch (v275)
         shell: bash
         env:
