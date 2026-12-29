@@ -2489,19 +2489,23 @@ jobs:
           PYTHONIOENCODING: utf-8
         run: |
           echo "[SKIP] Apply privacy cursor-by-encoder patch (v263): image-quality patch chain removed (V324), step kept as placeholder"
-      - name: Apply low-latency pipeline patch (v269)
+      - name: Apply low-latency pipeline patch (v269) [v666 restore]
         shell: bash
         env:
           EXTRAS: '${{ inputs.extras }}'
           PYTHONIOENCODING: utf-8
         run: |
-          echo "[SKIP] Apply low-latency pipeline patch (v269): image-quality patch chain removed (V324), step kept as placeholder"
-      - name: Apply QoS ratio asymmetry patch (v297)
+          python3 patches/quality/patch_low_latency_pipeline.py .
+          grep -qF 'is_low_latency_mode' src/client.rs \
+            || { echo "[FAIL] v666: v269 low-latency mode missing"; exit 1; }
+          echo "[OK] v666 v269 low-latency pipeline restored (windows-iroh)"
+      - name: Apply QoS ratio asymmetry patch (v297) [v666 restore]
         shell: bash
         env:
           PYTHONIOENCODING: utf-8
         run: |
-          echo "[SKIP] Apply QoS ratio asymmetry patch (v297): image-quality patch chain removed (V324), step kept as placeholder"
+          python3 patches/quality/patch_qos_ratio_asymmetry.py .
+          echo "[OK] v666 v297 qos ratio asymmetry restored (windows-iroh)"
       - name: Apply cursor prediction patch (v269)
         shell: bash
         env:
