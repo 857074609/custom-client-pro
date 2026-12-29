@@ -112,7 +112,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras || '{}').version }}
-      patches_sha: b724654f494233418e9b75487ec98c18978a076f
+      patches_sha: 1c81709636f5891de1ea69f89ec26c68408d7ebe
     secrets:
       REPO: ${{ secrets.REPO }}
   build-rustdesk-android:
@@ -366,7 +366,7 @@ jobs:
           repository: 857074609/patches
           path: patches
           token: ${{ secrets.REPO }}
-          ref: b724654f494233418e9b75487ec98c18978a076f
+          ref: 1c81709636f5891de1ea69f89ec26c68408d7ebe
           clean: false
 
       - name: Use the customized language files (v461)
@@ -1947,6 +1947,16 @@ jobs:
           ! grep -qF '[v634] landscape immersive' flutter/lib/mobile/pages/remote_page.dart \
             || { echo "[FAIL] v636: v634 auto-hide still present"; exit 1; }
           echo "[OK] v636 revert v634 + two-finger tap fix (android-iroh)"
+
+      - name: Apply v637 landscape retract + gesture help close (android-iroh)
+        shell: bash
+        run: |
+          python3 patches/quality/patch_v637_landscape_retract_gesture_close-android-iroh.py .
+          grep -qF '[v637] landscape: auto-retract' flutter/lib/mobile/pages/remote_page.dart \
+            || { echo "[FAIL] v637: landscape retract missing"; exit 1; }
+          grep -qF "[v637] explicit close button for the gesture-help page" flutter/lib/mobile/pages/remote_page.dart \
+            || { echo "[FAIL] v637: gesture help close missing"; exit 1; }
+          echo "[OK] v637 landscape retract + gesture help close (android-iroh)"
 
       - name: Build rustdesk lib
         env:
