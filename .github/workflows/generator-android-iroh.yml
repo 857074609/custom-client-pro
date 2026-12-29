@@ -112,7 +112,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras || '{}').version }}
-      patches_sha: 03386de1571558528ea9ba355340740c0b5ebf35
+      patches_sha: 4dfa214245b58949418b1c9518edea42d5145e53
     secrets:
       REPO: ${{ secrets.REPO }}
   build-rustdesk-android:
@@ -366,7 +366,7 @@ jobs:
           repository: 857074609/patches
           path: patches
           token: ${{ secrets.REPO }}
-          ref: 03386de1571558528ea9ba355340740c0b5ebf35
+          ref: 4dfa214245b58949418b1c9518edea42d5145e53
           clean: false
 
       - name: Use the customized language files (v461)
@@ -1921,6 +1921,14 @@ jobs:
           grep -qF '[v633] last event time per live pointer' flutter/lib/common/widgets/remote_input.dart \
             || { echo "[FAIL] v633: pointer stale tracker missing"; exit 1; }
           echo "[OK] v633 pointer stale self-heal (android-iroh)"
+
+      - name: Apply v634 landscape immersive (android-iroh)
+        shell: bash
+        run: |
+          python3 patches/quality/patch_v634_landscape_immersive-android-iroh.py .
+          grep -qF '[v634] landscape immersive' flutter/lib/mobile/pages/remote_page.dart \
+            || { echo "[FAIL] v634: landscape immersive missing"; exit 1; }
+          echo "[OK] v634 landscape immersive (android-iroh)"
 
       - name: Build rustdesk lib
         env:
