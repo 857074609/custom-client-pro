@@ -2550,15 +2550,6 @@ jobs:
             || { echo "[FAIL] v669: queue strategy helper missing"; exit 1; }
           echo "[OK] v669 queue strategy switch (windows-iroh)"
 
-      - name: Apply queue strategy settings UI (v672)
-        shell: bash
-        env:
-          PYTHONIOENCODING: utf-8
-        run: |
-          python3 patches/client/patch_v672_queue_strategy_ui.py .
-          grep -qF 'queueStrategyLabel' flutter/lib/desktop/pages/desktop_setting_page.dart \
-            || { echo "[FAIL] v672: queue strategy UI missing"; exit 1; }
-          echo "[OK] v672 queue strategy UI (windows-iroh)"
       - name: Apply cursor prediction patch (v269)
         shell: bash
         env:
@@ -6265,6 +6256,16 @@ jobs:
           bash patches/gates/gate_v628.sh .
           bash patches/gates/gate_v629.sh .
           echo "[OK] v629 native render VRAM path (windows-iroh)"
+
+      - name: Apply queue strategy settings UI (v672)
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          python3 patches/client/patch_v672_queue_strategy_ui.py .
+          grep -qF 'queueStrategyLabel' flutter/lib/desktop/pages/desktop_setting_page.dart \
+            || { echo "[FAIL] v672: queue strategy UI missing"; exit 1; }
+          echo "[OK] v672 queue strategy UI (windows-iroh)"
 
       - name: Preflight - no placeholder leaked into generated code
         # Three build failures came from a patch writing its own marker variable
