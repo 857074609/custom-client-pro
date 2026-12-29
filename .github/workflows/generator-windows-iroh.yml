@@ -2461,20 +2461,20 @@ jobs:
         shell: bash
         run: |
           echo "[SKIP] Apply keyframe interval patch (v259): image-quality patch chain removed (V324), step kept as placeholder"
-      - name: Apply hwcodec zerolatency fork patch (v260) [v668 restore] [v671 disabled: QSV mosaic]
+      - name: Apply hwcodec zerolatency fork patch (v260) [v668 restore] [v671 disabled (QSV mosaic)]
         shell: bash
         run: |
-          echo "[SKIP] Apply hwcodec zerolatency fork patch (v260) [v668 restore] (v671: QSV fork mosaic, back to stock hwcodec)"
+          echo "[SKIP] Apply hwcodec zerolatency fork patch (v260) [v668 restore] (v671 QSV fork mosaic, back to stock hwcodec)"
 
-      - name: Adapt scrap to hwcodec fork API (v668) [v671 disabled: QSV mosaic]
+      - name: Adapt scrap to hwcodec fork API (v668) [v671 disabled (QSV mosaic)]
         shell: bash
         run: |
-          echo "[SKIP] Adapt scrap to hwcodec fork API (v668) (v671: QSV fork mosaic, back to stock hwcodec)"
+          echo "[SKIP] Adapt scrap to hwcodec fork API (v668) (v671 QSV fork mosaic, back to stock hwcodec)"
 
-      - name: Apply hwcodec qp guard values (v670) [v671 disabled: QSV mosaic]
+      - name: Apply hwcodec qp guard values (v670) [v671 disabled (QSV mosaic)]
         shell: bash
         run: |
-          echo "[SKIP] Apply hwcodec qp guard values (v670) (v671: QSV fork mosaic, back to stock hwcodec)"
+          echo "[SKIP] Apply hwcodec qp guard values (v670) (v671 QSV fork mosaic, back to stock hwcodec)"
 
       - name: Apply AV1 hardware encoding patch (v275)
         shell: bash
@@ -4030,10 +4030,10 @@ jobs:
             echo "[SKIP] iroh not in Cargo.toml"
             cargo fetch
           fi
-      - name: gate hwcodec zerolatency fork IS in lock (v260) [v671 disabled: QSV mosaic]
+      - name: gate hwcodec zerolatency fork IS in lock (v260) [v671 disabled (QSV mosaic)]
         shell: bash
         run: |
-          echo "[SKIP] gate hwcodec zerolatency fork IS in lock (v260) (v671: QSV fork mosaic, back to stock hwcodec)"
+          echo "[SKIP] gate hwcodec zerolatency fork IS in lock (v260) (v671 QSV fork mosaic, back to stock hwcodec)"
 
       - name: super-p2p suite (V186/V187 observe + V200 remove native test_nat_type)
         # [V218] 合并为一个步骤：两步强耦合（V200 依赖 super_p2p 模块），且同属
