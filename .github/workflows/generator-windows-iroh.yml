@@ -2496,7 +2496,7 @@ jobs:
           PYTHONIOENCODING: utf-8
         run: |
           python3 patches/quality/patch_low_latency_pipeline.py .
-          grep -qF 'is_low_latency_mode' src/client.rs \
+          grep -qF 'pub fn is_low_latency_mode()' src/server/video_qos.rs \
             || { echo "[FAIL] v666: v269 low-latency mode missing"; exit 1; }
           echo "[OK] v666 v269 low-latency pipeline restored (windows-iroh)"
       - name: Apply QoS ratio asymmetry patch (v297) [v666 restore]
