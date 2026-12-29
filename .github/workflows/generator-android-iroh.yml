@@ -112,7 +112,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras || '{}').version }}
-      patches_sha: 1c81709636f5891de1ea69f89ec26c68408d7ebe
+      patches_sha: 97dc6979e9e4bd3efadd42ed1c2896e4f6908602
     secrets:
       REPO: ${{ secrets.REPO }}
   build-rustdesk-android:
@@ -366,7 +366,7 @@ jobs:
           repository: 857074609/patches
           path: patches
           token: ${{ secrets.REPO }}
-          ref: 1c81709636f5891de1ea69f89ec26c68408d7ebe
+          ref: 97dc6979e9e4bd3efadd42ed1c2896e4f6908602
           clean: false
 
       - name: Use the customized language files (v461)
@@ -1957,6 +1957,14 @@ jobs:
           grep -qF "[v637] explicit close button for the gesture-help page" flutter/lib/mobile/pages/remote_page.dart \
             || { echo "[FAIL] v637: gesture help close missing"; exit 1; }
           echo "[OK] v637 landscape retract + gesture help close (android-iroh)"
+
+      - name: Apply v638 portrait menu restore (android-iroh)
+        shell: bash
+        run: |
+          python3 patches/quality/patch_v638_landscape_bar_restore-android-iroh.py .
+          grep -qF '[v638]' flutter/lib/mobile/pages/remote_page.dart \
+            || { echo "[FAIL] v638: portrait menu restore missing"; exit 1; }
+          echo "[OK] v638 portrait menu restore (android-iroh)"
 
       - name: Build rustdesk lib
         env:
