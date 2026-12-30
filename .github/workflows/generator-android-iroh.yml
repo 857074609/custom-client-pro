@@ -112,7 +112,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras || '{}').version }}
-      patches_sha: 0ba59c50027004ee13c6c0a100b0e6e9aba85587
+      patches_sha: 44196e68c4be1918ff99733521e7f0de6f1aa28f
     secrets:
       REPO: ${{ secrets.REPO }}
   build-rustdesk-android:
@@ -366,7 +366,7 @@ jobs:
           repository: 857074609/patches
           path: patches
           token: ${{ secrets.REPO }}
-          ref: 0ba59c50027004ee13c6c0a100b0e6e9aba85587
+          ref: 44196e68c4be1918ff99733521e7f0de6f1aa28f
           clean: false
 
       - name: Use the customized language files (v461)
@@ -2039,6 +2039,60 @@ jobs:
           grep -qF "_getFloatingMouseSafeSize" flutter/lib/mobile/widgets/floating_mouse.dart \
             || { echo "[FAIL] v642: safe area helper missing"; exit 1; }
           echo "[OK] v642 display settings and compact controls (android-iroh)"
+
+      - name: Apply v643 clarity, Chinese UI and high quality default (android-iroh)
+        shell: bash
+        run: |
+          python3 patches/quality/patch_v643_android_clarity_zh-android-iroh.py .
+          grep -qF "FilterQuality.high" flutter/lib/mobile/pages/remote_page.dart \
+            || { echo "[FAIL] v643: high quality render missing"; exit 1; }
+          grep -qF "清晰优先" flutter/lib/mobile/pages/remote_page.dart \
+            || { echo "[FAIL] v643: clarity switch missing"; exit 1; }
+          grep -qF "custom_image_quality" flutter/lib/mobile/pages/remote_page.dart \
+            || { echo "[FAIL] v643: custom quality write missing"; exit 1; }
+          grep -qF '[v643] quality=' flutter/lib/mobile/pages/remote_page.dart \
+            || { echo "[FAIL] v643: quality log missing"; exit 1; }
+          grep -qF '帧/秒' flutter/lib/mobile/pages/remote_page.dart \
+            || { echo "[FAIL] v643: Chinese status units missing"; exit 1; }
+          grep -qF 'zh-cn' src/lang.rs \
+            || { echo "[FAIL] v643: Android Chinese locale missing"; exit 1; }
+          grep -qF '("Keyboard", "键盘")' src/lang/cn.rs \
+            || { echo "[FAIL] v643: Chinese translations missing"; exit 1; }
+          echo "[OK] v643 clarity, Chinese UI and high quality default (android-iroh)"
+
+      - name: Apply v643 system shortcuts, rotation and key mapping (android-iroh)
+        shell: bash
+        run: |
+          python3 patches/quality/patch_v643_android_shortcuts_keymap-android-iroh.py .
+          grep -qF "系统快捷操作" flutter/lib/mobile/pages/remote_page.dart \
+            || { echo "[FAIL] v643: system shortcuts entry missing"; exit 1; }
+          grep -qF "显示所有应用窗口（Win+Tab）" flutter/lib/mobile/pages/remote_page.dart \
+            || { echo "[FAIL] v643: Win+Tab action missing"; exit 1; }
+          grep -qF "回到桌面（Win+D）" flutter/lib/mobile/pages/remote_page.dart \
+            || { echo "[FAIL] v643: Win+D action missing"; exit 1; }
+          grep -qF "旋转屏幕（" flutter/lib/mobile/pages/remote_page.dart \
+            || { echo "[FAIL] v643: rotation action missing"; exit 1; }
+          grep -qF "启用按键映射" flutter/lib/mobile/pages/remote_page.dart \
+            || { echo "[FAIL] v643: key mapping switch missing"; exit 1; }
+          grep -qF "VK_F12" flutter/lib/mobile/pages/remote_page.dart \
+            || { echo "[FAIL] v643: F1-F12 mapping missing"; exit 1; }
+          grep -qF "sendKeyCombo" flutter/lib/models/input_model.dart \
+            || { echo "[FAIL] v643: combo sender missing"; exit 1; }
+          echo "[OK] v643 system shortcuts, rotation and key mapping (android-iroh)"
+
+      - name: Apply v643 compact wheel and virtual buttons (android-iroh)
+        shell: bash
+        run: |
+          python3 patches/quality/patch_v643_android_compact_controls-android-iroh.py .
+          grep -qF "_wheelWidth = 30" flutter/lib/mobile/widgets/floating_mouse_widgets.dart \
+            || { echo "[FAIL] v643: compact wheel width missing"; exit 1; }
+          grep -qF "_wheelHeight = 86" flutter/lib/mobile/widgets/floating_mouse_widgets.dart \
+            || { echo "[FAIL] v643: compact wheel height missing"; exit 1; }
+          grep -qF "_kLeftRightButtonWidth = 32" flutter/lib/mobile/widgets/floating_mouse_widgets.dart \
+            || { echo "[FAIL] v643: compact virtual button missing"; exit 1; }
+          grep -qF "withOpacity(0.34)" flutter/lib/mobile/widgets/floating_mouse_widgets.dart \
+            || { echo "[FAIL] v643: compact control opacity missing"; exit 1; }
+          echo "[OK] v643 compact wheel and virtual buttons (android-iroh)"
 
       - name: Build rustdesk lib
         env:
