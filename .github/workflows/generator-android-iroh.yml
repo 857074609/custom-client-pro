@@ -112,7 +112,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras || '{}').version }}
-      patches_sha: 375fc87b4b22204cf99f9f0281a3f73f2e320017
+      patches_sha: 6c8bf73bd7ebab17beabe0993614dc67ee506f36
     secrets:
       REPO: ${{ secrets.REPO }}
   build-rustdesk-android:
@@ -366,7 +366,7 @@ jobs:
           repository: 857074609/patches
           path: patches
           token: ${{ secrets.REPO }}
-          ref: 375fc87b4b22204cf99f9f0281a3f73f2e320017
+          ref: 6c8bf73bd7ebab17beabe0993614dc67ee506f36
           clean: false
 
       - name: Use the customized language files (v461)
@@ -2093,6 +2093,56 @@ jobs:
           grep -qF "withOpacity(0.34)" flutter/lib/mobile/widgets/floating_mouse_widgets.dart \
             || { echo "[FAIL] v643: compact control opacity missing"; exit 1; }
           echo "[OK] v643 compact wheel and virtual buttons (android-iroh)"
+
+      - name: Apply v644 mosaic guard (android-iroh)
+        shell: bash
+        run: |
+          python3 patches/quality/patch_v644_android_mosaic_guard-android-iroh.py .
+          grep -qF 'get_option("hw-video-decode") == "Y"' src/client.rs \
+            || { echo "[FAIL] v644: hardware decode is not opt-in"; exit 1; }
+          grep -qF 'if hw_decode_enabled { "Y" } else { "N" }' src/client.rs \
+            || { echo "[FAIL] v644: hardware decode log missing"; exit 1; }
+          grep -qF 'self.get_string(key, "balanced", vec!["best", "low", "custom"])' libs/hbb_common/src/config.rs \
+            || { echo "[FAIL] v644: Android balanced default missing"; exit 1; }
+          grep -qF "clarity default off quality=balanced" flutter/lib/mobile/pages/remote_page.dart \
+            || { echo "[FAIL] v644: clarity fallback missing"; exit 1; }
+          grep -qF "input unavailable, request keyframe" flutter/android/app/src/main/kotlin/com/carriez/flutter_hbb/MainActivity.kt \
+            || { echo "[FAIL] v644: decoder restart missing"; exit 1; }
+          grep -qF "input buffer too small, request keyframe" flutter/android/app/src/main/kotlin/com/carriez/flutter_hbb/MainActivity.kt \
+            || { echo "[FAIL] v644: decoder capacity restart missing"; exit 1; }
+          echo "[OK] v644 mosaic guard (android-iroh)"
+
+      - name: Apply v644 game overlay and quick controls (android-iroh)
+        shell: bash
+        run: |
+          python3 patches/quality/patch_v644_android_game_overlay_ui-android-iroh.py .
+          grep -qF 'class GameKeyOverlay' flutter/lib/mobile/widgets/game_key_overlay.dart \
+            || { echo "[FAIL] v644: game overlay widget missing"; exit 1; }
+          grep -qF "VK_W" flutter/lib/mobile/widgets/game_key_overlay.dart \
+            || { echo "[FAIL] v644: WASD mapping missing"; exit 1; }
+          grep -qF "VK_SPACE" flutter/lib/mobile/widgets/game_key_overlay.dart \
+            || { echo "[FAIL] v644: game overlay key mapping missing"; exit 1; }
+          grep -qF 'GameKeyOverlay(inputModel: gFFI.inputModel)' flutter/lib/mobile/pages/remote_page.dart \
+            || { echo "[FAIL] v644: game overlay not mounted"; exit 1; }
+          grep -qF "关闭按键映射" flutter/lib/mobile/pages/remote_page.dart \
+            || { echo "[FAIL] v644: close overlay pill missing"; exit 1; }
+          grep -qF "class _QuickSystemButtons" flutter/lib/mobile/pages/remote_page.dart \
+            || { echo "[FAIL] v644: quick system buttons missing"; exit 1; }
+          grep -qF "_sendSystemShortcut('VK_D', command: true)" flutter/lib/mobile/pages/remote_page.dart \
+            || { echo "[FAIL] v644: quick desktop shortcut missing"; exit 1; }
+          grep -qF "_sendSystemShortcut('VK_TAB', command: true)" flutter/lib/mobile/pages/remote_page.dart \
+            || { echo "[FAIL] v644: quick windows shortcut missing"; exit 1; }
+          grep -qF "_tile(Icons.screen_rotation, '旋转屏幕（" flutter/lib/mobile/pages/remote_page.dart \
+            || { echo "[FAIL] v644: root rotation entry missing"; exit 1; }
+          grep -qF "显示游戏按键 overlay" flutter/lib/mobile/pages/remote_page.dart \
+            || { echo "[FAIL] v644: overlay toggle missing"; exit 1; }
+          grep -qF "硬件零拷贝解码" flutter/lib/mobile/pages/remote_page.dart \
+            || { echo "[FAIL] v644: hardware decode switch missing"; exit 1; }
+          grep -qF "inputKey(name, down: down, press: press)" flutter/lib/models/input_model.dart \
+            || { echo "[FAIL] v644: key combo down/press missing"; exit 1; }
+          grep -qF "_kSpaceBetweenLeftRightButtons = 24" flutter/lib/mobile/widgets/floating_mouse_widgets.dart \
+            || { echo "[FAIL] v644: wider mouse gap missing"; exit 1; }
+          echo "[OK] v644 game overlay and quick controls (android-iroh)"
 
       - name: Build rustdesk lib
         env:
