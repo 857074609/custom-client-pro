@@ -112,7 +112,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras || '{}').version }}
-      patches_sha: 6c8bf73bd7ebab17beabe0993614dc67ee506f36
+      patches_sha: e0ca7d445c8f7cf798c202b66e073b15068689e5
     secrets:
       REPO: ${{ secrets.REPO }}
   build-rustdesk-android:
@@ -366,7 +366,7 @@ jobs:
           repository: 857074609/patches
           path: patches
           token: ${{ secrets.REPO }}
-          ref: 6c8bf73bd7ebab17beabe0993614dc67ee506f36
+          ref: e0ca7d445c8f7cf798c202b66e073b15068689e5
           clean: false
 
       - name: Use the customized language files (v461)
@@ -2126,6 +2126,8 @@ jobs:
             || { echo "[FAIL] v644: game overlay not mounted"; exit 1; }
           grep -qF "关闭按键映射" flutter/lib/mobile/pages/remote_page.dart \
             || { echo "[FAIL] v644: close overlay pill missing"; exit 1; }
+          grep -qF "!_showGameKeyOverlay) _buildStatusPill()" flutter/lib/mobile/pages/remote_page.dart \
+            || { echo "[FAIL] v644: overlay status capsule not hidden"; exit 1; }
           grep -qF "class _QuickSystemButtons" flutter/lib/mobile/pages/remote_page.dart \
             || { echo "[FAIL] v644: quick system buttons missing"; exit 1; }
           grep -qF "_sendSystemShortcut('VK_D', command: true)" flutter/lib/mobile/pages/remote_page.dart \
