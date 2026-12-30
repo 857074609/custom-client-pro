@@ -119,7 +119,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 9581e45feff93b1f8dd7abf8f1bba1a9c98687da
+      patches_sha: aa658601b273a35de2cf0716c4a9afe7cffeaae5
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -194,7 +194,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 9581e45feff93b1f8dd7abf8f1bba1a9c98687da
+          ref: aa658601b273a35de2cf0716c4a9afe7cffeaae5
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -6388,6 +6388,24 @@ jobs:
           grep -qF '[v679] static-refresh=' src/server/video_service/static_refresh.rs \
             || { echo "[FAIL] v679: static-refresh state log missing"; exit 1; }
           echo "[OK] v679 hardware encode stability caps + HUD fix (windows-iroh)"
+
+      - name: Apply iroh media stream-by-default + decode A/B (v680)
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          python3 patches/iroh/patch_v680_iroh_media_safe.py .
+          grep -qF '[v680] iroh-media' src/rc_media_bridge.rs \
+            || { echo "[FAIL] v680: iroh media marker missing"; exit 1; }
+          grep -qF 'datagram opt-in off' src/rc_media_bridge.rs \
+            || { echo "[FAIL] v680: stream default marker missing"; exit 1; }
+          grep -qF '[v680] media ALPN needs both sides' src/iroh_transport.rs \
+            || { echo "[FAIL] v680: media ALPN gate missing"; exit 1; }
+          grep -qF '[v680] iroh-media=stream (client)' src/iroh_transport.rs \
+            || { echo "[FAIL] v680: client stream log missing"; exit 1; }
+          grep -qF 'force-cpu-decode' libs/scrap/src/common/codec.rs \
+            || { echo "[FAIL] v680: force-cpu-decode option missing"; exit 1; }
+          echo "[OK] v680 iroh media stream-by-default + force-cpu-decode (windows-iroh)"
 
       - name: Preflight - no placeholder leaked into generated code
         # Three build failures came from a patch writing its own marker variable
