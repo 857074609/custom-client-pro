@@ -112,7 +112,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras || '{}').version }}
-      patches_sha: 7f7968c2cedbeee33f3f631babdb49b282879076
+      patches_sha: 5bf7479a9b37c8d920306ea7ded32b2e539ffb41
     secrets:
       REPO: ${{ secrets.REPO }}
   build-rustdesk-android:
@@ -366,7 +366,7 @@ jobs:
           repository: 857074609/patches
           path: patches
           token: ${{ secrets.REPO }}
-          ref: 7f7968c2cedbeee33f3f631babdb49b282879076
+          ref: 5bf7479a9b37c8d920306ea7ded32b2e539ffb41
           clean: false
 
       - name: Use the customized language files (v461)
@@ -2017,6 +2017,28 @@ jobs:
           grep -qF 'getReadyHwTextureId' flutter/lib/mobile/pages/remote_page.dart \
             || { echo "[FAIL] v641: Flutter hardware texture state missing"; exit 1; }
           echo "[OK] v641 hardware zero-copy decode PoC (android-iroh)"
+
+      - name: Apply v642 display settings and compact controls (android-iroh)
+        shell: bash
+        run: |
+          python3 patches/quality/patch_v642_android_display_controls-android-iroh.py .
+          grep -qF "显示设置" flutter/lib/mobile/pages/remote_page.dart \
+            || { echo "[FAIL] v642: display settings entry missing"; exit 1; }
+          grep -qF "_openDisplaySettings" flutter/lib/mobile/pages/remote_page.dart \
+            || { echo "[FAIL] v642: display settings callback missing"; exit 1; }
+          grep -qF "1:1 原始比例" flutter/lib/mobile/pages/remote_page.dart \
+            || { echo "[FAIL] v642: 1:1 scale switch missing"; exit 1; }
+          grep -qF "适应窗口" flutter/lib/mobile/pages/remote_page.dart \
+            || { echo "[FAIL] v642: fit-window switch missing"; exit 1; }
+          grep -qF "_kLeftRightButtonWidth = 38" flutter/lib/mobile/widgets/floating_mouse_widgets.dart \
+            || { echo "[FAIL] v642: compact mouse button missing"; exit 1; }
+          grep -qF "_wheelWidth = 38" flutter/lib/mobile/widgets/floating_mouse_widgets.dart \
+            || { echo "[FAIL] v642: compact wheel missing"; exit 1; }
+          grep -qF "_kBottomSafeMargin = 56" flutter/lib/mobile/widgets/floating_mouse.dart \
+            || { echo "[FAIL] v642: bottom safe margin missing"; exit 1; }
+          grep -qF "_getFloatingMouseSafeSize" flutter/lib/mobile/widgets/floating_mouse.dart \
+            || { echo "[FAIL] v642: safe area helper missing"; exit 1; }
+          echo "[OK] v642 display settings and compact controls (android-iroh)"
 
       - name: Build rustdesk lib
         env:
