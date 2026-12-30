@@ -119,7 +119,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: affa1045f56214c225ae790d8926e559ea8abef0
+      patches_sha: a0289d3028aad214c35a17c3349da5a616f7b54e
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -194,7 +194,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: affa1045f56214c225ae790d8926e559ea8abef0
+          ref: a0289d3028aad214c35a17c3349da5a616f7b54e
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -6273,6 +6273,22 @@ jobs:
           grep -qF 'queueStrategyLabel' flutter/lib/desktop/pages/desktop_setting_page.dart \
             || { echo "[FAIL] v672: queue strategy UI missing"; exit 1; }
           echo "[OK] v672 queue strategy UI (windows-iroh)"
+
+      - name: Apply static-frame refresh (v674)
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          python3 patches/quality/patch_v674_static_refresh.py .
+          grep -qF 'mod static_refresh;' src/server/video_service.rs \
+            || { echo "[FAIL] v674: static_refresh module missing"; exit 1; }
+          grep -qF '[v674] static refresh' src/server/video_service/static_refresh.rs \
+            || { echo "[FAIL] v674: static refresh logging missing"; exit 1; }
+          grep -qF 'encode_keyframe_to_message' libs/scrap/src/common/codec.rs \
+            || { echo "[FAIL] v674: key-frame hook missing"; exit 1; }
+          grep -qF "'static-refresh'" flutter/lib/desktop/pages/desktop_setting_page.dart \
+            || { echo "[FAIL] v674: settings toggle missing"; exit 1; }
+          echo "[OK] v674 static-frame refresh (windows-iroh)"
 
       - name: Preflight - no placeholder leaked into generated code
         # Three build failures came from a patch writing its own marker variable
