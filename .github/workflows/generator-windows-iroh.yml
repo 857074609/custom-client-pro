@@ -119,7 +119,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 232a4fd83d60cb9c62d1b430f91b55dbf8815fe7
+      patches_sha: f5469cd582a4b7efa6fe133a020cd94706ba9c9f
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -194,7 +194,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 232a4fd83d60cb9c62d1b430f91b55dbf8815fe7
+          ref: f5469cd582a4b7efa6fe133a020cd94706ba9c9f
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -2461,24 +2461,49 @@ jobs:
         shell: bash
         run: |
           echo "[SKIP] Apply keyframe interval patch (v259): image-quality patch chain removed (V324), step kept as placeholder"
-      - name: Apply hwcodec zerolatency fork patch (v260) [v673 zerolatency-only]
+      - name: Apply hwcodec zerolatency-qmax fork patch (v260) [v675]
         shell: bash
         env:
           PYTHONIOENCODING: utf-8
         run: |
           python3 patches/quality/patch_hwcodec_zerolatency.py .
-          grep -qF '857074609/hwcodec' ./Cargo.lock || { echo "[FAIL] v673: hwcodec fork not in lock"; exit 1; }
-          echo "[OK] v673 v260 hwcodec zerolatency-only rev (no VBR)"
+          grep -qF '857074609/hwcodec' ./Cargo.lock || { echo "[FAIL] v675: hwcodec fork not in lock"; exit 1; }
+          grep -qF '11f1b3a156f26947054f72923e21e673465a065f' ./Cargo.lock || { echo "[FAIL] v675: hwcodec fork rev mismatch"; exit 1; }
+          grep -qF 'rev = "11f1b3a156f26947054f72923e21e673465a065f"' ./Cargo.toml || { echo "[FAIL] v675: Cargo.toml hwcodec rev mismatch"; exit 1; }
+          echo "[OK] v675 v260 hwcodec zerolatency-qmax rev (V289 VBR/QP + V307a force_i)"
 
-      - name: Adapt scrap to hwcodec fork API (v668) [v671 disabled (QSV mosaic)]
+      - name: Adapt scrap to hwcodec fork API (v668) [v675 restored]
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          python3 patches/quality/patch_hwcodec_v668_api.py .
+          grep -qF 'fn hw_qp_bounds' libs/scrap/src/common/hwcodec.rs || { echo "[FAIL] v675: hwcodec qp helper missing"; exit 1; }
+          grep -qF 'qp_min: 20,' libs/scrap/src/common/hwcodec.rs || { echo "[FAIL] v675: hwcodec qp_min missing"; exit 1; }
+          grep -qF '(20, 32)' libs/scrap/src/common/hwcodec.rs || { echo "[FAIL] v675: hwcodec H265 qp bound missing"; exit 1; }
+          grep -qF '(20, 28)' libs/scrap/src/common/hwcodec.rs || { echo "[FAIL] v675: hwcodec H264 qp bound missing"; exit 1; }
+          grep -qF 'fn vram_qp_bounds' libs/scrap/src/common/vram.rs || { echo "[FAIL] v675: vram qp helper missing"; exit 1; }
+          grep -qF 'qp_min: 20,' libs/scrap/src/common/vram.rs || { echo "[FAIL] v675: vram qp_min missing"; exit 1; }
+          grep -qF 'encoder.encode(yuv, ms, force_i)' libs/scrap/src/common/hwcodec.rs || { echo "[FAIL] v675: hwcodec force_i call missing"; exit 1; }
+          grep -qF 'encoder.encode(texture, ms, force_i)' libs/scrap/src/common/vram.rs || { echo "[FAIL] v675: vram force_i call missing"; exit 1; }
+          grep -qF 'fn encode_keyframe_to_message' libs/scrap/src/common/hwcodec.rs || { echo "[FAIL] v675: hwcodec keyframe override missing"; exit 1; }
+          grep -qF 'fn encode_keyframe_to_message' libs/scrap/src/common/vram.rs || { echo "[FAIL] v675: vram keyframe override missing"; exit 1; }
+          echo "[OK] v675 v668 hwcodec API (qp 20/28|32 + force_i keyframe)"
+
+      - name: Apply hwcodec qp guard values (v670) [v675 superseded by v668]
         shell: bash
         run: |
-          echo "[SKIP] Adapt scrap to hwcodec fork API (v668) (v671 QSV fork mosaic, back to stock hwcodec)"
+          echo "[SKIP] v670 qp guard values superseded by v675 (v668 sets qp_min/qp_max 20/28 H264, 20/32 H265)"
 
-      - name: Apply hwcodec qp guard values (v670) [v671 disabled (QSV mosaic)]
+      - name: Route QSV off VRAM VBR to HWRAM CBR (v675)
         shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
         run: |
-          echo "[SKIP] Apply hwcodec qp guard values (v670) (v671 QSV fork mosaic, back to stock hwcodec)"
+          python3 patches/quality/patch_v675_qsv_cbr.py .
+          grep -qF '[v675] qsv vram encoder skipped' libs/scrap/src/common/vram.rs || { echo "[FAIL] v675: qsv vram guard missing"; exit 1; }
+          grep -qF 'c.vendor != Driver::MFX' libs/scrap/src/common/vram.rs || { echo "[FAIL] v675: qsv vendor filter missing"; exit 1; }
+          echo "[OK] v675 qsv vram skipped -> hwram cbr"
 
       - name: Apply AV1 hardware encoding patch (v275)
         shell: bash
@@ -4035,13 +4060,14 @@ jobs:
             echo "[SKIP] iroh not in Cargo.toml"
             cargo fetch
           fi
-      - name: gate hwcodec zerolatency fork IS in lock (v260) [v673]
+      - name: gate hwcodec zerolatency-qmax fork IS in lock (v260) [v675]
         shell: bash
         run: |
-          grep -qF '[patch."https://github.com/rustdesk-org/hwcodec"]' ./Cargo.toml || { echo "[FAIL] v673 hwcodec [patch] table missing"; exit 1; }
-          grep -qF '857074609/hwcodec' ./Cargo.lock || { echo "[FAIL] v673 hwcodec fork missing in lock"; exit 1; }
-          grep -qF '99bb8320bd793e9bd60de55c98dde5b7d7e48b20' ./Cargo.lock || { echo "[FAIL] v673 hwcodec fork rev mismatch"; exit 1; }
-          echo "[OK] v673 hwcodec fork zerolatency-only in lock"
+          grep -qF '[patch."https://github.com/rustdesk-org/hwcodec"]' ./Cargo.toml || { echo "[FAIL] v675 hwcodec [patch] table missing"; exit 1; }
+          grep -qF 'rev = "11f1b3a156f26947054f72923e21e673465a065f"' ./Cargo.toml || { echo "[FAIL] v675 Cargo.toml hwcodec rev mismatch"; exit 1; }
+          grep -qF '857074609/hwcodec' ./Cargo.lock || { echo "[FAIL] v675 hwcodec fork missing in lock"; exit 1; }
+          grep -qF '11f1b3a156f26947054f72923e21e673465a065f' ./Cargo.lock || { echo "[FAIL] v675 hwcodec fork rev mismatch"; exit 1; }
+          echo "[OK] v675 hwcodec fork zerolatency-qmax in lock"
 
       - name: super-p2p suite (V186/V187 observe + V200 remove native test_nat_type)
         # [V218] 合并为一个步骤：两步强耦合（V200 依赖 super_p2p 模块），且同属
@@ -6286,6 +6312,10 @@ jobs:
             || { echo "[FAIL] v674: static refresh logging missing"; exit 1; }
           grep -qF 'encode_keyframe_to_message' libs/scrap/src/common/codec.rs \
             || { echo "[FAIL] v674: key-frame hook missing"; exit 1; }
+          grep -qF 'fn encode_keyframe_to_message' libs/scrap/src/common/hwcodec.rs \
+            || { echo "[FAIL] v675: hwcodec keyframe override missing"; exit 1; }
+          grep -qF 'fn encode_keyframe_to_message' libs/scrap/src/common/vram.rs \
+            || { echo "[FAIL] v675: vram keyframe override missing"; exit 1; }
           grep -qF "'static-refresh'" flutter/lib/desktop/pages/desktop_setting_page.dart \
             || { echo "[FAIL] v674: settings toggle missing"; exit 1; }
           echo "[OK] v674 static-frame refresh (windows-iroh)"
