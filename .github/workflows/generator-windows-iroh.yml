@@ -119,7 +119,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: f5469cd582a4b7efa6fe133a020cd94706ba9c9f
+      patches_sha: 11007f50071b9d699b6d44fccb46561f78ccfbbe
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -194,7 +194,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: f5469cd582a4b7efa6fe133a020cd94706ba9c9f
+          ref: 11007f50071b9d699b6d44fccb46561f78ccfbbe
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -6319,6 +6319,32 @@ jobs:
           grep -qF "'static-refresh'" flutter/lib/desktop/pages/desktop_setting_page.dart \
             || { echo "[FAIL] v674: settings toggle missing"; exit 1; }
           echo "[OK] v674 static-frame refresh (windows-iroh)"
+
+      - name: Apply native scaling + CPU sharpen fallback (v676)
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          python3 patches/client/patch_v676_native_scale_sharpen.py .
+          grep -qF 'ShaderScaler' src/client/native_render.rs \
+            || { echo "[FAIL] v676: shader scaler missing"; exit 1; }
+          grep -qF 'native-render-scale' src/client/native_render.rs \
+            || { echo "[FAIL] v676: scale option missing"; exit 1; }
+          grep -qF '[v676] native-render: scale path' src/client/native_render.rs \
+            || { echo "[FAIL] v676: scale path log missing"; exit 1; }
+          grep -qF 'scale fallback to bilinear' src/client/native_render.rs \
+            || { echo "[FAIL] v676: scale fallback log missing"; exit 1; }
+          grep -qF '"[v676] GPU sharpen unavailable' src/client.rs \
+            || { echo "[FAIL] v676: CPU sharpen fallback log missing"; exit 1; }
+          grep -qF 'use_texture_render_changed' src/client.rs \
+            || { echo "[FAIL] v676: decoder reset fallback missing"; exit 1; }
+          grep -qF 'set_force_cpu_decode' libs/scrap/src/common/codec.rs \
+            || { echo "[FAIL] v676: CPU decode fallback switch missing"; exit 1; }
+          grep -qF 'nativeRenderScaleLabel' flutter/lib/desktop/pages/desktop_setting_page.dart \
+            || { echo "[FAIL] v676: scale label missing"; exit 1; }
+          grep -qF "key: 'native-render-scale'" flutter/lib/desktop/pages/desktop_setting_page.dart \
+            || { echo "[FAIL] v676: scale UI missing"; exit 1; }
+          echo "[OK] v676 high-quality native scaling + CPU sharpen fallback (windows-iroh)"
 
       - name: Preflight - no placeholder leaked into generated code
         # Three build failures came from a patch writing its own marker variable
