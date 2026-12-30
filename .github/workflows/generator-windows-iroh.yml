@@ -119,7 +119,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 7d230b1060a22bd70e875434b5af9de44366e4c3
+      patches_sha: affa1045f56214c225ae790d8926e559ea8abef0
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -194,7 +194,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 7d230b1060a22bd70e875434b5af9de44366e4c3
+          ref: affa1045f56214c225ae790d8926e559ea8abef0
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -2461,10 +2461,14 @@ jobs:
         shell: bash
         run: |
           echo "[SKIP] Apply keyframe interval patch (v259): image-quality patch chain removed (V324), step kept as placeholder"
-      - name: Apply hwcodec zerolatency fork patch (v260) [v668 restore] [v671 disabled (QSV mosaic)]
+      - name: Apply hwcodec zerolatency fork patch (v260) [v673 zerolatency-only]
         shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
         run: |
-          echo "[SKIP] Apply hwcodec zerolatency fork patch (v260) [v668 restore] (v671 QSV fork mosaic, back to stock hwcodec)"
+          python3 patches/quality/patch_hwcodec_zerolatency.py .
+          grep -qF '857074609/hwcodec' ./Cargo.lock || { echo "[FAIL] v673: hwcodec fork not in lock"; exit 1; }
+          echo "[OK] v673 v260 hwcodec zerolatency-only rev (no VBR)"
 
       - name: Adapt scrap to hwcodec fork API (v668) [v671 disabled (QSV mosaic)]
         shell: bash
@@ -4031,10 +4035,13 @@ jobs:
             echo "[SKIP] iroh not in Cargo.toml"
             cargo fetch
           fi
-      - name: gate hwcodec zerolatency fork IS in lock (v260) [v671 disabled (QSV mosaic)]
+      - name: gate hwcodec zerolatency fork IS in lock (v260) [v673]
         shell: bash
         run: |
-          echo "[SKIP] gate hwcodec zerolatency fork IS in lock (v260) (v671 QSV fork mosaic, back to stock hwcodec)"
+          grep -qF '[patch."https://github.com/rustdesk-org/hwcodec"]' ./Cargo.toml || { echo "[FAIL] v673 hwcodec [patch] table missing"; exit 1; }
+          grep -qF '857074609/hwcodec' ./Cargo.lock || { echo "[FAIL] v673 hwcodec fork missing in lock"; exit 1; }
+          grep -qF '99bb8320bd793e9bd60de55c98dde5b7d7e48b20' ./Cargo.lock || { echo "[FAIL] v673 hwcodec fork rev mismatch"; exit 1; }
+          echo "[OK] v673 hwcodec fork zerolatency-only in lock"
 
       - name: super-p2p suite (V186/V187 observe + V200 remove native test_nat_type)
         # [V218] 合并为一个步骤：两步强耦合（V200 依赖 super_p2p 模块），且同属
