@@ -112,7 +112,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras || '{}').version }}
-      patches_sha: 4ca62bbe3813128beb0f91fc17d2bdafcc04e7b8
+      patches_sha: 7f7968c2cedbeee33f3f631babdb49b282879076
     secrets:
       REPO: ${{ secrets.REPO }}
   build-rustdesk-android:
@@ -366,7 +366,7 @@ jobs:
           repository: 857074609/patches
           path: patches
           token: ${{ secrets.REPO }}
-          ref: 4ca62bbe3813128beb0f91fc17d2bdafcc04e7b8
+          ref: 7f7968c2cedbeee33f3f631babdb49b282879076
           clean: false
 
       - name: Use the customized language files (v461)
@@ -1995,6 +1995,28 @@ jobs:
           grep -qF 'widget.onCloseSession' flutter/lib/mobile/pages/remote_page.dart \
             || { echo "[FAIL] v640: close session missing from drawer"; exit 1; }
           echo "[OK] v640 right-drawer absorbs bottom bar (android-iroh)"
+
+      - name: Apply v641 hardware zero-copy decode PoC (android-iroh)
+        shell: bash
+        run: |
+          python3 patches/quality/patch_v641_android_hw_video_decode-android-iroh.py .
+          grep -qF 'object AndroidHardwareVideoDecoder' flutter/android/app/src/main/kotlin/com/carriez/flutter_hbb/MainActivity.kt \
+            || { echo "[FAIL] v641: hardware decoder missing"; exit 1; }
+          grep -qF 'acquire_hw_video_texture' flutter/android/app/src/main/kotlin/com/carriez/flutter_hbb/MainActivity.kt \
+            || { echo "[FAIL] v641: texture channel missing"; exit 1; }
+          grep -qF 'on_hw_video_ready' flutter/android/app/src/main/kotlin/com/carriez/flutter_hbb/MainActivity.kt \
+            || { echo "[FAIL] v641: ready callback missing"; exit 1; }
+          grep -qF 'submit_hw_surface_frame' libs/scrap/src/android/ffi.rs \
+            || { echo "[FAIL] v641: JNI submit missing"; exit 1; }
+          grep -qF '[v641] hardware zero-copy video' src/client.rs \
+            || { echo "[FAIL] v641: Rust hardware submit path missing"; exit 1; }
+          grep -qF 'hw-video-decode' src/client.rs \
+            || { echo "[FAIL] v641: hardware option missing"; exit 1; }
+          grep -qF 'Texture(' flutter/lib/mobile/pages/remote_page.dart \
+            || { echo "[FAIL] v641: Flutter texture overlay missing"; exit 1; }
+          grep -qF 'getReadyHwTextureId' flutter/lib/mobile/pages/remote_page.dart \
+            || { echo "[FAIL] v641: Flutter hardware texture state missing"; exit 1; }
+          echo "[OK] v641 hardware zero-copy decode PoC (android-iroh)"
 
       - name: Build rustdesk lib
         env:
