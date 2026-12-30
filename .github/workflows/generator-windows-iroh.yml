@@ -119,7 +119,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 7309b447534c5fa290e444c0236599f2743eb859
+      patches_sha: 9809d03ebd5a38fa263fdb621c8204ba17207aed
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -194,7 +194,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 7309b447534c5fa290e444c0236599f2743eb859
+          ref: 9809d03ebd5a38fa263fdb621c8204ba17207aed
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -6373,6 +6373,24 @@ jobs:
           grep -qF 'let auto_fps_enabled = low_latency_mode || !native_render_fps;' src/client/io_loop.rs \
             || { echo "[FAIL] v677: v628 native-render coexistence missing"; exit 1; }
           echo "[OK] v677 low-latency mosaic repair + enhanced QoS parity (windows-iroh)"
+
+      - name: Apply enhanced queue/keyframe refresh parity (v678)
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          python3 patches/quality/patch_v678_enhanced_queue_refresh.py .
+          grep -qF '[v678] enhanced low-latency queue' src/client/io_loop.rs \
+            || { echo "[FAIL] v678: queue marker missing"; exit 1; }
+          grep -qF '[v678] drain stale deltas before the keyframe.' src/client/io_loop.rs \
+            || { echo "[FAIL] v678: keyframe drain missing"; exit 1; }
+          grep -qF '[v678] low-latency uses the enhanced refresh path.' src/client/io_loop.rs \
+            || { echo "[FAIL] v678: watermark gate missing"; exit 1; }
+          grep -qF '[v678] low-latency full queue requests a keyframe.' src/client/io_loop.rs \
+            || { echo "[FAIL] v678: force-push refresh missing"; exit 1; }
+          grep -qF 'let queue_size = client::VIDEO_QUEUE_SIZE;' src/client/io_loop.rs \
+            || { echo "[FAIL] v678: full queue size missing"; exit 1; }
+          echo "[OK] v678 enhanced low-latency queue/keyframe refresh (windows-iroh)"
 
       - name: Preflight - no placeholder leaked into generated code
         # Three build failures came from a patch writing its own marker variable
