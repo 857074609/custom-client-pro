@@ -1970,7 +1970,7 @@ jobs:
         shell: bash
         run: |
           python3 patches/quality/patch_v639_android_drawer_ball_status-android-iroh.py .
-          grep -qF '[v639] right drawer + floating ball + status capsule' flutter/lib/mobile/pages/remote_page.dart \
+          grep -qF '[v639] control drawer, floating ball and status capsule' flutter/lib/mobile/pages/remote_page.dart \
             || { echo "[FAIL] v639: drawer/ball/status missing"; exit 1; }
           grep -qF 'class _ControlDrawer' flutter/lib/mobile/pages/remote_page.dart \
             || { echo "[FAIL] v639: control drawer widget missing"; exit 1; }
