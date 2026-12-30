@@ -112,7 +112,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras || '{}').version }}
-      patches_sha: 6aa4bfe87cac04b38e29eacf0df49c77ed02e070
+      patches_sha: 4ca62bbe3813128beb0f91fc17d2bdafcc04e7b8
     secrets:
       REPO: ${{ secrets.REPO }}
   build-rustdesk-android:
@@ -366,7 +366,7 @@ jobs:
           repository: 857074609/patches
           path: patches
           token: ${{ secrets.REPO }}
-          ref: 6aa4bfe87cac04b38e29eacf0df49c77ed02e070
+          ref: 4ca62bbe3813128beb0f91fc17d2bdafcc04e7b8
           clean: false
 
       - name: Use the customized language files (v461)
@@ -1979,6 +1979,22 @@ jobs:
           grep -qF 'class _ConnectionStatusPill' flutter/lib/mobile/pages/remote_page.dart \
             || { echo "[FAIL] v639: status capsule widget missing"; exit 1; }
           echo "[OK] v639 right control drawer + floating ball + status capsule (android-iroh)"
+
+      - name: Apply v640 drawer absorbs bottom bar (android-iroh)
+        shell: bash
+        run: |
+          python3 patches/quality/patch_v640_android_drawer_absorbs_bottom_bar-android-iroh.py .
+          grep -qF '[v640] right drawer absorbs bottom bar' flutter/lib/mobile/pages/remote_page.dart \
+            || { echo "[FAIL] v640: drawer marker missing"; exit 1; }
+          ! grep -qF 'getBottomAppBar' flutter/lib/mobile/pages/remote_page.dart \
+            || { echo "[FAIL] v640: bottom app bar still present"; exit 1; }
+          ! grep -qF 'bottomNavigationBar' flutter/lib/mobile/pages/remote_page.dart \
+            || { echo "[FAIL] v640: bottom navigation bar still present"; exit 1; }
+          grep -qF 'widget.onShowOptions' flutter/lib/mobile/pages/remote_page.dart \
+            || { echo "[FAIL] v640: display options missing from drawer"; exit 1; }
+          grep -qF 'widget.onCloseSession' flutter/lib/mobile/pages/remote_page.dart \
+            || { echo "[FAIL] v640: close session missing from drawer"; exit 1; }
+          echo "[OK] v640 right-drawer absorbs bottom bar (android-iroh)"
 
       - name: Build rustdesk lib
         env:
