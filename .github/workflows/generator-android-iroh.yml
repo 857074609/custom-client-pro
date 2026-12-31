@@ -112,7 +112,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras || '{}').version }}
-      patches_sha: 5a42cad4b883736802a79bd3de2dfea5ab2d5ea4
+      patches_sha: 5833162183ca24a1840cd913cf48736a1a7e4905
     secrets:
       REPO: ${{ secrets.REPO }}
   build-rustdesk-android:
@@ -366,7 +366,7 @@ jobs:
           repository: 857074609/patches
           path: patches
           token: ${{ secrets.REPO }}
-          ref: 5a42cad4b883736802a79bd3de2dfea5ab2d5ea4
+          ref: 5833162183ca24a1840cd913cf48736a1a7e4905
           clean: false
 
       - name: Use the customized language files (v461)
@@ -2247,6 +2247,30 @@ jobs:
           ! grep -qF "withOpacity(0.14)" flutter/lib/mobile/widgets/game_key_overlay.dart \
             || { echo "[FAIL] v647: view border still present"; exit 1; }
           echo "[OK] v647 right vertical bar + compact gamepad clusters (android-iroh)"
+
+      - name: Apply v648 hardware default + status capsule + mouse gap (android-iroh)
+        shell: bash
+        run: |
+          python3 patches/quality/patch_v648_android_hw_default_status_gap-android-iroh.py .
+          grep -qF 'get_option("hw-video-decode") != "N"' src/client.rs \
+            || { echo "[FAIL] v648: hardware default-on missing"; exit 1; }
+          grep -qF "bind.mainGetLocalOption(key: 'hw-video-decode') != 'N'" flutter/lib/mobile/pages/remote_page.dart \
+            || { echo "[FAIL] v648: Dart hardware default-on missing"; exit 1; }
+          grep -qF "Center(child: _ConnectionStatusPill())" flutter/lib/mobile/pages/remote_page.dart \
+            || { echo "[FAIL] v648: top-center status capsule missing"; exit 1; }
+          grep -qF "Color(0x26000000)" flutter/lib/mobile/pages/remote_page.dart \
+            || { echo "[FAIL] v648: transparent status capsule missing"; exit 1; }
+          grep -qF "if (isAndroid && !isWeb) _buildStatusPill()," flutter/lib/mobile/pages/remote_page.dart \
+            || { echo "[FAIL] v648: status capsule not shown in overlay"; exit 1; }
+          grep -qF "const topEdge = 60.0" flutter/lib/mobile/widgets/game_key_overlay.dart \
+            || { echo "[FAIL] v648: overlay top rows not below status pill"; exit 1; }
+          grep -qF "_kSpaceBetweenLeftRightButtons = 96" flutter/lib/mobile/widgets/floating_mouse_widgets.dart \
+            || { echo "[FAIL] v648: 96dp minimum mouse gap missing"; exit 1; }
+          grep -qF "w * 0.32" flutter/lib/mobile/widgets/floating_mouse_widgets.dart \
+            || { echo "[FAIL] v648: 32 percent mouse gap missing"; exit 1; }
+          grep -qF "_kRightControlReserve" flutter/lib/mobile/widgets/floating_mouse_widgets.dart \
+            || { echo "[FAIL] v648: right control reserve missing"; exit 1; }
+          echo "[OK] v648 hardware default + status capsule + wide mouse gap (android-iroh)"
 
       - name: Build rustdesk lib
         env:
