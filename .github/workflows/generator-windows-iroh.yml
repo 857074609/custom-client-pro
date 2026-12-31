@@ -1,5 +1,6 @@
-# [v683] Windows-iroh：v662 运行时基线 + v663 诊断图标对齐 + v664 屏幕墙不走
-# D3D11 独立窗口 + v682 静止画面清晰度刷新（默认 Y，可关）+ v683 恢复官方日志路径。
+# [v684] Windows-iroh：v662 运行时基线 + v663 诊断图标对齐 + v664 屏幕墙不走
+# D3D11 独立窗口 + v682 静止画面清晰度刷新（默认 Y，仅软编生效）+ v683 恢复官方
+# 日志路径 + v684 iroh 高延迟直连切换 / 4:4:4 文本模式 / 诊断日志取最新。
 # iroh-only 构建流（v540 起）
 # 由 generator-windows.yml 复刻，用于验证「公钥身份 + iroh 主连接」这条改造线；
 # 与生产流隔离，改动只落在这里，出问题不影响 generator-windows.yml。
@@ -119,9 +120,9 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras).version }}
-      # [v683] v662 baseline + v663/v664 guards + v682 static-frame refresh
-      # + v683 official log path (patches bc866ec).
-      patches_sha: bc866ec1fca295a29aafda26c5df68db5b0eb686
+      # [v684] v662 baseline + v663/v664 guards + v682 static-frame refresh
+      # + v683 official log path + v684 selector/text/diag fixes (patches e929178).
+      patches_sha: e9291782d7a18528070925f6b88b0838ead56f4a
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -196,7 +197,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: bc866ec1fca295a29aafda26c5df68db5b0eb686
+          ref: e9291782d7a18528070925f6b88b0838ead56f4a
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -6256,6 +6257,34 @@ jobs:
           grep -qF 'service_log_file:' src/flutter_ffi.rs \
             || { echo "[FAIL] v683: service log listing missing"; exit 1; }
           echo "[OK] v683 official log path (windows-iroh)"
+
+      - name: Apply v684 fixes (windows-iroh)
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          python3 patches/quality/patch_v684_static_refresh_hw_guard.py .
+          grep -qF '[v684] static refresh disabled on hardware codec' src/server/video_service/static_refresh.rs \
+            || { echo "[FAIL] v684: hardware static-refresh guard missing"; exit 1; }
+          grep -qF 'self.software_codec' src/server/video_service/static_refresh.rs \
+            || { echo "[FAIL] v684: software-only gate missing"; exit 1; }
+          python3 patches/client/patch_v684_i444_text_mode.py .
+          grep -qF '[v684] i444 text mode on' src/client.rs \
+            || { echo "[FAIL] v684: i444 text mode log missing"; exit 1; }
+          grep -qF 'i444-text-mode' flutter/lib/desktop/pages/desktop_setting_page.dart \
+            || { echo "[FAIL] v684: i444 text mode UI missing"; exit 1; }
+          python3 patches/client/patch_v684_diag_logs_fresh.py .
+          grep -qF '[v684] diag logs: roots=' src/flutter_ffi.rs \
+            || { echo "[FAIL] v684: diag logs summary missing"; exit 1; }
+          grep -qF 'log_legacy_stale_skipped' src/flutter_ffi.rs \
+            || { echo "[FAIL] v684: stale ProgramData filter missing"; exit 1; }
+          grep -qF 'iroh-hold-max-ms' src/iroh_select.rs \
+            || { echo "[FAIL] v684: iroh switch floor option missing"; exit 1; }
+          grep -qF 'iroh-switch-improve-ms' src/iroh_select.rs \
+            || { echo "[FAIL] v684: iroh improve option missing"; exit 1; }
+          grep -qF '[v684] path switch: direct ' src/iroh_select.rs \
+            || { echo "[FAIL] v684: iroh switch log missing"; exit 1; }
+          echo "[OK] v684 static refresh hw guard + iroh switch + i444 text mode + diag logs"
 
       - name: Preflight - no placeholder leaked into generated code
         # Three build failures came from a patch writing its own marker variable
