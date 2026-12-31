@@ -112,7 +112,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras || '{}').version }}
-      patches_sha: 9ba60ff7357fa03beef82cbba5cebbf0dbfadfd7
+      patches_sha: 1f721309f15200ff533c14316413c77ce2a8f836
     secrets:
       REPO: ${{ secrets.REPO }}
   build-rustdesk-android:
@@ -366,7 +366,7 @@ jobs:
           repository: 857074609/patches
           path: patches
           token: ${{ secrets.REPO }}
-          ref: 9ba60ff7357fa03beef82cbba5cebbf0dbfadfd7
+          ref: 1f721309f15200ff533c14316413c77ce2a8f836
           clean: false
 
       - name: Use the customized language files (v461)
@@ -2185,6 +2185,34 @@ jobs:
           grep -qF "_leftRightGap" flutter/lib/mobile/widgets/floating_mouse_widgets.dart \
             || { echo "[FAIL] v645: adaptive virtual mouse gap missing"; exit 1; }
           echo "[OK] v645 gamepad layout + floating rotation (android-iroh)"
+
+      - name: Apply v646 compact overlay + top function bar (android-iroh)
+        shell: bash
+        run: |
+          python3 patches/quality/patch_v646_android_compact_overlay_reset-android-iroh.py .
+          grep -qF 'class GameKeyOverlay' flutter/lib/mobile/widgets/game_key_overlay.dart \
+            || { echo "[FAIL] v646: game overlay widget missing"; exit 1; }
+          grep -qF 'shortestSide * 0.125' flutter/lib/mobile/widgets/game_key_overlay.dart \
+            || { echo "[FAIL] v646: compact key size missing"; exit 1; }
+          grep -qF 'clamp(48.0, 58.0)' flutter/lib/mobile/widgets/game_key_overlay.dart \
+            || { echo "[FAIL] v646: compact big key size missing"; exit 1; }
+          grep -qF '_rightAligned' flutter/lib/mobile/widgets/game_key_overlay.dart \
+            || { echo "[FAIL] v646: F/R right alignment missing"; exit 1; }
+          ! grep -qF "视角滑动区" flutter/lib/mobile/widgets/game_key_overlay.dart \
+            || { echo "[FAIL] v646: view area label still present"; exit 1; }
+          ! grep -qF "withOpacity(0.14)" flutter/lib/mobile/widgets/game_key_overlay.dart \
+            || { echo "[FAIL] v646: view area border still present"; exit 1; }
+          grep -qF "const count = 5" flutter/lib/mobile/pages/remote_page.dart \
+            || { echo "[FAIL] v646: top function bar count missing"; exit 1; }
+          grep -qF "label: '重置'" flutter/lib/mobile/pages/remote_page.dart \
+            || { echo "[FAIL] v646: reset button missing"; exit 1; }
+          grep -qF "onReset: _resetCanvas" flutter/lib/mobile/pages/remote_page.dart \
+            || { echo "[FAIL] v646: reset callback missing"; exit 1; }
+          grep -qF "gFFI.cursorModel.reset()" flutter/lib/mobile/pages/remote_page.dart \
+            || { echo "[FAIL] v646: canvas reset call missing"; exit 1; }
+          grep -qF "final top = 56.0" flutter/lib/mobile/pages/remote_page.dart \
+            || { echo "[FAIL] v646: function bar top position missing"; exit 1; }
+          echo "[OK] v646 compact overlay + floating reset + top function bar (android-iroh)"
 
       - name: Build rustdesk lib
         env:
