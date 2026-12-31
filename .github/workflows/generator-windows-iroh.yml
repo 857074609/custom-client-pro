@@ -1,3 +1,5 @@
+# [v681] Windows-iroh 无马赛克基线：运行时源码/补丁链完整回到 v662
+# （patches 062e8ff）。本文件即 v662 workflow 原样，v663+ 的运行时改动全部不进入本流水线。
 # iroh-only 构建流（v540 起）
 # 由 generator-windows.yml 复刻，用于验证「公钥身份 + iroh 主连接」这条改造线；
 # 与生产流隔离，改动只落在这里，出问题不影响 generator-windows.yml。
@@ -119,7 +121,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
       # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 001d73de5a9c9a870bf64164df262aaba69b24a4
+      patches_sha: 062e8ff99c6c38c96c8dd911aa275ecaed58af7f
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -194,7 +196,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 001d73de5a9c9a870bf64164df262aaba69b24a4
+          ref: 062e8ff99c6c38c96c8dd911aa275ecaed58af7f
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -2461,42 +2463,10 @@ jobs:
         shell: bash
         run: |
           echo "[SKIP] Apply keyframe interval patch (v259): image-quality patch chain removed (V324), step kept as placeholder"
-      - name: Apply hwcodec zerolatency-only stable pin (v679)
-        shell: bash
-        env:
-          PYTHONIOENCODING: utf-8
-        run: |
-          python3 patches/quality/patch_hwcodec_zerolatency.py .
-          python3 patches/quality/patch_v679_hwcodec_stable.py .
-          grep -qF 'rev = "99bb8320bd793e9bd60de55c98dde5b7d7e48b20"' ./Cargo.toml || { echo "[FAIL] v679: Cargo.toml hwcodec rev mismatch"; exit 1; }
-          grep -qF '99bb8320bd793e9bd60de55c98dde5b7d7e48b20' ./Cargo.lock || { echo "[FAIL] v679: Cargo.lock hwcodec rev mismatch"; exit 1; }
-          echo "[OK] v679 hwcodec=zerolatency-only rev (99bb8320, no qp/force_i)"
-
-      - name: Pin stock hwcodec (v680)
-        shell: bash
-        env:
-          PYTHONIOENCODING: utf-8
-        run: |
-          python3 patches/quality/patch_v680_stock_hw_safe_defaults.py .
-          grep -qF 'git+https://github.com/rustdesk-org/hwcodec#778df1f99597722473b29443bac22ae6c23946fe' Cargo.lock || { echo "[FAIL] v680: stock hwcodec lock missing"; exit 1; }
-          if grep -qF '[patch."https://github.com/rustdesk-org/hwcodec"]' Cargo.toml; then echo "[FAIL] v680: fork patch table remains"; exit 1; fi
-          echo "[OK] v680 hwcodec=stock (778df1f)"
-
-      - name: Adapt scrap to hwcodec fork API (v668) [v679 skipped]
+      - name: Apply hwcodec zerolatency fork patch (v260)
         shell: bash
         run: |
-          echo "[SKIP] v668 hwcodec qp/force_i API skipped with the v679 stable pin"
-
-      - name: Apply hwcodec qp guard values (v670) [v675 superseded by v668]
-        shell: bash
-        run: |
-          echo "[SKIP] v670 qp guard values superseded by v675 (v668 sets qp_min/qp_max 20/28 H264, 20/32 H265)"
-
-      - name: Route QSV off VRAM VBR to HWRAM CBR (v675) [v679 skipped]
-        shell: bash
-        run: |
-          echo "[SKIP] v675 QSV CBR skipped with the v679 stable pin"
-
+          echo "[SKIP] Apply hwcodec zerolatency fork patch (v260): image-quality patch chain removed (V324), step kept as placeholder"
       - name: Apply AV1 hardware encoding patch (v275)
         shell: bash
         env:
@@ -2521,56 +2491,19 @@ jobs:
           PYTHONIOENCODING: utf-8
         run: |
           echo "[SKIP] Apply privacy cursor-by-encoder patch (v263): image-quality patch chain removed (V324), step kept as placeholder"
-      - name: Apply low-latency pipeline patch (v269) [v666 restore]
+      - name: Apply low-latency pipeline patch (v269)
         shell: bash
         env:
           EXTRAS: '${{ inputs.extras }}'
           PYTHONIOENCODING: utf-8
         run: |
-          python3 patches/quality/patch_low_latency_pipeline.py .
-          grep -qF 'pub fn is_low_latency_mode()' src/server/video_qos.rs \
-            || { echo "[FAIL] v666: v269 low-latency mode missing"; exit 1; }
-          echo "[OK] v666 v269 low-latency pipeline restored (windows-iroh)"
-      - name: Apply QoS ratio asymmetry patch (v297) [v666 restore]
+          echo "[SKIP] Apply low-latency pipeline patch (v269): image-quality patch chain removed (V324), step kept as placeholder"
+      - name: Apply QoS ratio asymmetry patch (v297)
         shell: bash
         env:
           PYTHONIOENCODING: utf-8
         run: |
-          python3 patches/quality/patch_qos_ratio_asymmetry.py .
-          echo "[OK] v666 v297 qos ratio asymmetry restored (windows-iroh)"
-
-      - name: Apply low-latency queue patch (v450)
-        shell: bash
-        env:
-          PYTHONIOENCODING: utf-8
-        run: |
-          # v669 consumes v450's VIDEO_QUEUE_SIZE=30 and LOW_LATENCY_QUEUE.
-          # Keep v450 after the v666/v269 restore and before v669.
-          python3 patches/quality/patch_low_latency_queue-windows-iroh.py .
-          grep -qF 'pub const LOW_LATENCY_QUEUE: usize = 5;' src/client.rs \
-            || { echo "[FAIL] v450: LOW_LATENCY_QUEUE missing"; exit 1; }
-          grep -qF 'video_queue.len() >= crate::client::LOW_LATENCY_QUEUE' src/client/io_loop.rs \
-            || { echo "[FAIL] v450: queue low-watermark missing"; exit 1; }
-          echo "[OK] v450 low-latency queue (windows-iroh)"
-
-      - name: Apply enhanced low_latency QoS params (v667)
-        shell: bash
-        run: |
-          python3 patches/quality/patch_v667_enhanced_low_latency_qos.py .
-          grep -qF 'fn effective_init_fps' src/server/video_qos.rs \
-            || { echo "[FAIL] v667: low-latency init fps helper missing"; exit 1; }
-          grep -qF 'LOW_LATENCY_DELAY_THRESHOLD_MS' src/server/video_qos.rs \
-            || { echo "[FAIL] v667: low-latency delay threshold missing"; exit 1; }
-          echo "[OK] v667 enhanced low_latency QoS params (windows-iroh)"
-
-      - name: Apply queue strategy switch (v669)
-        shell: bash
-        run: |
-          python3 patches/quality/patch_v669_queue_strategy_switch.py .
-          grep -qF 'fn low_latency_queue_limit' src/client.rs \
-            || { echo "[FAIL] v669: queue strategy helper missing"; exit 1; }
-          echo "[OK] v669 queue strategy switch (windows-iroh)"
-
+          echo "[SKIP] Apply QoS ratio asymmetry patch (v297): image-quality patch chain removed (V324), step kept as placeholder"
       - name: Apply cursor prediction patch (v269)
         shell: bash
         env:
@@ -4052,12 +3985,16 @@ jobs:
             echo "[SKIP] iroh not in Cargo.toml"
             cargo fetch
           fi
-      - name: gate hwcodec stock rev IS in lock (v260) [v680]
+      - name: gate hwcodec zerolatency fork IS in lock (v260)
+        # [v260] INVERTS the v116 NOT-in-lock gate: hwcodec is now
+        # rerouted to our zerolatency fork (H264/H265 mouse-smear root fix)
+        # via a root-Cargo.toml [patch] + a rewritten Cargo.lock source line
+        # (patch_hwcodec_zerolatency.py). The v116 assertion would fail every
+        # build from now on. Runs after the pre-build `cargo fetch`, so the
+        # pinned fork rev must already be materialized here.
         shell: bash
         run: |
-          grep -qF 'git+https://github.com/rustdesk-org/hwcodec#778df1f99597722473b29443bac22ae6c23946fe' ./Cargo.lock || { echo "[FAIL] v680 Cargo.lock stock hwcodec rev missing"; exit 1; }
-          if grep -qF '[patch."https://github.com/rustdesk-org/hwcodec"]' ./Cargo.toml; then echo "[FAIL] v680 fork patch table remains"; exit 1; fi
-          echo "[OK] v680 hwcodec stock in lock"
+          echo "[SKIP] gate hwcodec zerolatency fork IS in lock (v260): hwcodec fork chain removed (V324), step kept as placeholder"
 
       - name: super-p2p suite (V186/V187 observe + V200 remove native test_nat_type)
         # [V218] 合并为一个步骤：两步强耦合（V200 依赖 super_p2p 模块），且同属
@@ -5052,6 +4989,7 @@ jobs:
           python3 patches/quality/patch_quality_monitor_c-windows-iroh.py .
           python3 patches/quality/patch_quality_monitor_sysload-windows-iroh.py .
           python3 patches/quality/patch_quality_status_merge-windows-iroh.py .
+          python3 patches/quality/patch_low_latency_queue-windows-iroh.py .
           python3 patches/quality/patch_frame_cost_probe-windows-iroh.py .
           # V338: the 5 system-load rows (CPU/mem/disk/net/GPU) are now sampled on the
           # CONTROLLED end (server) and carried to the controlling end over the V277
@@ -6273,155 +6211,9 @@ jobs:
           python3 patches/client/patch_v660_search_btn_debug.py .
           python3 patches/client/patch_v661_drop_search_shortcut.py .
           python3 patches/client/patch_v662_terminal_polish.py .
-          python3 patches/client/patch_v663_diag_icon_align.py .
-          python3 patches/client/patch_v664_screenwall_no_native_render.py .
-          python3 patches/client/patch_v665_lan_quality_legacy.py .
           bash patches/gates/gate_v628.sh .
           bash patches/gates/gate_v629.sh .
           echo "[OK] v629 native render VRAM path (windows-iroh)"
-
-      - name: Apply queue strategy settings UI (v672)
-        shell: bash
-        env:
-          PYTHONIOENCODING: utf-8
-        run: |
-          python3 patches/client/patch_v672_queue_strategy_ui.py .
-          grep -qF 'queueStrategyLabel' flutter/lib/desktop/pages/desktop_setting_page.dart \
-            || { echo "[FAIL] v672: queue strategy UI missing"; exit 1; }
-          echo "[OK] v672 queue strategy UI (windows-iroh)"
-
-      - name: Apply static-frame refresh (v674)
-        shell: bash
-        env:
-          PYTHONIOENCODING: utf-8
-        run: |
-          python3 patches/quality/patch_v674_static_refresh.py .
-          grep -qF 'mod static_refresh;' src/server/video_service.rs \
-            || { echo "[FAIL] v674: static_refresh module missing"; exit 1; }
-          grep -qF '[v674] static refresh' src/server/video_service/static_refresh.rs \
-            || { echo "[FAIL] v674: static refresh logging missing"; exit 1; }
-          grep -qF 'encode_keyframe_to_message' libs/scrap/src/common/codec.rs \
-            || { echo "[FAIL] v674: key-frame hook missing"; exit 1; }
-          grep -qF "'static-refresh'" flutter/lib/desktop/pages/desktop_setting_page.dart \
-            || { echo "[FAIL] v674: settings toggle missing"; exit 1; }
-          echo "[OK] v674 static-frame refresh (windows-iroh)"
-
-      - name: Apply native scaling + CPU sharpen fallback (v676)
-        shell: bash
-        env:
-          PYTHONIOENCODING: utf-8
-        run: |
-          python3 patches/client/patch_v676_native_scale_sharpen.py .
-          grep -qF 'ShaderScaler' src/client/native_render.rs \
-            || { echo "[FAIL] v676: shader scaler missing"; exit 1; }
-          grep -qF 'native-render-scale' src/client/native_render.rs \
-            || { echo "[FAIL] v676: scale option missing"; exit 1; }
-          grep -qF '[v676] native-render: scale path' src/client/native_render.rs \
-            || { echo "[FAIL] v676: scale path log missing"; exit 1; }
-          grep -qF 'scale fallback to bilinear' src/client/native_render.rs \
-            || { echo "[FAIL] v676: scale fallback log missing"; exit 1; }
-          grep -qF '"[v676] GPU sharpen unavailable' src/client.rs \
-            || { echo "[FAIL] v676: CPU sharpen fallback log missing"; exit 1; }
-          grep -qF 'use_texture_render_changed' src/client.rs \
-            || { echo "[FAIL] v676: decoder reset fallback missing"; exit 1; }
-          grep -qF 'set_force_cpu_decode' libs/scrap/src/common/codec.rs \
-            || { echo "[FAIL] v676: CPU decode fallback switch missing"; exit 1; }
-          grep -qF 'nativeRenderScaleLabel' flutter/lib/desktop/pages/desktop_setting_page.dart \
-            || { echo "[FAIL] v676: scale label missing"; exit 1; }
-          grep -qF "key: 'native-render-scale'" flutter/lib/desktop/pages/desktop_setting_page.dart \
-            || { echo "[FAIL] v676: scale UI missing"; exit 1; }
-          echo "[OK] v676 high-quality native scaling + CPU sharpen fallback (windows-iroh)"
-
-      - name: Apply low-latency mosaic repair + QoS parity (v677)
-        shell: bash
-        env:
-          PYTHONIOENCODING: utf-8
-        run: |
-          python3 patches/quality/patch_v677_low_latency_parity.py .
-          grep -qF '[v677 low-latency] ratio floor' src/server/video_qos.rs \
-            || { echo "[FAIL] v677: ratio floor marker missing"; exit 1; }
-          grep -qF 'LOW_LATENCY_BR_BEST: f32 = 2.8;' src/server/video_qos.rs \
-            || { echo "[FAIL] v677: Best 2.8 target missing"; exit 1; }
-          grep -qF 'LOW_LATENCY_BR_BALANCED: f32 = 1.2;' src/server/video_qos.rs \
-            || { echo "[FAIL] v677: Balanced 1.2 target missing"; exit 1; }
-          grep -qF 'let local = hbb_common::config::LocalConfig::get_option("low-latency-mode");' src/server/video_qos.rs \
-            || { echo "[FAIL] v677: local low-latency switch missing"; exit 1; }
-          grep -qF 'let bitrate_first = is_low_latency_mode() && self.can_reduce_bitrate();' src/server/video_qos.rs \
-            || { echo "[FAIL] v677: bitrate-first fps floor missing"; exit 1; }
-          grep -qF '[v677 low-latency] fps_control' src/client/io_loop.rs \
-            || { echo "[FAIL] v677: client fps_control marker missing"; exit 1; }
-          grep -qF '(limited_fps * 3 / 4).max(4).min(limited_fps)' src/client/io_loop.rs \
-            || { echo "[FAIL] v677: low-latency 3/4 step or 4fps floor missing"; exit 1; }
-          grep -qF '[v677 low-latency] queue watermark' src/client.rs \
-            || { echo "[FAIL] v677: V665 queue watermark restore missing"; exit 1; }
-          grep -qF '[v677 low-latency] mode=' src/server/video_qos.rs \
-            || { echo "[FAIL] v677: active-mode log marker missing"; exit 1; }
-          grep -qF 'let auto_fps_enabled = low_latency_mode || !native_render_fps;' src/client/io_loop.rs \
-            || { echo "[FAIL] v677: v628 native-render coexistence missing"; exit 1; }
-          echo "[OK] v677 low-latency mosaic repair + enhanced QoS parity (windows-iroh)"
-
-      - name: Apply enhanced queue/keyframe refresh parity (v678)
-        shell: bash
-        env:
-          PYTHONIOENCODING: utf-8
-        run: |
-          python3 patches/quality/patch_v678_enhanced_queue_refresh.py .
-          grep -qF '[v678] enhanced low-latency queue' src/client/io_loop.rs \
-            || { echo "[FAIL] v678: queue marker missing"; exit 1; }
-          grep -qF '[v678] drain stale deltas before the keyframe.' src/client/io_loop.rs \
-            || { echo "[FAIL] v678: keyframe drain missing"; exit 1; }
-          grep -qF '[v678] keep the full enhanced queue in both modes.' src/client/io_loop.rs \
-            || { echo "[FAIL] v678: full queue marker missing"; exit 1; }
-          grep -qF '[v678] low-latency full queue requests a keyframe.' src/client/io_loop.rs \
-            || { echo "[FAIL] v678: force-push refresh missing"; exit 1; }
-          grep -qF 'let queue_size = client::VIDEO_QUEUE_SIZE;' src/client/io_loop.rs \
-            || { echo "[FAIL] v678: full queue size missing"; exit 1; }
-          echo "[OK] v678 enhanced low-latency queue/keyframe refresh (windows-iroh)"
-
-      - name: Apply hardware encode stability caps + HUD fix (v679)
-        shell: bash
-        env:
-          PYTHONIOENCODING: utf-8
-        run: |
-          python3 patches/quality/patch_v679_low_latency_stability.py .
-          grep -qF '[v679] encode fps cap' src/server/video_qos.rs \
-            || { echo "[FAIL] v679: fps cap missing"; exit 1; }
-          grep -qF 'fn hw_encode_quality' src/server/video_service.rs \
-            || { echo "[FAIL] v679: hw quality cap missing"; exit 1; }
-          grep -qF 'quality: hw_encode_quality(quality)' src/server/video_service.rs \
-            || { echo "[FAIL] v679: encoder quality clamp missing"; exit 1; }
-          grep -qF '[v679] hwcodec=' src/server/video_service.rs \
-            || { echo "[FAIL] v679: setup log missing"; exit 1; }
-          grep -qF 'scrap::codec::base_bitrate(ei_w as u32, ei_h as u32) * qm_fps / 30' src/server/connection.rs \
-            || { echo "[FAIL] v679: HUD bitrate formula fix missing"; exit 1; }
-          grep -qF '[v679] static-refresh=' src/server/video_service/static_refresh.rs \
-            || { echo "[FAIL] v679: static-refresh state log missing"; exit 1; }
-          echo "[OK] v679 hardware encode stability caps + HUD fix (windows-iroh)"
-
-      - name: Apply iroh media stream-by-default + decode A/B (v680)
-        shell: bash
-        env:
-          PYTHONIOENCODING: utf-8
-        run: |
-          python3 patches/quality/patch_v680_stock_hw_safe_defaults.py .
-          python3 patches/iroh/patch_v680_iroh_media_safe.py .
-          grep -qF 'git+https://github.com/rustdesk-org/hwcodec#778df1f99597722473b29443bac22ae6c23946fe' Cargo.lock \
-            || { echo "[FAIL] v680: stock hwcodec missing in lock"; exit 1; }
-          grep -qF 'LocalConfig::get_option(OPTION) == "Y"' src/server/video_service/static_refresh.rs \
-            || { echo "[FAIL] v680: static-refresh default off missing"; exit 1; }
-          grep -qF '[v680] static-refresh=' src/server/video_service/static_refresh.rs \
-            || { echo "[FAIL] v680: static-refresh state log missing"; exit 1; }
-          grep -qF '[v680] iroh-media' src/rc_media_bridge.rs \
-            || { echo "[FAIL] v680: iroh media marker missing"; exit 1; }
-          grep -qF 'datagram opt-in off' src/rc_media_bridge.rs \
-            || { echo "[FAIL] v680: stream default marker missing"; exit 1; }
-          grep -qF '[v680] media ALPN needs both sides' src/iroh_transport.rs \
-            || { echo "[FAIL] v680: media ALPN gate missing"; exit 1; }
-          grep -qF '[v680] iroh-media=stream (client)' src/iroh_transport.rs \
-            || { echo "[FAIL] v680: client stream log missing"; exit 1; }
-          grep -qF 'force-cpu-decode' libs/scrap/src/common/codec.rs \
-            || { echo "[FAIL] v680: force-cpu-decode option missing"; exit 1; }
-          echo "[OK] v680 iroh media stream-by-default + force-cpu-decode (windows-iroh)"
 
       - name: Preflight - no placeholder leaked into generated code
         # Three build failures came from a patch writing its own marker variable
