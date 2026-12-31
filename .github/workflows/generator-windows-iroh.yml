@@ -6370,8 +6370,8 @@ jobs:
             || { echo "[FAIL] v678: queue marker missing"; exit 1; }
           grep -qF '[v678] drain stale deltas before the keyframe.' src/client/io_loop.rs \
             || { echo "[FAIL] v678: keyframe drain missing"; exit 1; }
-          grep -qF '[v678] low-latency uses the enhanced refresh path.' src/client/io_loop.rs \
-            || { echo "[FAIL] v678: watermark gate missing"; exit 1; }
+          grep -qF '[v678] keep the full enhanced queue in both modes.' src/client/io_loop.rs \
+            || { echo "[FAIL] v678: full queue marker missing"; exit 1; }
           grep -qF '[v678] low-latency full queue requests a keyframe.' src/client/io_loop.rs \
             || { echo "[FAIL] v678: force-push refresh missing"; exit 1; }
           grep -qF 'let queue_size = client::VIDEO_QUEUE_SIZE;' src/client/io_loop.rs \
