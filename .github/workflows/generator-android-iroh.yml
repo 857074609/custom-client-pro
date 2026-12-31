@@ -112,7 +112,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras || '{}').version }}
-      patches_sha: 1f721309f15200ff533c14316413c77ce2a8f836
+      patches_sha: 5a42cad4b883736802a79bd3de2dfea5ab2d5ea4
     secrets:
       REPO: ${{ secrets.REPO }}
   build-rustdesk-android:
@@ -366,7 +366,7 @@ jobs:
           repository: 857074609/patches
           path: patches
           token: ${{ secrets.REPO }}
-          ref: 1f721309f15200ff533c14316413c77ce2a8f836
+          ref: 5a42cad4b883736802a79bd3de2dfea5ab2d5ea4
           clean: false
 
       - name: Use the customized language files (v461)
@@ -2213,6 +2213,40 @@ jobs:
           grep -qF "final top = 56.0" flutter/lib/mobile/pages/remote_page.dart \
             || { echo "[FAIL] v646: function bar top position missing"; exit 1; }
           echo "[OK] v646 compact overlay + floating reset + top function bar (android-iroh)"
+
+      - name: Apply v647 right vertical bar + compact clusters (android-iroh)
+        shell: bash
+        run: |
+          python3 patches/quality/patch_v647_android_vertical_bar_cluster-android-iroh.py .
+          grep -qF "Widget _leftCluster" flutter/lib/mobile/widgets/game_key_overlay.dart \
+            || { echo "[FAIL] v647: left cluster helper missing"; exit 1; }
+          grep -qF "Widget _rightCluster" flutter/lib/mobile/widgets/game_key_overlay.dart \
+            || { echo "[FAIL] v647: right cluster helper missing"; exit 1; }
+          grep -qF "_keyButton('Q', 'VK_Q', key, key, keyFont)" flutter/lib/mobile/widgets/game_key_overlay.dart \
+            || { echo "[FAIL] v647: Q row missing"; exit 1; }
+          grep -qF "_keyButton('W', 'VK_W', key, key, keyFont)" flutter/lib/mobile/widgets/game_key_overlay.dart \
+            || { echo "[FAIL] v647: W row missing"; exit 1; }
+          grep -qF "_keyButton('E', 'VK_E', key, key, keyFont)" flutter/lib/mobile/widgets/game_key_overlay.dart \
+            || { echo "[FAIL] v647: E row missing"; exit 1; }
+          grep -qF "_keyButton('F', 'VK_F', key, key, keyFont)" flutter/lib/mobile/widgets/game_key_overlay.dart \
+            || { echo "[FAIL] v647: F row missing"; exit 1; }
+          grep -qF "_keyButton('R', 'VK_R', key, key, keyFont)" flutter/lib/mobile/widgets/game_key_overlay.dart \
+            || { echo "[FAIL] v647: R row missing"; exit 1; }
+          grep -qF "final available = constraints.maxHeight - top - 12.0" flutter/lib/mobile/pages/remote_page.dart \
+            || { echo "[FAIL] v647: vertical function bar fit missing"; exit 1; }
+          grep -qF "const top = 56.0" flutter/lib/mobile/pages/remote_page.dart \
+            || { echo "[FAIL] v647: vertical function bar top missing"; exit 1; }
+          grep -qF "_kWheelRightReserve = 68.0" flutter/lib/mobile/widgets/floating_mouse_widgets.dart \
+            || { echo "[FAIL] v647: wheel right reserve missing"; exit 1; }
+          grep -qF "_kWheelRightReserve" flutter/lib/mobile/widgets/floating_mouse_widgets.dart \
+            || { echo "[FAIL] v647: wheel shift missing"; exit 1; }
+          grep -qF "[v647] defaults hw-video-decode=" flutter/lib/mobile/pages/remote_page.dart \
+            || { echo "[FAIL] v647: effective default diagnostic missing"; exit 1; }
+          ! grep -qF "视角滑动区" flutter/lib/mobile/widgets/game_key_overlay.dart \
+            || { echo "[FAIL] v647: view label still present"; exit 1; }
+          ! grep -qF "withOpacity(0.14)" flutter/lib/mobile/widgets/game_key_overlay.dart \
+            || { echo "[FAIL] v647: view border still present"; exit 1; }
+          echo "[OK] v647 right vertical bar + compact gamepad clusters (android-iroh)"
 
       - name: Build rustdesk lib
         env:
