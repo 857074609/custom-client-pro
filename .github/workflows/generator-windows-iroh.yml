@@ -121,8 +121,8 @@ jobs:
     with:
       version: ${{ fromJson(inputs.extras).version }}
       # [v684] v662 baseline + v663/v664 guards + v682 static-frame refresh
-      # + v683 official log path + v684 selector/text/diag fixes (patches e929178).
-      patches_sha: e9291782d7a18528070925f6b88b0838ead56f4a
+      # + v683 official log path + v684 selector/text/diag fixes (patches 7d5f760).
+      patches_sha: 7d5f760736a632ccb27885cf1d1e5b54db909149
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -197,7 +197,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: e9291782d7a18528070925f6b88b0838ead56f4a
+          ref: 7d5f760736a632ccb27885cf1d1e5b54db909149
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
