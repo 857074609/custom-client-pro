@@ -1,5 +1,5 @@
-# [v682] Windows-iroh：v662 运行时基线 + v663 诊断图标对齐 + v664 屏幕墙不走
-# D3D11 独立窗口 + v682 静止画面清晰度刷新（默认 Y，可关；patches 4f29eeb）。
+# [v683] Windows-iroh：v662 运行时基线 + v663 诊断图标对齐 + v664 屏幕墙不走
+# D3D11 独立窗口 + v682 静止画面清晰度刷新（默认 Y，可关）+ v683 恢复官方日志路径。
 # iroh-only 构建流（v540 起）
 # 由 generator-windows.yml 复刻，用于验证「公钥身份 + iroh 主连接」这条改造线；
 # 与生产流隔离，改动只落在这里，出问题不影响 generator-windows.yml。
@@ -119,9 +119,9 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras).version }}
-      # [v682] v662 baseline + v663 diagnostic icon align + v664 screen-wall
-      # native-render guard + v682 static-frame refresh (patches 4f29eeb).
-      patches_sha: 4f29eeb85d449ed78316e47d9b0a71e1b37661df
+      # [v683] v662 baseline + v663/v664 guards + v682 static-frame refresh
+      # + v683 official log path (patches 092439e).
+      patches_sha: 092439eeff90e114fe6220dc0484ebf9be0d679b
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -196,7 +196,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 4f29eeb85d449ed78316e47d9b0a71e1b37661df
+          ref: 092439eeff90e114fe6220dc0484ebf9be0d679b
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -6241,6 +6241,21 @@ jobs:
           grep -qF "bind.mainGetLocalOption(key: 'static-refresh') != 'N'" flutter/lib/desktop/pages/desktop_setting_page.dart \
             || { echo "[FAIL] v682: settings toggle does not default to on"; exit 1; }
           echo "[OK] v682 static-frame refresh (windows-iroh)"
+
+      - name: Apply v683 official log path (windows-iroh)
+        shell: bash
+        run: |
+          python3 patches/client/patch_v683_official_log_path.py .
+          grep -qF '[v683] Keep the official' libs/hbb_common/src/lib.rs \
+            || { echo "[FAIL] v683: official log path marker missing"; exit 1; }
+          if grep -qF 'shared ProgramData dir' libs/hbb_common/src/lib.rs; then
+            echo "[FAIL] v683: ProgramData redirect still present"; exit 1
+          fi
+          grep -qF 'collect_log_files' src/flutter_ffi.rs \
+            || { echo "[FAIL] v683: recursive log scan missing"; exit 1; }
+          grep -qF 'service_log_file:' src/flutter_ffi.rs \
+            || { echo "[FAIL] v683: service log listing missing"; exit 1; }
+          echo "[OK] v683 official log path (windows-iroh)"
 
       - name: Preflight - no placeholder leaked into generated code
         # Three build failures came from a patch writing its own marker variable
