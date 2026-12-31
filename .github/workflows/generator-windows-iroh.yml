@@ -1,5 +1,5 @@
-# [v681] Windows-iroh 无马赛克基线：运行时源码/补丁链完整回到 v662
-# （patches 062e8ff）。本文件即 v662 workflow 原样，v663+ 的运行时改动全部不进入本流水线。
+# [v682] Windows-iroh：v662 运行时基线 + v663 诊断图标对齐 + v664 屏幕墙不走
+# D3D11 独立窗口 + v682 静止画面清晰度刷新（默认 Y，可关；patches 4f29eeb）。
 # iroh-only 构建流（v540 起）
 # 由 generator-windows.yml 复刻，用于验证「公钥身份 + iroh 主连接」这条改造线；
 # 与生产流隔离，改动只落在这里，出问题不影响 generator-windows.yml。
@@ -119,9 +119,9 @@ jobs:
     uses: ./.github/workflows/bridge.yml
     with:
       version: ${{ fromJson(inputs.extras).version }}
-      # [v470] p2p: IPv6 probe TTL + server dials race + acceptor budget, plus the
-      # v469/v470 gate steps (patches 8caca80)
-      patches_sha: 062e8ff99c6c38c96c8dd911aa275ecaed58af7f
+      # [v682] v662 baseline + v663 diagnostic icon align + v664 screen-wall
+      # native-render guard + v682 static-frame refresh (patches 4f29eeb).
+      patches_sha: 4f29eeb85d449ed78316e47d9b0a71e1b37661df
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -196,7 +196,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 062e8ff99c6c38c96c8dd911aa275ecaed58af7f
+          ref: 4f29eeb85d449ed78316e47d9b0a71e1b37661df
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -6211,9 +6211,36 @@ jobs:
           python3 patches/client/patch_v660_search_btn_debug.py .
           python3 patches/client/patch_v661_drop_search_shortcut.py .
           python3 patches/client/patch_v662_terminal_polish.py .
-          bash patches/gates/gate_v628.sh .
+          python3 patches/client/patch_v663_diag_icon_align.py .
+          python3 patches/client/patch_v664_screenwall_no_native_render.py .
+          grep -qF 'horizontalTitleGap: 8' flutter/lib/desktop/pages/desktop_setting_page.dart \
+            || { echo "[FAIL] v663: diagnostic icon alignment missing"; exit 1; }
+          grep -qF 'let is_screen_wall = self.handler.lc.read().unwrap().is_screen_wall;' src/client/io_loop.rs \
+            || { echo "[FAIL] v664: screen-wall flag missing in video thread"; exit 1; }
+          grep -qF 'native_render::enabled() && !is_screen_wall' src/client/io_loop.rs \
+            || { echo "[FAIL] v664: screen-wall must not start native render"; exit 1; }
+          echo "[OK] v664 screen-wall native-render guard (windows-iroh)"
+          bash patches/gates/gate_v628_windows-iroh.sh .
           bash patches/gates/gate_v629.sh .
           echo "[OK] v629 native render VRAM path (windows-iroh)"
+
+      - name: Apply v682 static-frame refresh (windows-iroh)
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          python3 patches/quality/patch_v682_static_refresh.py .
+          grep -qF 'mod static_refresh;' src/server/video_service.rs \
+            || { echo "[FAIL] v682: static_refresh module missing"; exit 1; }
+          grep -qF '[v682] static refresh' src/server/video_service/static_refresh.rs \
+            || { echo "[FAIL] v682: static refresh logging missing"; exit 1; }
+          grep -qF 'encode_keyframe_to_message' libs/scrap/src/common/codec.rs \
+            || { echo "[FAIL] v682: key-frame hook missing"; exit 1; }
+          grep -qF "static-refresh" flutter/lib/desktop/pages/desktop_setting_page.dart \
+            || { echo "[FAIL] v682: settings toggle missing"; exit 1; }
+          grep -qF "bind.mainGetLocalOption(key: 'static-refresh') != 'N'" flutter/lib/desktop/pages/desktop_setting_page.dart \
+            || { echo "[FAIL] v682: settings toggle does not default to on"; exit 1; }
+          echo "[OK] v682 static-frame refresh (windows-iroh)"
 
       - name: Preflight - no placeholder leaked into generated code
         # Three build failures came from a patch writing its own marker variable
