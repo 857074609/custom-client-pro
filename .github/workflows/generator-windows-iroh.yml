@@ -124,8 +124,8 @@ jobs:
     with:
       version: ${{ fromJson(inputs.extras).version }}
       # [v684] v662 baseline + v663/v664 guards + v682 static-frame refresh
-      # + v683 official log path + v684 selector/text/diag fixes + v685 visual/sharpening + v686 auto-fallback + v687 IPv6/NodeId (patches e58d732).
-      patches_sha: e58d7327f80deea1a1988d3efbe7954c7268f16e
+      # + v683 official log path + v684 selector/text/diag fixes + v685 visual/sharpening + v686 auto-fallback + v687 IPv6/NodeId (patches 066e12a).
+      patches_sha: 066e12a1ad92cf99ed99957e9c3c508f18c359e0
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -200,7 +200,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: e58d7327f80deea1a1988d3efbe7954c7268f16e
+          ref: 066e12a1ad92cf99ed99957e9c3c508f18c359e0
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
