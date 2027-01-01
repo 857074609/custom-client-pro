@@ -10,7 +10,10 @@
 # v691 修复 cull/输出校验：异常 shader 输出回退 VP 未锐化 BGRA，保证不黑屏 +
 # v692 输出继承解码器 desc（NV12+SHARED），共享句柄硬校验，失败保留原纹理 +
 # v693 单 pass NV12 Y 平面锐化 + UV 原样复制 + 黑帧读回兜底 +
-# v694 独立 R8 y_out + Y SRV 缓存 + 2.5s R8 回读 + 删除每帧 VP 回退。
+# v694 独立 R8 y_out + Y SRV 缓存 + 2.5s R8 回读 + 删除每帧 VP 回退 +
+# v695 NV12 Y copy 锐化 + 2-VP 回退 + 保守切换 + iroh-path-switch +
+# v696 独立 D3D11 device 管线（共享句柄打开解码纹理，VP1→HLSL→VP2 共享 NV12），
+#      失败保留原纹理，禁止黑帧触发自动 CPU 回退。
 # iroh-only 构建流（v540 起）
 # 由 generator-windows.yml 复刻，用于验证「公钥身份 + iroh 主连接」这条改造线；
 # 与生产流隔离，改动只落在这里，出问题不影响 generator-windows.yml。
@@ -131,8 +134,8 @@ jobs:
     with:
       version: ${{ fromJson(inputs.extras).version }}
       # [v684] v662 baseline + v663/v664 guards + v682 static-frame refresh
-      # + v683 official log path + v684 selector/text/diag fixes + v685 visual/sharpening + v686 auto-fallback + v687 IPv6/NodeId + v688 H264 keyframe wait + v689 hardware-decode default + v690 D3D11 unsharp + v691 output validation + v692 shared NV12 output + v693 NV12-Y single pass + v694 R8 y_out (patches 7e3c2ca).
-      patches_sha: f7063d38d9c82cc6878ee9c61057746a44640f8b
+      # + v683 official log path + v684 selector/text/diag fixes + v685 visual/sharpening + v686 auto-fallback + v687 IPv6/NodeId + v688 H264 keyframe wait + v689 hardware-decode default + v690 D3D11 unsharp + v691 output validation + v692 shared NV12 output + v693 NV12-Y single pass + v694 R8 y_out + v695 NV12-Y copy + 2-VP fallback + conservative path switch + v696 separate-device unsharp + no auto CPU fallback (patches 522ed7b).
+      patches_sha: 522ed7b56f78a2f58a17196d035fec4d9cca763c
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -207,7 +210,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: f7063d38d9c82cc6878ee9c61057746a44640f8b
+          ref: 522ed7b56f78a2f58a17196d035fec4d9cca763c
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -6463,7 +6466,23 @@ jobs:
             || { echo "[FAIL] v695: path switch option missing"; exit 1; }
           grep -qF '[v695] path switch suppressed' src/iroh_select.rs \
             || { echo "[FAIL] v695: path switch suppression log missing"; exit 1; }
-          echo "[OK] v690/v691/v692/v693/v694/v695 D3D11 unsharp (Y copy + 2-VP fallback) + conservative path switch"
+          grep -qF 'D3D11CreateDevice' src/video_sharpen_d3d11.rs \
+            || { echo "[FAIL] v696: separate D3D11 device creation missing"; exit 1; }
+          grep -qF 'D3D11_CREATE_DEVICE_BGRA_SUPPORT' src/video_sharpen_d3d11.rs \
+            || { echo "[FAIL] v696: BGRA device flag missing"; exit 1; }
+          grep -qF 'OpenSharedResource' src/video_sharpen_d3d11.rs \
+            || { echo "[FAIL] v696: OpenSharedResource path missing"; exit 1; }
+          grep -qF 'GetSharedHandle' src/video_sharpen_d3d11.rs \
+            || { echo "[FAIL] v696: GetSharedHandle gate missing"; exit 1; }
+          grep -qF '[v696] separate-device unsharp applied strength=' src/video_sharpen_d3d11.rs \
+            || { echo "[FAIL] v696: separate-device applied log missing"; exit 1; }
+          grep -qF '[v696] open shared decoder texture failed, keep original texture' src/video_sharpen_d3d11.rs \
+            || { echo "[FAIL] v696: open-shared-texture fallback log missing"; exit 1; }
+          grep -qF '[v696] separate device unavailable, keep original texture' src/video_sharpen_d3d11.rs \
+            || { echo "[FAIL] v696: separate-device fallback log missing"; exit 1; }
+          grep -qF '[v696] automatic CPU fallback disabled' src/client.rs \
+            || { echo "[FAIL] v696: automatic CPU fallback must be disabled"; exit 1; }
+          echo "[OK] v690/v691/v692/v693/v694/v695/v696 D3D11 separate-device unsharp + no auto CPU fallback + conservative path switch"
 
       - name: Preflight - no placeholder leaked into generated code
         # Three build failures came from a patch writing its own marker variable
