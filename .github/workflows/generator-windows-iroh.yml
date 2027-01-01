@@ -16,6 +16,7 @@
 #      失败保留原纹理，禁止黑帧触发自动 CPU 回退 +
 # v697 独立 device 建在解码器同一适配器（luid），失败点细分日志，直连明显坏快速切换。
 # v698 FastDesk 式主机发送队列等待测量 + 码率/帧率限速。
+# v699 客户端鼠标移动合并/节流（8ms→队列压力 33ms），离散事件前 flush。
 # iroh-only 构建流（v540 起）
 # 由 generator-windows.yml 复刻，用于验证「公钥身份 + iroh 主连接」这条改造线；
 # 与生产流隔离，改动只落在这里，出问题不影响 generator-windows.yml。
@@ -136,8 +137,8 @@ jobs:
     with:
       version: ${{ fromJson(inputs.extras).version }}
       # [v684] v662 baseline + v663/v664 guards + v682 static-frame refresh
-      # + v683 official log path + v684 selector/text/diag fixes + v685 visual/sharpening + v686 auto-fallback + v687 IPv6/NodeId + v688 H264 keyframe wait + v689 hardware-decode default + v690 D3D11 unsharp + v691 output validation + v692 shared NV12 output + v693 NV12-Y single pass + v694 R8 y_out + v695 NV12-Y copy + 2-VP fallback + conservative path switch + v696 separate-device unsharp + no auto CPU fallback + v697 decoder-adapter device + detailed failure logs + bad-direct fast path + v698 send queue wait + ratio limit (patches 945cc09).
-      patches_sha: 945cc091f881870b161cb864dd006d566728d4bd
+      # + v683 official log path + v684 selector/text/diag fixes + v685 visual/sharpening + v686 auto-fallback + v687 IPv6/NodeId + v688 H264 keyframe wait + v689 hardware-decode default + v690 D3D11 unsharp + v691 output validation + v692 shared NV12 output + v693 NV12-Y single pass + v694 R8 y_out + v695 NV12-Y copy + 2-VP fallback + conservative path switch + v696 separate-device unsharp + no auto CPU fallback + v697 decoder-adapter device + detailed failure logs + bad-direct fast path + v698 send queue wait + ratio limit + v699 client mouse coalesce + pressure interval (patches 8b42ae9).
+      patches_sha: 8b42ae96f244a26c9ad3d081b23977204890cf48
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -212,7 +213,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 945cc091f881870b161cb864dd006d566728d4bd
+          ref: 8b42ae96f244a26c9ad3d081b23977204890cf48
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -6539,6 +6540,30 @@ jobs:
           grep -qF 'BR_MIN_HIGH_RESOLUTION.max(BR_MIN)' src/server/video_qos.rs \
             || { echo "[FAIL] v698: ratio floor (not below 0.2) missing"; exit 1; }
           echo "[OK] v690/v691/v692/v693/v694/v695/v696/v697/v698 send queue measurement + ratio limit + release + transport delay injection"
+
+      - name: Apply v699 mouse coalesce (windows-iroh)
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          python3 patches/quality/patch_v699_mouse_coalesce.py .
+          grep -qF 'fn v699_push_mouse' src/client.rs \
+            || { echo "[FAIL] v699: mouse coalescer missing"; exit 1; }
+          grep -qF 'crate::iroh_transport::send_queue_delay_ms()' src/client.rs \
+            || { echo "[FAIL] v699: send queue pressure input missing"; exit 1; }
+          grep -qF 'V699_MOUSE_INTERVAL_MS: u64 = 8' src/client.rs \
+            || { echo "[FAIL] v699: 8ms interval missing"; exit 1; }
+          grep -qF 'V699_MOUSE_PRESSURE_INTERVAL_MS: u64 = 33' src/client.rs \
+            || { echo "[FAIL] v699: 33ms pressure interval missing"; exit 1; }
+          grep -qF 'v699_send_discrete' src/client.rs \
+            || { echo "[FAIL] v699: discrete flush path missing"; exit 1; }
+          grep -qF '[v699] mouse coalesce started interval=8ms' src/client.rs \
+            || { echo "[FAIL] v699: started log missing"; exit 1; }
+          grep -qF '[v699] mouse coalesce pressure interval=33ms' src/client.rs \
+            || { echo "[FAIL] v699: pressure log missing"; exit 1; }
+          grep -qF '[v699] mouse coalesce dropped={} sent={}' src/client.rs \
+            || { echo "[FAIL] v699: dropped/sent log missing"; exit 1; }
+          echo "[OK] v690/v691/v692/v693/v694/v695/v696/v697/v698/v699 mouse coalesce + pressure interval + discrete flush"
 
       - name: Preflight - no placeholder leaked into generated code
         # Three build failures came from a patch writing its own marker variable
