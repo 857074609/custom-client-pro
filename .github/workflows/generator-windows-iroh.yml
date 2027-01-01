@@ -15,6 +15,7 @@
 # v696 独立 D3D11 device 管线（共享句柄打开解码纹理，VP1→HLSL→VP2 共享 NV12），
 #      失败保留原纹理，禁止黑帧触发自动 CPU 回退 +
 # v697 独立 device 建在解码器同一适配器（luid），失败点细分日志，直连明显坏快速切换。
+# v698 FastDesk 式主机发送队列等待测量 + 码率/帧率限速。
 # iroh-only 构建流（v540 起）
 # 由 generator-windows.yml 复刻，用于验证「公钥身份 + iroh 主连接」这条改造线；
 # 与生产流隔离，改动只落在这里，出问题不影响 generator-windows.yml。
@@ -135,8 +136,8 @@ jobs:
     with:
       version: ${{ fromJson(inputs.extras).version }}
       # [v684] v662 baseline + v663/v664 guards + v682 static-frame refresh
-      # + v683 official log path + v684 selector/text/diag fixes + v685 visual/sharpening + v686 auto-fallback + v687 IPv6/NodeId + v688 H264 keyframe wait + v689 hardware-decode default + v690 D3D11 unsharp + v691 output validation + v692 shared NV12 output + v693 NV12-Y single pass + v694 R8 y_out + v695 NV12-Y copy + 2-VP fallback + conservative path switch + v696 separate-device unsharp + no auto CPU fallback + v697 decoder-adapter device + detailed failure logs + bad-direct fast path (patches c0a082f).
-      patches_sha: c0a082f7951a505836795f6a4638cefab0e4553d
+      # + v683 official log path + v684 selector/text/diag fixes + v685 visual/sharpening + v686 auto-fallback + v687 IPv6/NodeId + v688 H264 keyframe wait + v689 hardware-decode default + v690 D3D11 unsharp + v691 output validation + v692 shared NV12 output + v693 NV12-Y single pass + v694 R8 y_out + v695 NV12-Y copy + 2-VP fallback + conservative path switch + v696 separate-device unsharp + no auto CPU fallback + v697 decoder-adapter device + detailed failure logs + bad-direct fast path + v698 send queue wait + ratio limit (patches 945cc09).
+      patches_sha: 945cc091f881870b161cb864dd006d566728d4bd
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -211,7 +212,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: c0a082f7951a505836795f6a4638cefab0e4553d
+          ref: 945cc091f881870b161cb864dd006d566728d4bd
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -6508,6 +6509,36 @@ jobs:
           grep -qF 'iroh-fast-streak' src/iroh_select.rs \
             || { echo "[FAIL] v697: bad-direct fast-path streak option missing"; exit 1; }
           echo "[OK] v690/v691/v692/v693/v694/v695/v696/v697 D3D11 separate-device unsharp on decoder adapter + detailed failure logs + bad-direct fast path + no auto CPU fallback"
+
+      - name: Apply v698 send queue limit (windows-iroh)
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          python3 patches/quality/patch_v698_send_queue_limit.py .
+          grep -qF 'pub fn send_queue_delay_ms() -> u32' src/iroh_transport.rs \
+            || { echo "[FAIL] v698: send queue delay accessor missing"; exit 1; }
+          grep -qF 'pub fn send_queue_carried_kbps() -> u32' src/iroh_transport.rs \
+            || { echo "[FAIL] v698: carried kbps accessor missing"; exit 1; }
+          grep -qF 'struct V698MeasuredSend' src/iroh_transport.rs \
+            || { echo "[FAIL] v698: measured send stream missing"; exit 1; }
+          grep -qF 'impl hbb_common::tokio::io::AsyncWrite for V698MeasuredSend' src/iroh_transport.rs \
+            || { echo "[FAIL] v698: AsyncWrite wrapper missing"; exit 1; }
+          grep -qF '[v698] send queue delay=' src/iroh_transport.rs \
+            || { echo "[FAIL] v698: send queue delay log missing"; exit 1; }
+          grep -qF '[v698] test delay raw=' src/server/connection.rs \
+            || { echo "[FAIL] v698: TestDelay injection log missing"; exit 1; }
+          grep -qF 'send_queue_delay_ms()' src/server/connection.rs \
+            || { echo "[FAIL] v698: transport delay not added to TestDelay"; exit 1; }
+          grep -qF '[v698] send queue limit ratio=' src/server/video_qos.rs \
+            || { echo "[FAIL] v698: ratio limit log missing"; exit 1; }
+          grep -qF '[v698] send queue limit released' src/server/video_qos.rs \
+            || { echo "[FAIL] v698: ratio limit release log missing"; exit 1; }
+          grep -qF 'send_queue_carried_kbps()' src/server/video_qos.rs \
+            || { echo "[FAIL] v698: carried kbps not wired into QoS"; exit 1; }
+          grep -qF 'BR_MIN_HIGH_RESOLUTION.max(BR_MIN)' src/server/video_qos.rs \
+            || { echo "[FAIL] v698: ratio floor (not below 0.2) missing"; exit 1; }
+          echo "[OK] v690/v691/v692/v693/v694/v695/v696/v697/v698 send queue measurement + ratio limit + release + transport delay injection"
 
       - name: Preflight - no placeholder leaked into generated code
         # Three build failures came from a patch writing its own marker variable
