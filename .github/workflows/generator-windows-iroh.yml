@@ -6447,8 +6447,8 @@ jobs:
             || { echo "[FAIL] v693: shared handle gate missing"; exit 1; }
           grep -qF '[v694] y-plane unsharp applied strength=' src/video_sharpen_d3d11.rs \
             || { echo "[FAIL] v694: y-plane applied log missing"; exit 1; }
-          grep -qF '[v694] nv12-y unavailable, keep original texture (no per-frame fallback)' src/video_sharpen_d3d11.rs \
-            || { echo "[FAIL] v694: one-shot unavailable log missing"; exit 1; }
+          grep -qF '[v695] nv12-y unavailable, keep original texture (no per-frame fallback)' src/video_sharpen_d3d11.rs \
+            || { echo "[FAIL] v695: one-shot unavailable log missing"; exit 1; }
           grep -qF 'y_out' src/video_sharpen_d3d11.rs \
             || { echo "[FAIL] v694: independent R8 y_out missing"; exit 1; }
           grep -qF 'VALIDATE_INTERVAL' src/video_sharpen_d3d11.rs \
@@ -6459,9 +6459,9 @@ jobs:
             || { echo "[FAIL] v695: VP fallback path log missing"; exit 1; }
           grep -qF 'y copy failed, trying vp path' src/video_sharpen_d3d11.rs \
             || { echo "[FAIL] v695: Y->VP fallback missing"; exit 1; }
-          grep -qF 'iroh-path-switch' iroh/src/iroh_select.rs \
+          grep -qF 'iroh-path-switch' src/iroh_select.rs \
             || { echo "[FAIL] v695: path switch option missing"; exit 1; }
-          grep -qF '[v695] path switch suppressed' iroh/src/iroh_select.rs \
+          grep -qF '[v695] path switch suppressed' src/iroh_select.rs \
             || { echo "[FAIL] v695: path switch suppression log missing"; exit 1; }
           echo "[OK] v690/v691/v692/v693/v694/v695 D3D11 unsharp (Y copy + 2-VP fallback) + conservative path switch"
 
