@@ -17,6 +17,9 @@
 # v697 独立 device 建在解码器同一适配器（luid），失败点细分日志，直连明显坏快速切换。
 # v698 FastDesk 式主机发送队列等待测量 + 码率/帧率限速。
 # v699 客户端鼠标移动合并/节流（8ms→队列压力 33ms），离散事件前 flush。
+# v700 FastDesk DISPLAY_FILTER_HLSL 等价 5-tap AMD FidelityFX CAS 显示端锐化：
+#      原生窗口 ShaderScaler + 经典窗口 V697 同适配器独立 device，强度取自
+#      image-sharpening（0 旁路 / 25≈0.5 / 100≈2.0），不强制打开原生窗口。
 # iroh-only 构建流（v540 起）
 # 由 generator-windows.yml 复刻，用于验证「公钥身份 + iroh 主连接」这条改造线；
 # 与生产流隔离，改动只落在这里，出问题不影响 generator-windows.yml。
@@ -137,8 +140,8 @@ jobs:
     with:
       version: ${{ fromJson(inputs.extras).version }}
       # [v684] v662 baseline + v663/v664 guards + v682 static-frame refresh
-      # + v683 official log path + v684 selector/text/diag fixes + v685 visual/sharpening + v686 auto-fallback + v687 IPv6/NodeId + v688 H264 keyframe wait + v689 hardware-decode default + v690 D3D11 unsharp + v691 output validation + v692 shared NV12 output + v693 NV12-Y single pass + v694 R8 y_out + v695 NV12-Y copy + 2-VP fallback + conservative path switch + v696 separate-device unsharp + no auto CPU fallback + v697 decoder-adapter device + detailed failure logs + bad-direct fast path + v698 send queue wait + ratio limit + v699 client mouse coalesce + pressure interval (patches 8b42ae9).
-      patches_sha: 8b42ae96f244a26c9ad3d081b23977204890cf48
+      # + v683 official log path + v684 selector/text/diag fixes + v685 visual/sharpening + v686 auto-fallback + v687 IPv6/NodeId + v688 H264 keyframe wait + v689 hardware-decode default + v690 D3D11 unsharp + v691 output validation + v692 shared NV12 output + v693 NV12-Y single pass + v694 R8 y_out + v695 NV12-Y copy + 2-VP fallback + conservative path switch + v696 separate-device unsharp + no auto CPU fallback + v697 decoder-adapter device + detailed failure logs + bad-direct fast path + v698 send queue wait + ratio limit + v699 client mouse coalesce + pressure interval + v700 display-side CAS 5-tap (FastDesk equivalent) on classic + native window (patches 259fdf3).
+      patches_sha: 259fdf3bea9e7304f6588aacd679cfdc21c92e5d
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -213,7 +216,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 8b42ae96f244a26c9ad3d081b23977204890cf48
+          ref: 259fdf3bea9e7304f6588aacd679cfdc21c92e5d
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -6564,6 +6567,36 @@ jobs:
           grep -qF '[v699] mouse coalesce dropped={} sent={}' src/client.rs \
             || { echo "[FAIL] v699: dropped/sent log missing"; exit 1; }
           echo "[OK] v690/v691/v692/v693/v694/v695/v696/v697/v698/v699 mouse coalesce + pressure interval + discrete flush"
+
+      - name: Apply v700 display-side CAS 5-tap (windows-iroh)
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          python3 patches/quality/patch_v700_display_cas.py .
+          grep -qF '[v700] display CAS applied strength=' src/video_sharpen_d3d11.rs \
+            || { echo "[FAIL] v700: display CAS applied log missing"; exit 1; }
+          grep -qF '5-tap AMD FidelityFX CAS' src/video_sharpen_d3d11.rs \
+            || { echo "[FAIL] v700: FastDesk CAS HLSL missing"; exit 1; }
+          grep -qF 'lerp(-0.11, -0.20, saturate(amount))' src/video_sharpen_d3d11.rs \
+            || { echo "[FAIL] v700: CAS strength ramp missing"; exit 1; }
+          grep -qF 'clipL' src/video_sharpen_d3d11.rs \
+            || { echo "[FAIL] v700: CAS clip rect missing"; exit 1; }
+          grep -qF 'D3D_DRIVER_TYPE_UNKNOWN' src/video_sharpen_d3d11.rs \
+            || { echo "[FAIL] v700: classic path must keep same-adapter own device"; exit 1; }
+          grep -qF '[v696] automatic CPU fallback disabled' src/client.rs \
+            || { echo "[FAIL] v700: automatic CPU fallback must stay disabled"; exit 1; }
+          grep -qF '[v700] native-render display CAS strength=' src/client/native_render.rs \
+            || { echo "[FAIL] v700: native-render CAS strength log missing"; exit 1; }
+          grep -qF '5-tap AMD FidelityFX CAS' src/client/native_render.rs \
+            || { echo "[FAIL] v700: native-render CAS HLSL missing"; exit 1; }
+          grep -qF 'clipL' src/client/native_render.rs \
+            || { echo "[FAIL] v700: native-render clip rect missing"; exit 1; }
+          grep -qF 'struct ShaderParams' src/client/native_render.rs \
+            || { echo "[FAIL] v700: native-render ShaderParams missing"; exit 1; }
+          grep -qF 'display_cas_strength()' src/client/native_render.rs \
+            || { echo "[FAIL] v700: native-render image-sharpening mapping missing"; exit 1; }
+          echo "[OK] v690/v691/v692/v693/v694/v695/v696/v697/v698/v699/v700 display CAS 5-tap (classic + native) + image-sharpening strength + bypass at 0"
 
       - name: Preflight - no placeholder leaked into generated code
         # Three build failures came from a patch writing its own marker variable
