@@ -142,8 +142,8 @@ jobs:
     with:
       version: ${{ fromJson(inputs.extras).version }}
       # [v684] v662 baseline + v663/v664 guards + v682 static-frame refresh
-      # + v683 official log path + v684 selector/text/diag fixes + v685 visual/sharpening + v686 auto-fallback + v687 IPv6/NodeId + v688 H264 keyframe wait + v689 hardware-decode default + v690 D3D11 unsharp + v691 output validation + v692 shared NV12 output + v693 NV12-Y single pass + v694 R8 y_out + v695 NV12-Y copy + 2-VP fallback + conservative path switch + v696 separate-device unsharp + no auto CPU fallback + v697 decoder-adapter device + detailed failure logs + bad-direct fast path + v698 send queue wait + ratio limit + v699 client mouse coalesce + pressure interval + v700 display-side CAS 5-tap (FastDesk equivalent) on classic + native window + v701 iroh interleaved XOR-FEC + NACK + large-frame reliable fallback + jitter-aware ABR (patches 98a4ba6) + v702 FastDesk per-path sliding loss window + tiered margins + backup path recovery + v703 iroh physical NIC bypass (GetAdaptersAddresses + physical source-IP bind + safe fallback).
-      patches_sha: 15a273534739f8bca990bcf9b1c186fdd98e50cc
+      # + v683 official log path + v684 selector/text/diag fixes + v685 visual/sharpening + v686 auto-fallback + v687 IPv6/NodeId + v688 H264 keyframe wait + v689 hardware-decode default + v690 D3D11 unsharp + v691 output validation + v692 shared NV12 output + v693 NV12-Y single pass + v694 R8 y_out + v695 NV12-Y copy + 2-VP fallback + conservative path switch + v696 separate-device unsharp + no auto CPU fallback + v697 decoder-adapter device + detailed failure logs + bad-direct fast path + v698 send queue wait + ratio limit + v699 client mouse coalesce + pressure interval + v700 display-side CAS 5-tap (FastDesk equivalent) on classic + native window + v701 iroh interleaved XOR-FEC + NACK + large-frame reliable fallback + jitter-aware ABR (patches 98a4ba6) + v702 FastDesk per-path sliding loss window + tiered margins + backup path recovery + v703 iroh physical NIC bypass (GetAdaptersAddresses + physical source-IP bind + safe fallback) + v704 GPU hardware codec capability probe (D3D11 adapter/HEVC/H264 decode + Y410 + NVENC unknown; probe + log only).
+      patches_sha: 672bc3194d9de0c457234d6e3480931966831e98
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -218,7 +218,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 15a273534739f8bca990bcf9b1c186fdd98e50cc
+          ref: 672bc3194d9de0c457234d6e3480931966831e98
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -6675,6 +6675,32 @@ jobs:
           grep -qF 'Win32_NetworkManagement_IpHelper' Cargo.toml \
             || { echo "[FAIL] v703: windows IpHelper feature missing"; exit 1; }
           echo "[OK] v690/v691/v692/v693/v694/v695/v696/v697/v698/v699/v700/v701/v702/v703 iroh physical NIC bypass + VPN/TUN auto detection + safe default fallback"
+
+      - name: Apply v704 GPU capability probe (windows-iroh)
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          python3 patches/network/patch_v704_gpu_probe.py .
+          grep -qF 'mod v704_gpu_probe;' src/iroh_transport.rs \
+            || { echo "[FAIL] v704: probe module declaration missing"; exit 1; }
+          grep -qF 'v704_gpu_probe::spawn_once();' src/iroh_transport.rs \
+            || { echo "[FAIL] v704: one-shot probe hook missing"; exit 1; }
+          grep -qF '[v704] gpu probe:' src/v704_gpu_probe.rs \
+            || { echo "[FAIL] v704: probe log marker missing"; exit 1; }
+          grep -qF 'EnumAdapters1' src/v704_gpu_probe.rs \
+            || { echo "[FAIL] v704: DXGI adapter enumeration missing"; exit 1; }
+          grep -qF 'CheckVideoDecoderFormat' src/v704_gpu_probe.rs \
+            || { echo "[FAIL] v704: D3D11 decoder format probe missing"; exit 1; }
+          grep -qF 'DXGI_FORMAT_Y410' src/v704_gpu_probe.rs \
+            || { echo "[FAIL] v704: Y410 probe missing"; exit 1; }
+          grep -qF 'CheckVideoProcessorFormat' src/v704_gpu_probe.rs \
+            || { echo "[FAIL] v704: Y410 video processor probe missing"; exit 1; }
+          grep -qF 'nvenc_hevc444=unknown' src/v704_gpu_probe.rs \
+            || { echo "[FAIL] v704: NVENC unknown placeholder missing"; exit 1; }
+          grep -qF '"d3d11"' Cargo.toml \
+            || { echo "[FAIL] v704: winapi d3d11 feature missing"; exit 1; }
+          echo "[OK] v690/v691/v692/v693/v694/v695/v696/v697/v698/v699/v700/v701/v702/v703/v704 GPU capability probe + D3D11 HEVC/Y410 decode + NVENC unknown (probe only)"
 
       - name: Preflight - no placeholder leaked into generated code
         # Three build failures came from a patch writing its own marker variable
