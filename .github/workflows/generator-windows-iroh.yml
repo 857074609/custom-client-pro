@@ -140,8 +140,8 @@ jobs:
     with:
       version: ${{ fromJson(inputs.extras).version }}
       # [v684] v662 baseline + v663/v664 guards + v682 static-frame refresh
-      # + v683 official log path + v684 selector/text/diag fixes + v685 visual/sharpening + v686 auto-fallback + v687 IPv6/NodeId + v688 H264 keyframe wait + v689 hardware-decode default + v690 D3D11 unsharp + v691 output validation + v692 shared NV12 output + v693 NV12-Y single pass + v694 R8 y_out + v695 NV12-Y copy + 2-VP fallback + conservative path switch + v696 separate-device unsharp + no auto CPU fallback + v697 decoder-adapter device + detailed failure logs + bad-direct fast path + v698 send queue wait + ratio limit + v699 client mouse coalesce + pressure interval + v700 display-side CAS 5-tap (FastDesk equivalent) on classic + native window (patches 259fdf3).
-      patches_sha: 259fdf3bea9e7304f6588aacd679cfdc21c92e5d
+      # + v683 official log path + v684 selector/text/diag fixes + v685 visual/sharpening + v686 auto-fallback + v687 IPv6/NodeId + v688 H264 keyframe wait + v689 hardware-decode default + v690 D3D11 unsharp + v691 output validation + v692 shared NV12 output + v693 NV12-Y single pass + v694 R8 y_out + v695 NV12-Y copy + 2-VP fallback + conservative path switch + v696 separate-device unsharp + no auto CPU fallback + v697 decoder-adapter device + detailed failure logs + bad-direct fast path + v698 send queue wait + ratio limit + v699 client mouse coalesce + pressure interval + v700 display-side CAS 5-tap (FastDesk equivalent) on classic + native window (patches 053eda1).
+      patches_sha: 053eda18a526ecee9fa910d673ec34e0a0ba3d6a
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -216,7 +216,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 259fdf3bea9e7304f6588aacd679cfdc21c92e5d
+          ref: 053eda18a526ecee9fa910d673ec34e0a0ba3d6a
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -6596,6 +6596,10 @@ jobs:
             || { echo "[FAIL] v700: native-render ShaderParams missing"; exit 1; }
           grep -qF 'display_cas_strength()' src/client/native_render.rs \
             || { echo "[FAIL] v700: native-render image-sharpening mapping missing"; exit 1; }
+          grep -qF 'size_of::<ShaderParams>() == 32' src/client/native_render.rs \
+            || { echo "[FAIL] v700: native-render cbuffer must be 16-byte aligned"; exit 1; }
+          grep -qF 'size_of::<ShaderParams>() == 32' src/video_sharpen_d3d11.rs \
+            || { echo "[FAIL] v700: classic cbuffer must be 16-byte aligned"; exit 1; }
           echo "[OK] v690/v691/v692/v693/v694/v695/v696/v697/v698/v699/v700 display CAS 5-tap (classic + native) + image-sharpening strength + bypass at 0"
 
       - name: Preflight - no placeholder leaked into generated code
