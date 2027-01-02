@@ -22,6 +22,7 @@
 #      image-sharpening（0 旁路 / 25≈0.5 / 100≈2.0），不强制打开原生窗口。
 # v701 iroh 数据报交错 XOR-FEC + NACK + 大帧可靠流回退 + 抖动感知 ABR。
 # v702 FastDesk 式每路径丢包滑动窗口 + 分档 margin + 备份路径恢复条件。
+# v705 客户端输入序号 + 未确认环/重连重放 + 主机按序号去重/ACK（FastDesk ClientInputJournal 等价）。
 # iroh-only 构建流（v540 起）
 # 由 generator-windows.yml 复刻，用于验证「公钥身份 + iroh 主连接」这条改造线；
 # 与生产流隔离，改动只落在这里，出问题不影响 generator-windows.yml。
@@ -143,7 +144,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v684] v662 baseline + v663/v664 guards + v682 static-frame refresh
       # + v683 official log path + v684 selector/text/diag fixes + v685 visual/sharpening + v686 auto-fallback + v687 IPv6/NodeId + v688 H264 keyframe wait + v689 hardware-decode default + v690 D3D11 unsharp + v691 output validation + v692 shared NV12 output + v693 NV12-Y single pass + v694 R8 y_out + v695 NV12-Y copy + 2-VP fallback + conservative path switch + v696 separate-device unsharp + no auto CPU fallback + v697 decoder-adapter device + detailed failure logs + bad-direct fast path + v698 send queue wait + ratio limit + v699 client mouse coalesce + pressure interval + v700 display-side CAS 5-tap (FastDesk equivalent) on classic + native window + v701 iroh interleaved XOR-FEC + NACK + large-frame reliable fallback + jitter-aware ABR (patches 98a4ba6) + v702 FastDesk per-path sliding loss window + tiered margins + backup path recovery + v703 iroh physical NIC bypass (GetAdaptersAddresses + physical source-IP bind + safe fallback) + v704 GPU hardware codec capability probe (D3D11 adapter/HEVC/H264 decode + Y410 + NVENC unknown; probe + log only).
-      patches_sha: 672bc3194d9de0c457234d6e3480931966831e98
+      patches_sha: 136bc45e08d944d3f7d45b1f54156a38b2502507
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -218,7 +219,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: 672bc3194d9de0c457234d6e3480931966831e98
+          ref: 136bc45e08d944d3f7d45b1f54156a38b2502507
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
@@ -6701,6 +6702,40 @@ jobs:
           grep -qF '"d3d11"' Cargo.toml \
             || { echo "[FAIL] v704: winapi d3d11 feature missing"; exit 1; }
           echo "[OK] v690/v691/v692/v693/v694/v695/v696/v697/v698/v699/v700/v701/v702/v703/v704 GPU capability probe + D3D11 HEVC/Y410 decode + NVENC unknown (probe only)"
+
+      - name: Apply v705 input seq + host dedup/ACK + replay (windows-iroh)
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          python3 patches/quality/patch_v705_input_seq.py .
+          grep -qE 'sint64 seq = [0-9]+;' libs/hbb_common/protos/message.proto \
+            || { echo "[FAIL] v705: MouseEvent seq field missing"; exit 1; }
+          grep -qF 'sint64 input_seq = ' libs/hbb_common/protos/message.proto \
+            || { echo "[FAIL] v705: KeyEvent input_seq field missing"; exit 1; }
+          grep -qF 'InputAck input_ack = ' libs/hbb_common/protos/message.proto \
+            || { echo "[FAIL] v705: Message input_ack missing"; exit 1; }
+          grep -qF 'pub fn v705_input_send' src/client.rs \
+            || { echo "[FAIL] v705: client input journal missing"; exit 1; }
+          grep -qF '[v705] input seq=' src/client.rs \
+            || { echo "[FAIL] v705: seq log missing"; exit 1; }
+          grep -qF '[v705] input ack=' src/client.rs \
+            || { echo "[FAIL] v705: ack log missing"; exit 1; }
+          grep -qF '[v705] input replay count=' src/client.rs \
+            || { echo "[FAIL] v705: replay log missing"; exit 1; }
+          grep -qF 'crate::client::v705_input_ack(ack.seq)' src/client/io_loop.rs \
+            || { echo "[FAIL] v705: client input_ack handling missing"; exit 1; }
+          grep -qF 'crate::client::v705_input_send(data' src/ui_session_interface.rs \
+            || { echo "[FAIL] v705: Session::send hook missing"; exit 1; }
+          grep -qF 'fn v705_accept_input_seq' src/server/connection.rs \
+            || { echo "[FAIL] v705: host dedup missing"; exit 1; }
+          grep -qF '[v705] input dedup seq=' src/server/connection.rs \
+            || { echo "[FAIL] v705: host dedup log missing"; exit 1; }
+          grep -qF 'pub fn input_link_generation_bump' src/iroh_transport.rs \
+            || { echo "[FAIL] v705: input link generation missing"; exit 1; }
+          grep -qF '[v705] input link generation=' src/iroh_transport.rs \
+            || { echo "[FAIL] v705: input link generation log missing"; exit 1; }
+          echo "[OK] v690/v691/v692/v693/v694/v695/v696/v697/v698/v699/v700/v701/v702/v703/v704/v705 input seq + host dedup/ACK + unacked ring/replay"
 
       - name: Preflight - no placeholder leaked into generated code
         # Three build failures came from a patch writing its own marker variable
