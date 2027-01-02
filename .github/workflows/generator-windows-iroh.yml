@@ -6703,6 +6703,14 @@ jobs:
             || { echo "[FAIL] v704: winapi d3d11 feature missing"; exit 1; }
           echo "[OK] v690/v691/v692/v693/v694/v695/v696/v697/v698/v699/v700/v701/v702/v703/v704 GPU capability probe + D3D11 HEVC/Y410 decode + NVENC unknown (probe only)"
 
+      - name: Apply v705 input seq (parse test)
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          python3 patches/quality/patch_v705_input_seq.py .
+          echo "[OK] v705 parse test"
+
       - name: Preflight - no placeholder leaked into generated code
         # Three build failures came from a patch writing its own marker variable
         # into Rust/Dart source ("[\" + MARKER + \"]"), which only surfaces 20
