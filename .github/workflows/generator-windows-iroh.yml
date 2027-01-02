@@ -144,7 +144,7 @@ jobs:
       version: ${{ fromJson(inputs.extras).version }}
       # [v684] v662 baseline + v663/v664 guards + v682 static-frame refresh
       # + v683 official log path + v684 selector/text/diag fixes + v685 visual/sharpening + v686 auto-fallback + v687 IPv6/NodeId + v688 H264 keyframe wait + v689 hardware-decode default + v690 D3D11 unsharp + v691 output validation + v692 shared NV12 output + v693 NV12-Y single pass + v694 R8 y_out + v695 NV12-Y copy + 2-VP fallback + conservative path switch + v696 separate-device unsharp + no auto CPU fallback + v697 decoder-adapter device + detailed failure logs + bad-direct fast path + v698 send queue wait + ratio limit + v699 client mouse coalesce + pressure interval + v700 display-side CAS 5-tap (FastDesk equivalent) on classic + native window + v701 iroh interleaved XOR-FEC + NACK + large-frame reliable fallback + jitter-aware ABR (patches 98a4ba6) + v702 FastDesk per-path sliding loss window + tiered margins + backup path recovery + v703 iroh physical NIC bypass (GetAdaptersAddresses + physical source-IP bind + safe fallback) + v704 GPU hardware codec capability probe (D3D11 adapter/HEVC/H264 decode + Y410 + NVENC unknown; probe + log only)
-      patches_sha: d3d05852a377ba05dd803028f7159b33689d841a
+      patches_sha: 4cab6787022f79343d95a05163ce6e1fe702273a
     secrets:
       REPO: ${{ secrets.REPO }}
 
@@ -219,7 +219,7 @@ jobs:
           repository: 857074609/patches
           path: patches 
           token: ${{ secrets.REPO }}
-          ref: d3d05852a377ba05dd803028f7159b33689d841a
+          ref: 4cab6787022f79343d95a05163ce6e1fe702273a
 
       - name: Install invite Dart module (build contract, no watcher)
         shell: bash
