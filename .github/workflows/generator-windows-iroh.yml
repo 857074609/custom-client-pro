@@ -6581,7 +6581,7 @@ jobs:
             || { echo "[FAIL] v700: display CAS applied log missing"; exit 1; }
           grep -qF '5-tap AMD FidelityFX CAS' src/video_sharpen_d3d11.rs \
             || { echo "[FAIL] v700: FastDesk CAS HLSL missing"; exit 1; }
-          grep -qF 'lerp(-0.11, -0.20, saturate(amount))' src/video_sharpen_d3d11.rs \
+          grep -qF '-0.32, clamp(amount, 0.0, 1.0)' src/video_sharpen_d3d11.rs \
             || { echo "[FAIL] v700: CAS strength ramp missing"; exit 1; }
           grep -qF 'clipL' src/video_sharpen_d3d11.rs \
             || { echo "[FAIL] v700: CAS clip rect missing"; exit 1; }
