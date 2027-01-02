@@ -6703,40 +6703,6 @@ jobs:
             || { echo "[FAIL] v704: winapi d3d11 feature missing"; exit 1; }
           echo "[OK] v690/v691/v692/v693/v694/v695/v696/v697/v698/v699/v700/v701/v702/v703/v704 GPU capability probe + D3D11 HEVC/Y410 decode + NVENC unknown (probe only)"
 
-      - name: Apply v705 input seq + host dedup/ACK + replay (windows-iroh)
-        shell: bash
-        env:
-          PYTHONIOENCODING: utf-8
-        run: |
-          python3 patches/quality/patch_v705_input_seq.py .
-          grep -qE 'sint64 seq = [0-9]+;' libs/hbb_common/protos/message.proto \
-            || { echo "[FAIL] v705: MouseEvent seq field missing"; exit 1; }
-          grep -qF 'sint64 input_seq = ' libs/hbb_common/protos/message.proto \
-            || { echo "[FAIL] v705: KeyEvent input_seq field missing"; exit 1; }
-          grep -qF 'InputAck input_ack = ' libs/hbb_common/protos/message.proto \
-            || { echo "[FAIL] v705: Message input_ack missing"; exit 1; }
-          grep -qF 'pub fn v705_input_send' src/client.rs \
-            || { echo "[FAIL] v705: client input journal missing"; exit 1; }
-          grep -qF '[v705] input seq=' src/client.rs \
-            || { echo "[FAIL] v705: seq log missing"; exit 1; }
-          grep -qF '[v705] input ack=' src/client.rs \
-            || { echo "[FAIL] v705: ack log missing"; exit 1; }
-          grep -qF '[v705] input replay count=' src/client.rs \
-            || { echo "[FAIL] v705: replay log missing"; exit 1; }
-          grep -qF 'crate::client::v705_input_ack(ack.seq)' src/client/io_loop.rs \
-            || { echo "[FAIL] v705: client input_ack handling missing"; exit 1; }
-          grep -qF 'crate::client::v705_input_send(data' src/ui_session_interface.rs \
-            || { echo "[FAIL] v705: Session::send hook missing"; exit 1; }
-          grep -qF 'fn v705_accept_input_seq' src/server/connection.rs \
-            || { echo "[FAIL] v705: host dedup missing"; exit 1; }
-          grep -qF '[v705] input dedup seq=' src/server/connection.rs \
-            || { echo "[FAIL] v705: host dedup log missing"; exit 1; }
-          grep -qF 'pub fn input_link_generation_bump' src/iroh_transport.rs \
-            || { echo "[FAIL] v705: input link generation missing"; exit 1; }
-          grep -qF '[v705] input link generation=' src/iroh_transport.rs \
-            || { echo "[FAIL] v705: input link generation log missing"; exit 1; }
-          echo "[OK] v690/v691/v692/v693/v694/v695/v696/v697/v698/v699/v700/v701/v702/v703/v704/v705 input seq + host dedup/ACK + unacked ring/replay"
-
       - name: Preflight - no placeholder leaked into generated code
         # Three build failures came from a patch writing its own marker variable
         # into Rust/Dart source ("[\" + MARKER + \"]"), which only surfaces 20
